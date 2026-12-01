@@ -167,17 +167,27 @@ def _percent(value: float) -> float:
     return round(float(value), 4)
 
 
-def pricing_plan(preset: dict[str, Any], cost_basis: float, config: dict[str, Any] | None = None) -> dict[str, Any]:
+def pricing_plan(
+    preset: dict[str, Any],
+    cost_basis: float,
+    config: dict[str, Any] | None = None,
+    floor_extra: float = 0.0,
+) -> dict[str, Any]:
     """Markup and floor for a preset on a project costing ``cost_basis``.
 
     A sliding-margin preset derives its markup from the project cost. Every
     preset is then held to the project profit floor: a project whose markup
     would earn less than the floor is priced up to it, and no discount may take
     it below (without a manager override).
+
+    ``floor_extra`` is profit sold on top of the floor (the multipoint lock
+    upgrade at cost + the door markup): it raises the floor for this project
+    only, never the sliding curve, and only where a floor is set.
     """
     config = config or load_sales_config()
     strategy = str(preset.get("strategy") or "markup")
     floor_profit = profit_floor(config)
+    extra = max(0.0, float(floor_extra or 0.0)) if floor_profit > 0 else 0.0
     markup_percent = float(preset["markup_percent"])
     minimum_markup_percent = float(
         preset.get("minimum_markup_percent", config.get("minimum_markup_percent", 20.0))
@@ -189,7 +199,7 @@ def pricing_plan(preset: dict[str, Any], cost_basis: float, config: dict[str, An
     floor_applied = False
     floor_markup_percent = None
     if floor_profit > 0 and cost_basis > 0:
-        floor_markup_percent = floor_profit / cost_basis * 100.0
+        floor_markup_percent = (floor_profit + extra) / cost_basis * 100.0
         if markup_percent < floor_markup_percent - 1e-9:
             markup_percent = floor_markup_percent
             floor_applied = True
@@ -199,6 +209,7 @@ def pricing_plan(preset: dict[str, Any], cost_basis: float, config: dict[str, An
         "strategy": strategy,
         "cost_basis": cost_basis,
         "profit_floor": floor_profit,
+        "profit_floor_extra": extra,
         "floor_applied": floor_applied or bool(sliding and sliding.band == "floor"),
         "markup_percent": markup_percent,
         "minimum_markup_percent": minimum_markup_percent,
@@ -212,6 +223,7 @@ def apply_sales_pricing(
     *,
     allow_manager_override: bool = False,
     cost_basis: float | None = None,
+    floor_extra: float = 0.0,
 ) -> dict[str, Any]:
     """Apply a bounded quote-level concession without changing catalog cost.
 
@@ -219,13 +231,15 @@ def apply_sales_pricing(
     dealer + installation) when this quote is one part of a project; the
     sliding margin and the profit floor are set on the project, and each part
     carries the same markup. Without it, this quote is the whole project.
+    ``floor_extra`` raises the project's floor (see ``pricing_plan``); every
+    part of one project must pass the same amount.
     """
     commercial = commercial or {}
     config = load_sales_config()
     preset = get_preset(commercial.get("preset_id") or "standard")
     own_cost = float(result["totals"]["dealer_cost"]) + float(result["totals"]["install"])
     basis = float(cost_basis) if cost_basis is not None and float(cost_basis) > 0 else own_cost
-    plan = pricing_plan(preset, basis, config)
+    plan = pricing_plan(preset, basis, config, floor_extra)
     markup_percent = plan["markup_percent"]
     minimum_markup_percent = plan["minimum_markup_percent"]
     # A negative discount raises the product price: the rep can land on a
@@ -333,6 +347,7 @@ def apply_sales_pricing(
         "strategy": plan["strategy"],
         "cost_basis": _money(plan["cost_basis"]),
         "profit_floor": _money(plan["profit_floor"]),
+        "profit_floor_extra": _money(plan["profit_floor_extra"]),
         "floor_applied": plan["floor_applied"],
         "sliding": plan["sliding"],
         "markup_percent": _percent(markup_percent),

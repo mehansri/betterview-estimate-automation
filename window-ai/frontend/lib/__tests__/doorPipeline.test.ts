@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyAstragalDefault,
+  applyDefaultHandle,
   availableModels,
   customColours,
   directSetSizeFor,
@@ -147,6 +148,40 @@ describe("step completion", () => {
     expect(firstIncomplete(catalog, sel)).toBe(6);
     sel.standard.handle = "Berkeley Gripset";
     expect(firstIncomplete(catalog, sel)).toBe(8);
+  });
+
+  it("defaults a multipoint lock with no handle to a black Capri", () => {
+    const capri = "Capri, Venice, Torino, Allegro - Lever handles";
+    const steel = catalog.materials.steel;
+    const withDefault: PipelineCatalog = {
+      ...catalog,
+      materials: {
+        ...catalog.materials,
+        steel: {
+          ...steel,
+          handles: [{ item: capri, label: "Small multipoint lever (Capri / Venice / Torino / Allegro)", tier: "small", has_dummy: true }, ...steel.handles],
+          default_handle: { handle: capri, handle_model: "Capri Lever", handle_finish: "Black" },
+        },
+      },
+    };
+    const sel = completeSteel();
+    sel.standard.lock = "multipoint";
+    applyDefaultHandle(withDefault, sel);
+    expect(sel.standard).toMatchObject({ handle: capri, handle_model: "Capri Lever", handle_finish: "Black" });
+    expect(firstIncomplete(withDefault, sel)).toBe(8);
+    expect(lockSummary(sel)).toBe("Multipoint lock: Capri Lever - Black");
+
+    // A chosen handle is left alone, and an unnamed small lever reads as the small lever.
+    const chosen = completeSteel();
+    chosen.standard = { ...chosen.standard, lock: "multipoint", handle: capri };
+    applyDefaultHandle(withDefault, chosen);
+    expect(chosen.standard.handle_model).toBeUndefined();
+    expect(lockSummary(chosen)).toBe("Multipoint lock: Small multipoint lever (Capri / Venice / Torino / Allegro)");
+
+    // Double-bore is untouched.
+    const bore = completeSteel();
+    applyDefaultHandle(withDefault, bore);
+    expect(bore.standard.handle).toBeUndefined();
   });
 
   it("builds a quote spec only when complete", () => {

@@ -161,6 +161,8 @@ class SalesPricingSummary(BaseModel):
     strategy: Optional[str] = None
     cost_basis: Optional[float] = None
     profit_floor: Optional[float] = None
+    # Raised floor for profit sold on top of it (the doors' multipoint lock at cost + markup).
+    profit_floor_extra: Optional[float] = None
     floor_applied: Optional[bool] = None
     sliding: Optional[dict[str, Any]] = None
     markup_percent: Optional[float] = None

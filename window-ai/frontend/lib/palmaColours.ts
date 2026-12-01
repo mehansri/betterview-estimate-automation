@@ -91,19 +91,24 @@ const PAINT_ALIASES: Record<string, string> = {
   "chesapeake gray": "Chesapeake Grey",
 };
 
-const key = (text?: string) => (text || "").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim().toLowerCase();
+/** Lookup key for a typed colour: case, spacing, brackets, "#", commas, a spaced dash and the word
+ * "Gentek" don't matter ("Black 525 (Gentek)" = "black 525"); mirrors _colour_key in services/doors/colours.py. */
+const key = (text?: string) =>
+  (text || "").replace(/[“”]/g, '"').toLowerCase().replace(/[()#,]|\s[-–—]\s|\bgentek\b/g, " ").replace(/\s+/g, " ").trim();
 
 const PAINT_BY_KEY = new Map<string, PalmaPaint>();
 for (const paint of PALMA_PAINTS) {
   PAINT_BY_KEY.set(key(paint.name), paint);
   if (paint.code) {
     const short = paint.code.replace("G-", "");
-    for (const alias of [paint.code, short, `${paint.code} ${paint.name}`, `${short} ${paint.name}`]) PAINT_BY_KEY.set(key(alias), paint);
+    // Code alone, code then name ("525 Black"), and name then code ("Black 525", as estimates write it).
+    const aliases = [paint.code, short, `${paint.code} ${paint.name}`, `${short} ${paint.name}`, `${paint.name} ${paint.code}`, `${paint.name} ${short}`];
+    for (const alias of aliases) PAINT_BY_KEY.set(key(alias), paint);
   }
 }
 for (const [alias, name] of Object.entries(PAINT_ALIASES)) {
   const paint = PAINT_BY_KEY.get(key(name));
-  if (paint) PAINT_BY_KEY.set(alias, paint);
+  if (paint) PAINT_BY_KEY.set(key(alias), paint);
 }
 const STAIN_BY_KEY = new Map(PALMA_STAINS.map((stain) => [key(stain.name), stain]));
 

@@ -24,6 +24,27 @@ def _allocate(total: float, weights: list[float]) -> list[float]:
     return shares
 
 
+def _lock_line_totals(opening: dict[str, Any], merchandise: float, bases: list[float]) -> list[float] | None:
+    """Component totals with the multipoint handle at exactly what it adds to the job.
+
+    The other components share the rest by cost, so they read as they would with
+    double-bore prep and the handle matches the optional add-on price. None when
+    the door has no priced multipoint handle.
+    """
+    items = opening.get("line_items") or []
+    options = opening.get("lock_options") or {}
+    flags = [bool(item.get("lock_upgrade")) for item in items]
+    if not any(flags) or options.get("base_sell") is None:
+        return None
+    lock_add = _money(_money(opening.get("sell")) - _money(options["base_sell"]))
+    rest = _money(merchandise - lock_add)
+    if lock_add <= 0 or rest <= 0:
+        return None
+    lock_shares = iter(_allocate(lock_add, [base for base, flag in zip(bases, flags) if flag]))
+    other_shares = iter(_allocate(rest, [base for base, flag in zip(bases, flags) if not flag]))
+    return [next(lock_shares) if flag else next(other_shares) for flag in flags]
+
+
 def _builder_description(text: str, pipe: dict[str, Any]) -> bool:
     """The door builder saves its own summary as the description ("Opening 1 - Fiberglass -
     42" x 6'8" - ..."); the breakdown already says all of it. One the rep wrote stays."""
@@ -55,6 +76,9 @@ def customer_door_openings(
         if opening.get("install_sell") is not None:
             install = _money(opening["install_sell"])
             totals = _allocate(base_sell - install, bases) + [install] if bases else [base_sell]
+            lock_totals = _lock_line_totals(opening, base_sell - install, bases)
+            if lock_totals:
+                totals = lock_totals + [install]
         else:
             # Quotes priced before the installation price was kept: spread the sell by cost.
             totals = _allocate(base_sell, bases + [_money(opening.get("install"))])

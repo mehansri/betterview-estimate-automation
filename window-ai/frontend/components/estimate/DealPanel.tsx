@@ -148,10 +148,14 @@ export default function DealPanel({
 
   // Which limit binds: the preset's cap, or the floor (profit floor or minimum markup).
   const floorBinds = floorCap < configuredCap - 1e-9;
-  const floorMarkup = sp?.profit_floor && sp.cost_basis ? (sp.profit_floor / sp.cost_basis) * 100 : null;
+  // The floor includes the doors' multipoint lock markup (cost + 30% on top of it).
+  const lockFloor = sp?.profit_floor ? sp.profit_floor_extra ?? 0 : 0;
+  const floorProfit = (sp?.profit_floor ?? 0) + lockFloor;
+  const floorLabel = `${money(sp?.profit_floor ?? 0, currency)} profit floor${lockFloor > 0 ? ` + ${money(lockFloor, currency)} multipoint lock` : ""}`;
+  const floorMarkup = sp?.profit_floor && sp.cost_basis ? (floorProfit / sp.cost_basis) * 100 : null;
   const profitFloorBinds = floorMarkup != null && (sp?.minimum_markup_percent ?? 0) <= floorMarkup + 1e-6;
   const limitText = floorBinds
-    ? profitFloorBinds ? `${money(sp?.profit_floor ?? 0, currency)} profit floor` : `${(sp?.minimum_markup_percent ?? 0).toFixed(1)}% minimum markup`
+    ? profitFloorBinds ? floorLabel : `${(sp?.minimum_markup_percent ?? 0).toFixed(1)}% minimum markup`
     : `preset cap ${configuredCap.toFixed(1)}%`;
 
   const status = overLimit
@@ -339,7 +343,7 @@ export default function DealPanel({
               {Math.abs(buildUp.extra) >= 0.005 ? (
                 <Row
                   label={`+ Extra profit`}
-                  hint={sp?.floor_applied ? `up to the ${money(sp.profit_floor ?? 0, currency)} profit floor` : sp?.strategy === "sliding_margin" && sp.sliding ? `sliding margin target ${sp.sliding.margin_percent.toFixed(1)}%` : undefined}
+                  hint={sp?.floor_applied ? `up to the ${floorLabel}` : sp?.strategy === "sliding_margin" && sp.sliding ? `sliding margin target ${sp.sliding.margin_percent.toFixed(1)}%` : undefined}
                   value={money(buildUp.extra, currency)}
                 />
               ) : null}

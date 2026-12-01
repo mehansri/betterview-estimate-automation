@@ -32,6 +32,37 @@ def test_standard_names_codes_and_aliases():
     assert colours.standard_name("painted", "") is None
 
 
+def test_name_then_code_is_the_standard_colour_not_a_custom_match():
+    # As estimates and the colour chips write it ("Black 525 (Gentek)" on EST2209).
+    for typed in ("Black 525", "Black G-525", "black (525)", "Black #525", "Black - 525", "Black 525 (Gentek)", "525 Black"):
+        assert colours.standard_name("painted", typed) == "Black", typed
+    assert colours.standard_name("painted", "Black 999") is None
+    assert colours.standard_name("painted", "Blackish") is None
+    picked = {"exterior": {"type": "painted", "colour": "Black 525"}, "interior": {"type": "white"}}
+    assert custom_colours(picked) == []
+
+
+def test_typed_black_525_prices_without_a_custom_colour_match():
+    from services.doors.pricing import load_config, quote
+
+    def opening(colour: str) -> dict:
+        return {"label": "Front", "material": "steel", "opening_type": "single_door", "pipeline": {
+            "material": "steel", "width": 36, "height": '6\'8"', "configuration": "single", "frame_depth": "4.625",
+            "model": "flush", "colours": {"exterior": {"type": "painted", "colour": colour}, "interior": {"type": "white"}},
+            "glass": {"door": {"glazed": False}}, "standard": {"lock": "double_bore"}}}
+
+    cfg = load_config()
+    typed, picked = quote(opening("Black 525"), cfg), quote(opening("Black"), cfg)
+    assert typed["list_total"] == picked["list_total"]
+    assert not any("Custom colour match" in item["description"] for item in typed["line_items"])
+
+
+def test_frontend_colour_lookup_mirrors_the_backend_key():
+    text = TS.read_text(encoding="utf-8")
+    assert r"/[()#,]|\s[-–—]\s|\bgentek\b/g" in text
+    assert "`${paint.name} ${paint.code}`, `${paint.name} ${short}`" in text
+
+
 def test_custom_colours_are_distinct_and_ignore_blanks():
     picked = {
         "exterior": {"type": "painted", "colour": "Barn Red"},

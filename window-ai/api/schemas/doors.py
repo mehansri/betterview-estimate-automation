@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 from api.schemas.quote import CommercialSettings, CostContext, SalesPricingSummary
@@ -233,6 +233,41 @@ class DoorLineItem(BaseModel):
     source: Optional[str] = None
 
 
+class DoorLockTier(BaseModel):
+    tier: Literal["small", "standard"]
+    label: str
+    handle: str
+    list: float
+    cost: float
+
+
+class DoorLockUpgrade(BaseModel):
+    lock: Optional[str] = None
+    handle: Optional[str] = None
+    handle_label: Optional[str] = None
+    list: float = 0.0
+    cost: float = 0.0
+    # typing.List: the ``list`` field above shadows the builtin inside this class.
+    tiers: List[DoorLockTier] = Field(default_factory=lambda: [])
+    multipoint_required: bool = False
+
+
+class DoorLockOption(DoorLockTier):
+    # What choosing this tier adds to the job, before tax and any negotiated discount.
+    sell: float
+    hst: float
+    total: float
+    selected: bool = False
+
+
+class DoorLockOptions(BaseModel):
+    base_sell: float
+    base_hst: float
+    base_customer_total: float
+    upgrades: list[DoorLockOption] = Field(default_factory=list)
+    multipoint_required: bool = False
+
+
 class DoorOpeningQuote(BaseModel):
     label: str
     opening_type: OpeningType
@@ -253,6 +288,10 @@ class DoorOpeningQuote(BaseModel):
     hst: float
     customer_total: float
     notes: list[str] = Field(default_factory=list)
+    # What the door's multipoint handle adds over double-bore prep (services/doors/pipeline.py:lock_upgrade_info).
+    lock_upgrade: Optional[DoorLockUpgrade] = None
+    # The door with double-bore prep and each multipoint tier as an optional add-on, priced on this job.
+    lock_options: Optional[DoorLockOptions] = None
 
 
 class DoorProjectTotals(BaseModel):
@@ -264,6 +303,8 @@ class DoorProjectTotals(BaseModel):
     sell: float
     hst: float
     customer_total: float
+    # Added so the multipoint lock sells at cost + markup on top of the project profit floor.
+    lock_upgrade_extra: float = 0.0
 
 
 class DoorCustomerItem(BaseModel):

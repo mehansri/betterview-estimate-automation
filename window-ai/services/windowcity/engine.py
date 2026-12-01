@@ -355,8 +355,14 @@ def price_quote(
     trusted_config_overrides: dict[str, Any] | None = None,
     allow_manager_override: bool = False,
     cost_basis: float | None = None,
+    floor_extra: float = 0.0,
 ) -> dict[str, Any]:
-    """Price a canonical quote and return an API-ready deterministic result."""
+    """Price a canonical quote and return an API-ready deterministic result.
+
+    ``floor_extra``: the project's raised profit floor (the doors' multipoint
+    lock markup, services/doors/pricing.py:lock_floor_extra), so windows and
+    doors in one project carry the same markup.
+    """
     lines = spec.get("lines") or []
     if not lines:
         raise PriceBookReviewRequired(["At least one quote line is required."])
@@ -419,4 +425,5 @@ def price_quote(
         commercial,
         allow_manager_override=allow_manager_override,
         cost_basis=cost_basis,
+        floor_extra=floor_extra,
     )

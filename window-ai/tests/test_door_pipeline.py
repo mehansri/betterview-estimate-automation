@@ -73,7 +73,7 @@ def test_the_estimate_names_the_chosen_handle_not_the_whole_row():
 
     row = "Large Lever Handle: Verona, Miliano, Country, Ribbon and Miami Large (Active)"
     large = next(item for item in handle_options("fiberglass") if item["item"] == row)
-    assert "Miami Large Lever" in large["models"]
+    assert {"Miami 693 Large Lever", "Miami 910 Large Lever", "Miami Round Large Lever"} <= set(large["models"])
     assert all(item["models"] for item in handle_options("fiberglass") if "EMTEK" not in item["item"])
 
     unnamed = _fiberglass_selection(standard={"lock": "multipoint", "handle": row})

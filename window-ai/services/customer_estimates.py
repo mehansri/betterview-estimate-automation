@@ -17,6 +17,7 @@ from services.doors.pricing import (
     DoorValidationError,
     load_config as load_door_config,
     project_cost as door_project_cost,
+    project_lock_cost,
     quote_project,
 )
 from services.descriptions import line_energy, window_description
@@ -650,6 +651,24 @@ def product_cost(
     return _product_cost(apply_tier(windows, quoted), tier_doors(doors, quoted))
 
 
+def product_lock_cost(
+    *,
+    doors: list[dict[str, Any]],
+    tiers: list[dict[str, Any]] | None = None,
+    selected_tier: str | None = None,
+) -> float:
+    """Multipoint lock cost of the quoted option's doors: it raises the project
+    profit floor by its markup (services/doors/pricing.py:lock_floor_extra)."""
+    quoted = quoted_tier(tiers or [], selected_tier)
+    specs = [opening.get("spec") or {} for opening in tier_doors(doors, quoted)]
+    if not specs:
+        return 0.0
+    try:
+        return project_lock_cost(specs)
+    except (DoorLookupError, DoorValidationError) as exc:
+        raise CustomerEstimatePricingError(str(exc)) from exc
+
+
 def _price_scope(
     *,
     windows: list[dict[str, Any]],
@@ -722,6 +741,8 @@ def _price_scope(
                     commercial={**window_commercial, "presentation_mode": "internal"},
                     allow_manager_override=allow_manager_override,
                     cost_basis=cost_basis,
+                    # The doors' multipoint locks raise the project floor; windows carry the same markup.
+                    floor_extra=float(((door_quote or {}).get("sales_pricing") or {}).get("profit_floor_extra") or 0.0),
                 )
             except Exception as exc:
                 reasons = getattr(exc, "reasons", None) or [str(exc)]

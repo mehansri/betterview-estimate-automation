@@ -2,7 +2,7 @@
 
 import { ReactNode, useMemo, useState } from "react";
 import ConfiguratorShell, { ConfiguratorPrice } from "@/components/configurator/ConfiguratorShell";
-import { ChipGroup, InchInput, OptionCard, SectionTitle, Stepper } from "@/components/configurator/parts";
+import { ChipGroup, InchInput, money, OptionCard, SectionTitle, Stepper } from "@/components/configurator/parts";
 import DoorDrawing, { finishHex } from "@/components/DoorDrawing";
 import { doorFace, sideliteFace, slabDesignGroup, slabDesigns } from "@/lib/doorFaces";
 import { useViewMode } from "@/lib/viewMode";
@@ -10,6 +10,7 @@ import { isCustomColour, PALMA_PAINTS, PALMA_STAINS, stainKey, standardColourNam
 import {
   accentsFor,
   applyAstragalDefault,
+  applyDefaultHandle,
   availableModels,
   chosenSidelites,
   configurationOf,
@@ -667,7 +668,7 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
                 <p className="text-sm font-semibold text-slate-900">Double-bore prep</p>
                 <p className="text-[11px] text-slate-500">{mustMultipoint ? "Not for this door — see below" : "Deadbolt + handleset holes; hardware by others"}</p>
               </OptionCard>
-              <OptionCard active={value.standard.lock === "multipoint"} onClick={() => update((draft) => { draft.standard.lock = "multipoint"; })} className="p-3">
+              <OptionCard active={value.standard.lock === "multipoint"} onClick={() => update((draft) => { draft.standard.lock = "multipoint"; applyDefaultHandle(catalog, draft); })} className="p-3">
                 <p className="text-sm font-semibold text-slate-900">Multipoint lock</p>
                 <p className="text-[11px] text-slate-500">FERCO multipoint with handle set{layout?.doors === 2 ? "; dummy on the inactive leaf" : ""}</p>
               </OptionCard>
@@ -687,6 +688,12 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
                     }
                     draft.standard.handle = item.item;
                   })} className="p-2.5">
+                    {item.tier_label ? (
+                      <p className={`mb-0.5 text-[10px] font-semibold uppercase tracking-wide ${item.tier === "small" ? "text-emerald-700" : item.tier === "standard" ? "text-amber-700" : "text-slate-500"}`}>
+                        {item.tier_label}
+                        {item.upgrade ? <span className="ml-1 font-normal normal-case tracking-normal" title="Added over double-bore prep at cost + 30%; on a larger job it follows the job's markup">+{money(layout?.doors === 2 ? item.upgrade.double : item.upgrade.single)}</span> : null}
+                      </p>
+                    ) : null}
                     <p className="pr-6 text-xs font-semibold text-slate-900">{item.label}</p>
                     {item.tedee ? <p className="text-[10px] text-slate-500">{item.tedee === "yes" ? "Tedee compatible" : item.tedee === "miami_only" ? "Tedee: Miami handle only" : "Not Tedee compatible"}</p> : null}
                   </OptionCard>

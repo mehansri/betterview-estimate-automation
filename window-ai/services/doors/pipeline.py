@@ -801,7 +801,25 @@ def _tedee(row: dict[str, Any]) -> str:
 # The handles each priced handle row covers, so the rep can name the one the
 # customer chose ("Miami 910 Lever") instead of the whole row printing on the
 # estimate. Free text is allowed too; finishes are the ones the row prints.
-_LARGE_LEVERS = ["Verona Lever", "Miliano Large Lever", "Country Lever", "Ribbon Lever", "Miami Large Lever"]
+_LARGE_LEVERS = ["Verona Lever", "Miliano Large Lever", "Country Lever", "Ribbon Lever",
+                 "Miami 693 Large Lever", "Miami 910 Large Lever", "Miami Round Large Lever"]
+
+# Two multipoint handle tiers. The Capri row is the small lever ($1,400 list);
+# every other handle row is the higher tier at its own book price (FG p46,
+# ST p41: Berkeley $1,620, small Miliano/Tuscana/Miami $1,660, most $1,770,
+# Berlin gripset $1,845). The EMTEK row is a lock prep for trim by others.
+SMALL_LEVER_ROW = "Capri, Venice, Torino, Allegro - Lever handles"
+STANDARD_TIER_ROW = "Large Lever Handle: Verona, Miliano, Country, Ribbon and Miami Large (Active)"
+HANDLE_DISPLAY = {SMALL_LEVER_ROW: "Small multipoint lever (Capri / Venice / Torino / Allegro)"}
+HANDLE_TIER_LABELS = {"small": "Small lever", "standard": "Higher tier", "prep": "Prep only"}
+# The optional add-on offered on a door: the small lever, and the $1,770 row for the higher tier.
+LOCK_UPGRADE_TIERS = (
+    ("small", SMALL_LEVER_ROW, "Multipoint lock, small lever (Capri / Venice / Torino / Allegro)"),
+    ("standard", STANDARD_TIER_ROW, "Multipoint lock, standard handle (Verona / Miliano / Country / Ribbon / Miami Large)"),
+)
+# Multipoint chosen with no handle: a black Capri, small-lever tier.
+DEFAULT_HANDLE = {"handle": SMALL_LEVER_ROW, "handle_model": "Capri Lever", "handle_finish": "Black"}
+
 HANDLE_CHOICES: dict[str, dict[str, list[str]]] = {
     "Berlin - Large Thumb-Push Gripset (Black, Satin Nickel, Dark Bronze, Pewter)": {
         "models": ["Berlin Large Thumb-Push Gripset"], "finishes": ["Black", "Satin Nickel", "Dark Bronze", "Pewter"]},
@@ -813,15 +831,44 @@ HANDLE_CHOICES: dict[str, dict[str, list[str]]] = {
     "Berkeley Gripset (Black, Satin Nickel, Dark Bronze, Pewter)": {
         "models": ["Berkeley Gripset"], "finishes": ["Black", "Satin Nickel", "Dark Bronze", "Pewter"]},
     "Capri, Venice, Torino, Allegro - Lever handles": {
-        "models": ["Capri Lever", "Venice Lever", "Torino Lever", "Allegro Lever"], "finishes": []},
+        "models": ["Capri Lever", "Venice Lever 30 mm", "Venice Lever 45 mm", "Torino Lever 30 mm", "Torino Lever 45 mm",
+                   "Allegro Lever"],
+        "finishes": ["Black"]},
     "Large Lever Handle: Verona, Miliano, Country, Ribbon and Miami Large (Active)": {"models": _LARGE_LEVERS, "finishes": []},
     "Small Lever Handle: Miliano, Tuscana and Miami Small (Active)": {
-        "models": ["Miliano Small Lever", "Tuscana Lever", "Miami Small Lever"], "finishes": []},
+        "models": ["Miliano Small Lever", "Tuscana Small Lever", "Miami Small Lever"], "finishes": []},
 }
 
 
 def handle_label(item: Any) -> str:
     return re.sub(r"^\[NEW\]\s*", "", str(item or ""))
+
+
+def handle_display(item: Any) -> str:
+    """The handle row as reps and customers read it ("Small multipoint lever (Capri / ...)")."""
+    label = handle_label(item)
+    return HANDLE_DISPLAY.get(label, label)
+
+
+def handle_tier(item: Any) -> str:
+    """"small" for the Capri row, "prep" for the EMTEK prep, else "standard" (the higher tier)."""
+    label = handle_label(item)
+    if label == SMALL_LEVER_ROW:
+        return "small"
+    if "EMTEK" in label:
+        return "prep"
+    return "standard"
+
+
+def with_default_handle(spec: dict[str, Any]) -> dict[str, Any]:
+    """A multipoint lock with no handle set gets a black Capri (small-lever tier)."""
+    standard = spec.get("standard") or {}
+    if standard.get("lock") != "multipoint" or standard.get("handle"):
+        return spec
+    filled = {**standard, "handle": DEFAULT_HANDLE["handle"]}
+    if not _clean(standard.get("handle_model")) and not _clean(standard.get("handle_finish")):
+        filled.update(handle_model=DEFAULT_HANDLE["handle_model"], handle_finish=DEFAULT_HANDLE["handle_finish"])
+    return {**spec, "standard": filled}
 
 
 def handle_wording(standard: dict[str, Any]) -> str:
@@ -830,7 +877,7 @@ def handle_wording(standard: dict[str, Any]) -> str:
     model = _clean(standard.get("handle_model"))
     finish = _clean(standard.get("handle_finish"))
     if not model:
-        return handle_label(standard.get("handle"))
+        return handle_display(standard.get("handle"))
     return f"{model} - {finish}" if finish else model
 
 
@@ -840,16 +887,58 @@ def handle_options(material: str) -> list[dict[str, Any]]:
         for row in catalog.options()["options"]
         if row["material"] == material and row["category"] in HANDLE_CATEGORIES and row["item"] not in NOT_HANDLES
     ]
+    # The small lever first, then the higher tier in book order, then the EMTEK prep.
+    rows.sort(key=lambda row: ("small", "standard", "prep").index(handle_tier(row["item"])))
     return [
         {
             "item": row["item"],
-            "label": handle_label(row["item"]),
+            "label": handle_display(row["item"]),
+            "tier": handle_tier(row["item"]),
+            "tier_label": HANDLE_TIER_LABELS[handle_tier(row["item"])],
+            "list": float(row.get("prices", {}).get("active") or 0),
+            "dummy_list": float(row.get("prices", {}).get("dummy") or 0),
             "has_dummy": "dummy" in row.get("prices", {}),
             "tedee": _tedee(row),
             **HANDLE_CHOICES.get(handle_label(row["item"]), {"models": [], "finishes": []}),
         }
         for row in rows
     ]
+
+
+def lock_upgrade_info(quote: Any, plan: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
+    """What the multipoint lock adds over double-bore prep, and the two tiers on offer.
+
+    ``cost`` is the door's own handle lines (active + dummy) at dealer cost; the
+    tiers are what each would cost on this door. Pull bars carry no tiers.
+    """
+    from .pricing import money  # local import: pricing imports this module
+
+    standard = plan["standard"]
+    lock = standard.get("lock")
+    doors = plan["layout"]["doors"]
+    discount = float(config["discount"])
+    current_list = money(sum(item["list"] for item in quote.items if item.get("lock_upgrade")))
+    rows = {row["item"]: row for row in handle_options(plan["material"])}
+    tiers = []
+    if lock in ("double_bore", "multipoint"):
+        for tier, item, label in LOCK_UPGRADE_TIERS:
+            row = rows.get(item)
+            if not row:
+                continue
+            tier_list = row["list"] + (row["dummy_list"] if doors == 2 and row["has_dummy"] else 0)
+            tiers.append({"tier": tier, "label": label, "handle": item, "list": money(tier_list),
+                          "cost": money(tier_list * discount)})
+    handle = standard.get("handle") if lock == "multipoint" else None
+    return {
+        "lock": lock,
+        "handle": handle,
+        "handle_label": handle_display(handle) if handle else None,
+        "list": current_list,
+        "cost": money(current_list * discount),
+        "tiers": tiers,
+        # Palma's Panel Selector: "Multipoint locks are necessary for all fiberglass doors and all 8' doors".
+        "multipoint_required": plan["material"] == "fiberglass" or plan["height"] == '8\'0"',
+    }
 
 
 def pull_bar_options(material: str) -> dict[str, Any]:
@@ -905,6 +994,23 @@ def _extras_payload(material: str, models: list[dict[str, Any]]) -> dict[str, An
     }
 
 
+def _handles_payload(material: str, config: dict[str, Any]) -> list[dict[str, Any]]:
+    """Handle rows with what each adds over double-bore prep, so reps see the jump before they pick.
+
+    ``upgrade`` is the handle at dealer cost plus the door markup (cost + 30%), for a
+    single door and for a double (active + dummy): what it adds to a door quoted on
+    its own. On a larger job it follows the job's markup instead.
+    """
+    from .pricing import money  # local import: pricing imports this module
+
+    factor = float(config["discount"]) * (1 + float(config.get("markup", 0)))
+    rows = []
+    for row in handle_options(material):
+        double = row["list"] + (row["dummy_list"] if row["has_dummy"] else 0)
+        rows.append({**row, "upgrade": {"single": money(row["list"] * factor), "double": money(double * factor)}})
+    return rows
+
+
 def _public_offer(offer: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in offer.items() if key not in {"entry", "book_widths"}}
 
@@ -939,7 +1045,8 @@ def pipeline_catalog(config: dict[str, Any]) -> dict[str, Any]:
             "side_types": [{"key": key, "label": label} for key, label in SIDE_TYPES[material]],
             "frame_depths": frame_depth_options(material, config),
             "sills": [{"key": row["key"], "label": row["label"], "not_with": row["not_with"]} for row in SILLS[material]],
-            "handles": handle_options(material),
+            "handles": _handles_payload(material, config),
+            "default_handle": DEFAULT_HANDLE if any(row["item"] == SMALL_LEVER_ROW for row in handle_options(material)) else None,
             "pull_bars": pull_bar_options(material),
             "models": models,
             "sidelite_models": sidelite_models,
@@ -1121,8 +1228,11 @@ def resolve(spec: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
     Errors name the first step that is incomplete, mirroring the UI rule that
     steps are completed in order.
     """
-    spec = upgrade_selection(spec)
     notes: list[str] = []
+    asked = spec.get("standard") or {}
+    if asked.get("lock") == "multipoint" and not asked.get("handle"):
+        notes.append("No multipoint handle was chosen, so it is priced with the small lever: a black Capri.")
+    spec = upgrade_selection(with_default_handle(spec))
     material = spec.get("material")
     _require(material in DEFAULT_FRAME_TYPE, "Step 1: choose steel or fiberglass.")
     frame_type = spec.get("frame_type") or DEFAULT_FRAME_TYPE[material]
@@ -1736,11 +1846,15 @@ def quote_pipeline(spec: dict[str, Any], config: dict[str, Any]) -> dict[str, An
         chosen = handle_wording(standard) if _clean(standard.get("handle_model")) else None
         quote.add_option({"category": None, "item": standard["handle"], "column": "active", "qty": 1, "row": "Multipoint"})
         _suffix_last(quote, "multipoint lock, active leaf")
+        quote.items[-1]["lock_upgrade"] = True
         if chosen:
             quote.items[-1]["customer_description"] = f"Multipoint lock {chosen} — active leaf"
+        elif handle_tier(standard["handle"]) == "small":
+            quote.items[-1]["customer_description"] = "Multipoint lock, small lever (Capri / Venice / Torino / Allegro) — active leaf"
         if doors == 2 and standard["handle_row"]["has_dummy"]:
             quote.add_option({"category": None, "item": standard["handle"], "column": "dummy", "qty": 1, "row": "Multipoint"})
             _suffix_last(quote, "inactive leaf (dummy)")
+            quote.items[-1]["lock_upgrade"] = True
             if chosen:
                 quote.items[-1]["customer_description"] = f"{chosen} dummy handle — inactive leaf"
     elif lock == "pull_bar":
@@ -1903,7 +2017,9 @@ def quote_pipeline(spec: dict[str, Any], config: dict[str, Any]) -> dict[str, An
             extra.append("non-standard steel panel: extended lead time")
         quote.notes.append(f"Palma lead time for {finish_label.lower()}: {weeks}{'; ' + ', '.join(extra) if extra else ''} (docs.palmadoor.com).")
     quote.apply_defaults()
-    return quote.totals()
+    result = quote.totals()
+    result["lock_upgrade"] = lock_upgrade_info(quote, plan, config)
+    return result
 
 
 
@@ -1929,6 +2045,7 @@ def pipeline_summary(pipe: dict[str, Any]) -> list[str]:
     """
     if not isinstance(pipe, dict):
         return []
+    pipe = with_default_handle(pipe)
     if pipe.get("material") in LEGACY_MODELS:
         pipe = upgrade_selection(pipe)
     material = pipe.get("material")
@@ -2018,6 +2135,7 @@ def pipeline_spec_lines(pipe: dict[str, Any]) -> list[str]:
     ("Frame system: ...", "Sill: ...", ...). Blank choices are left out."""
     if not isinstance(pipe, dict) or not pipe.get("material"):
         return []
+    pipe = with_default_handle(pipe)
     if pipe.get("material") in LEGACY_MODELS:
         pipe = upgrade_selection(pipe)
     material = str(pipe["material"])
@@ -2394,6 +2512,7 @@ def door_drawing(spec: dict[str, Any] | None) -> dict[str, Any] | None:
         return None
     pipe = spec.get("pipeline")
     if isinstance(pipe, dict) and pipe.get("material"):
+        pipe = with_default_handle(pipe)
         if pipe["material"] in LEGACY_MODELS:
             pipe = upgrade_selection(pipe)
         layout = CONFIG_BY_KEY.get(pipe.get("configuration") or "")

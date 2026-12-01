@@ -246,6 +246,8 @@ export type DeterministicQuoteResponse = {
     strategy?: SalesStrategy | null;
     cost_basis?: number | null;
     profit_floor?: number | null;
+    /** Floor raised for the doors' multipoint lock markup (cost + 30% on top of the floor). */
+    profit_floor_extra?: number | null;
     floor_applied?: boolean | null;
     sliding?: SlidingMarginPlan | null;
     markup_percent?: number | null;
@@ -512,11 +514,33 @@ export type DoorOpeningQuote = {
   hst: number;
   customer_total: number;
   notes: string[];
+  /** The door with double-bore prep, and what each multipoint tier adds on this job (before tax). */
+  lock_options?: DoorLockOptions | null;
+};
+
+export type DoorLockOption = {
+  tier: "small" | "standard";
+  label: string;
+  handle: string;
+  list: number;
+  cost: number;
+  sell: number;
+  hst: number;
+  total: number;
+  selected: boolean;
+};
+
+export type DoorLockOptions = {
+  base_sell: number;
+  base_hst: number;
+  base_customer_total: number;
+  upgrades: DoorLockOption[];
+  multipoint_required: boolean;
 };
 
 export type DoorProjectResponse = {
   openings: DoorOpeningQuote[];
-  totals: Omit<DoorOpeningQuote, "label" | "opening_type" | "material" | "finish" | "finish_label" | "line_items" | "discount" | "install_tier" | "markup" | "hst_rate" | "notes">;
+  totals: Omit<DoorOpeningQuote, "label" | "opening_type" | "material" | "finish" | "finish_label" | "line_items" | "discount" | "install_tier" | "markup" | "hst_rate" | "notes" | "lock_options"> & { lock_upgrade_extra?: number };
   customer_presentation: DoorCustomerPresentation;
   sales_pricing: DeterministicQuoteResponse["sales_pricing"];
   internal_presentation?: Record<string, unknown>;
@@ -875,6 +899,7 @@ export type Profitability = {
   preset_name?: string | null;
   cost_basis?: number;
   profit_floor?: number | null;
+  profit_floor_extra?: number | null;
   floor_applied?: boolean;
   sliding?: SlidingMarginPlan | null;
   target_markup_percent?: number | null;

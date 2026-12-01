@@ -47,7 +47,9 @@ export type PipelineMaterial = {
   frame_depths: Array<{ key: string; label: string; standard: boolean; frame_types: string[]; retractable_screen?: boolean }>;
   sills: Array<{ key: string; label: string; not_with: string[] }>;
   /** Priced handle rows; ``models``/``finishes`` are the handles a row covers (pipeline.py HANDLE_CHOICES). */
-  handles: Array<{ item: string; label: string; has_dummy: boolean; tedee?: "yes" | "miami_only" | "no"; models?: string[]; finishes?: string[] }>;
+  handles: PipelineHandle[];
+  /** Multipoint with no handle set: a black Capri, small-lever tier (pipeline.py DEFAULT_HANDLE). */
+  default_handle?: { handle: string; handle_model: string; handle_finish: string } | null;
   pull_bars?: PipelinePullBarOptions;
   models: PipelineModel[];
   sidelite_models: PipelineSideliteModel[];
@@ -848,6 +850,22 @@ export function defaultSidelite(catalog: PipelineCatalog, sel: PipelineSelection
 
 // ---------------------------------------------------------------- spec
 
+/** A multipoint handle row. ``tier``: "small" is the Capri lever row, "standard" the higher tier,
+ * "prep" the EMTEK prep. ``upgrade`` is what it adds over double-bore prep at cost + 30% (single / double). */
+export type PipelineHandle = {
+  item: string;
+  label: string;
+  tier?: "small" | "standard" | "prep";
+  tier_label?: string;
+  list?: number;
+  dummy_list?: number;
+  upgrade?: { single: number; double: number };
+  has_dummy: boolean;
+  tedee?: "yes" | "miami_only" | "no";
+  models?: string[];
+  finishes?: string[];
+};
+
 export type PipelineOpeningSpec = {
   label?: string;
   material: DoorMaterial;
@@ -909,8 +927,28 @@ export function specPair(line: string): [string, string] | null {
 export function handleWording(standard: PipelineSelection["standard"]): string {
   const model = (standard.handle_model || "").trim().replace(/\s+/g, " ");
   const finish = (standard.handle_finish || "").trim().replace(/\s+/g, " ");
-  if (!model) return (standard.handle || "").replace(/^\[NEW\]\s*/, "");
+  if (!model) {
+    const row = (standard.handle || "").replace(/^\[NEW\]\s*/, "");
+    return HANDLE_DISPLAY[row] ?? row;
+  }
   return finish ? `${model} - ${finish}` : model;
+}
+
+/** Handle rows as reps and customers read them; mirrors HANDLE_DISPLAY in services/doors/pipeline.py. */
+const HANDLE_DISPLAY: Record<string, string> = {
+  "Capri, Venice, Torino, Allegro - Lever handles": "Small multipoint lever (Capri / Venice / Torino / Allegro)",
+};
+
+/** Set the default handle (a black Capri) when the lock is multipoint and no handle is chosen. */
+export function applyDefaultHandle(catalog: PipelineCatalog, sel: PipelineSelection): void {
+  if (sel.standard.lock !== "multipoint" || sel.standard.handle) return;
+  const fallback = materialOf(catalog, sel)?.default_handle;
+  if (!fallback) return;
+  sel.standard.handle = fallback.handle;
+  if (!sel.standard.handle_model && !sel.standard.handle_finish) {
+    sel.standard.handle_model = fallback.handle_model;
+    sel.standard.handle_finish = fallback.handle_finish;
+  }
 }
 
 /** Lock wording on estimates; mirrors pipeline_summary in services/doors/pipeline.py. */

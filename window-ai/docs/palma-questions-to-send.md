@@ -180,3 +180,17 @@ We rebuilt door 1 from the book and got your $9,371 exactly, but only with these
 The same rebuild matches our readings on two earlier questions: the black anodized sill at $0 on a painted door (Q3), and tempered glass included on a direct-set sidelite (Q19).
 
 Until we hear back, we quote the printed prices and flag these rows to our reps.
+
+## 10. Multipoint handle prices (2026-12-01)
+
+Your price books (FG p46, ST p41) and your 2025 multi-point hardware sheet give different prices for some active handles:
+
+| Handle | Price book | Hardware sheet |
+|---|---|---|
+| Berlin Large Thumb-Push Gripset | $1,845 | $1,770 |
+| Berkeley Gripset | $1,620 | $1,770 |
+| Miliano Small, Tuscana Small, Miami Small | $1,660 | $1,770 |
+
+Capri, Venice, Torino and Allegro are $1,400 in both. Every other handle is $1,770 in both.
+
+50. **Which prices are current for these handles?** Is the hardware sheet newer than the books, which were last updated Oct 21, 2025? *We quote the price book until you confirm.*

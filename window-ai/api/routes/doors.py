@@ -43,12 +43,15 @@ def door_quote(
         )
     try:
         cost_basis = None
+        other_lock_cost = 0.0
         if body.cost_context is not None:
-            from api.routes.quote import project_context_cost
+            from api.routes.quote import project_context_cost, project_context_lock_cost
 
             cost_basis = project_cost(specs) + project_context_cost(body.cost_context)
+            other_lock_cost = project_context_lock_cost(body.cost_context)
         result = quote_project(
-            specs, commercial=commercial, allow_manager_override=has_manager_override, cost_basis=cost_basis
+            specs, commercial=commercial, allow_manager_override=has_manager_override, cost_basis=cost_basis,
+            other_lock_cost=other_lock_cost,
         )
     except NegotiationLimitError as exc:
         # The page needs the real limit to ask for (or auto-send) an approval reason.

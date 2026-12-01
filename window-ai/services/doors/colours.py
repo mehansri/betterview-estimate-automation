@@ -109,17 +109,24 @@ def _key(text: Any) -> str:
     return re.sub(r"\s+", " ", str(text or "").replace("”", '"').replace("“", '"')).strip().lower()
 
 
+def _colour_key(text: Any) -> str:
+    """Lookup key for a typed colour: case, spacing, brackets, "#", commas, a
+    spaced dash and the word "Gentek" don't matter ("Black 525 (Gentek)" = "black 525")."""
+    return re.sub(r"\s+", " ", re.sub(r"[()#,]|\s[-–—]\s|\bgentek\b", " ", _key(text))).strip()
+
+
 _PAINT_BY_KEY: dict[str, str] = {}
 for _name, _code, _hex in PAINT_COLOURS:
-    _PAINT_BY_KEY[_key(_name)] = _name
+    _aliases = [_name]
     if _code:
-        _PAINT_BY_KEY[_key(_code)] = _name
-        _PAINT_BY_KEY[_key(_code.replace("G-", ""))] = _name
-        _PAINT_BY_KEY[_key(f"{_code} {_name}")] = _name
-        _PAINT_BY_KEY[_key(f"{_code.replace('G-', '')} {_name}")] = _name
+        _short = _code.replace("G-", "")
+        # Code alone, code then name ("525 Black"), and name then code ("Black 525", as estimates write it).
+        _aliases += [_code, _short, f"{_code} {_name}", f"{_short} {_name}", f"{_name} {_code}", f"{_name} {_short}"]
+    for _alias in _aliases:
+        _PAINT_BY_KEY[_colour_key(_alias)] = _name
 for _alias, _name in _PAINT_ALIASES.items():
-    _PAINT_BY_KEY[_alias] = _name
-_STAIN_BY_KEY = {_key(name): name for name, _hex in STAIN_COLOURS}
+    _PAINT_BY_KEY[_colour_key(_alias)] = _name
+_STAIN_BY_KEY = {_colour_key(name): name for name, _hex in STAIN_COLOURS}
 
 PAINT_HEX_BY_NAME = {_key(name): hex_ for name, _code, hex_ in PAINT_COLOURS}
 STAIN_HEX_BY_NAME = {_key(name): hex_ for name, hex_ in STAIN_COLOURS}
@@ -127,7 +134,7 @@ STAIN_HEX_BY_NAME = {_key(name): hex_ for name, hex_ in STAIN_COLOURS}
 
 def standard_name(side_type: str, colour: Any) -> str | None:
     """Palma's name for a standard colour, or None when the colour is custom (or blank)."""
-    key = _key(colour)
+    key = _colour_key(colour)
     if not key:
         return None
     if side_type == "stained":

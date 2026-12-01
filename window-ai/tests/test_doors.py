@@ -205,6 +205,24 @@ def test_standing_defaults_ride_on_every_opening():
     assert brickmould["customer_description"].startswith('Regular 2" or Flat 1-1/2"')
 
 
+def test_a_7_or_8_foot_system_option_selects_101_inch_brickmould():
+    """A classic opening with Palma's 7'/8' System option needs 101" brickmould, not 84"."""
+    config = load_config()
+    bare = {
+        "material": "steel",
+        "finish": "paint 1 side",
+        "opening_type": "single_door",
+        "door": {"series": "solid_panel", "panel": "Orleans"},
+    }
+    for system in ("7' System - 84\" Slab (per Door or Sidelite)", "8' System - 95\" Slab (per Door or Sidelite)"):
+        result = quote({**bare, "options": [{"category": "custom_sizing", "item": system}]}, config)
+        brickmould = next(item for item in result["line_items"] if item["row"] == "Brickmould")
+        assert brickmould["description"].startswith('101"'), system
+        assert brickmould["list"] == 345.0  # 101" painted x3 (84" is $300)
+    plain = quote(bare, config)
+    assert next(item for item in plain["line_items"] if item["row"] == "Brickmould")["description"].startswith('84"')
+
+
 def test_design_names_the_pattern_without_moving_the_price():
     config = load_config()
     base = {

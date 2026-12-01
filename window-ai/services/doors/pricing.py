@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from . import book_warnings, catalog
-from services.windowcity.sales import apply_sales_pricing
+from services.windowcity.sales import apply_sales_pricing, get_preset, load_sales_config, pricing_plan
 
 
 CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "door_pricing.json"
@@ -344,7 +344,7 @@ class DoorQuote:
             if part.get("height") in ("7'0\"", "8'0\""):
                 return True
         for option in self.spec.get("options") or []:
-            if re.search(r"[78]'\s*System", str(option.get("item", ""))):
+            if re.search(r"\b[78]'\s*System", str(option.get("item", ""))):
                 return True
         return False
 
@@ -435,6 +435,27 @@ def project_cost(specs: list[dict[str, Any]], config: dict[str, Any] | None = No
     return money(sum(opening["material_cost"] + opening["install"] for opening in (quote(spec, cfg) for spec in specs)))
 
 
+def lock_upgrade_cost(openings: list[dict[str, Any]]) -> float:
+    """Dealer cost of the doors' multipoint handles over double-bore prep (priced openings)."""
+    return money(sum(float((opening.get("lock_upgrade") or {}).get("cost") or 0) for opening in openings))
+
+
+def project_lock_cost(specs: list[dict[str, Any]], config: dict[str, Any] | None = None) -> float:
+    """Dealer cost of the multipoint handles on these door specs."""
+    cfg = config or load_config()
+    return lock_upgrade_cost([quote(spec, cfg) for spec in specs])
+
+
+def lock_floor_extra(lock_cost: float, config: dict[str, Any] | None = None) -> float:
+    """How much multipoint locks costing ``lock_cost`` raise the project profit floor: cost x the door markup.
+
+    Window pricing in the same project passes this to ``price_quote(floor_extra=...)``
+    so windows and doors carry one markup.
+    """
+    cfg = config or load_config()
+    return money(float(lock_cost or 0) * float(cfg.get("markup", 0.0)))
+
+
 def quote_project(
     specs: list[dict[str, Any]],
     config: dict[str, Any] | None = None,
@@ -442,7 +463,13 @@ def quote_project(
     *,
     allow_manager_override: bool = False,
     cost_basis: float | None = None,
+    other_lock_cost: float = 0.0,
 ) -> dict[str, Any]:
+    """Price door openings as one project, or as the doors of a project.
+
+    ``other_lock_cost`` is the multipoint lock cost of the project's doors that
+    are not in ``specs`` (a live preview of new doors on a saved project).
+    """
     if not specs:
         raise DoorValidationError("At least one door opening is required.")
     cfg = config or load_config()
@@ -488,8 +515,13 @@ def quote_project(
             "customer_total": result["totals"]["customer_total"],
         },
     }
+    # The multipoint lock sells at cost + the door markup on top of the profit
+    # floor: on a single door the floor alone set the price, so the lock added
+    # only its cost. The floor rises by the lock's markup for this project.
+    lock_cost = money(lock_upgrade_cost(openings) + float(other_lock_cost or 0))
+    floor_extra = lock_floor_extra(lock_cost, cfg)
     apply_sales_pricing(sales_input, commercial, allow_manager_override=allow_manager_override,
-                        cost_basis=cost_basis)
+                        cost_basis=cost_basis, floor_extra=floor_extra)
     for opening, line in zip(openings, sales_input["lines"]):
         opening["markup"] = float(sales_input["sales_pricing"]["markup_percent"]) / 100.0
         opening["markup_amount"] = line["markup_each"]
@@ -499,8 +531,11 @@ def quote_project(
         opening["install_sell"] = line["protected_install_sell_each"]
         opening["hst"] = line["hst_each"]
         opening["customer_total"] = line["customer_total"]
+    lock_extra = _lock_options(openings, cfg, sales_input["sales_pricing"], lock_cost)
     result["totals"].update({
         "markup_amount": sales_input["totals"]["markup"],
+        # What the lock's markup over the floor added to the job (0 above the floor).
+        "lock_upgrade_extra": lock_extra,
         # Sum the customer-facing, per-opening rounded amounts so the project
         # rollup always matches the visible opening cards to the cent.
         "sell": money(sum(opening["sell"] for opening in openings)),
@@ -510,3 +545,62 @@ def quote_project(
     result["sales_pricing"] = sales_input["sales_pricing"]
     result["internal_presentation"] = sales_input["internal_presentation"]
     return result
+
+
+def _lock_options(
+    openings: list[dict[str, Any]], cfg: dict[str, Any], sales: dict[str, Any], lock_cost: float
+) -> float:
+    """Each door's price with double-bore prep and what each multipoint tier adds.
+
+    ``lock_options`` is for an "Optional: multipoint lock +$X" line: base +
+    upgrade is the job's price with that tier chosen (before tax and any
+    negotiated discount). On a job held up by the profit floor the tier adds
+    its cost x (1 + door markup); above it, the job's markup. Returns what the
+    locks' markup over the floor added to the job, and notes it on those doors.
+    """
+    rate = float(cfg.get("markup", 0.0))
+    cost_basis = float(sales.get("cost_basis") or 0.0)
+    preset = get_preset(sales.get("preset_id") or "standard")
+    sales_config = load_sales_config()
+
+    def job_sell(cost: float, lock_cost: float) -> float:
+        if cost <= 0:
+            return 0.0
+        plan = pricing_plan(preset, cost, sales_config, floor_extra=lock_cost * rate)
+        return cost * (1 + plan["markup_percent"] / 100.0)
+
+    job = job_sell(cost_basis, lock_cost)
+    extra = money(job - job_sell(cost_basis, 0.0)) if lock_cost else 0.0
+    floor = float(sales.get("profit_floor") or 0.0)
+    for opening in openings:
+        upgrade = opening.get("lock_upgrade") or {}
+        own = float(upgrade.get("cost") or 0)
+        if extra > 0 and own > 0:
+            opening["notes"].append(
+                f"Multipoint lock priced at cost + {rate * 100:g}% on top of the ${floor:,.0f} project minimum "
+                f"(+${extra:,.2f} on the job)."
+            )
+        if not upgrade.get("tiers"):
+            continue
+        rate_hst = float(opening.get("hst_rate") or cfg.get("hst", 0.13))
+        base_cost, base_lock = cost_basis - own, lock_cost - own
+        base = job_sell(base_cost, base_lock)
+        base_sell = money(opening["sell"] - (job - base))
+        options = []
+        for tier in upgrade["tiers"]:
+            sell = money(job_sell(base_cost + tier["cost"], base_lock + tier["cost"]) - base)
+            options.append({
+                **tier,
+                "sell": sell,
+                "hst": money(sell * rate_hst),
+                "total": money(sell + sell * rate_hst),
+                "selected": upgrade.get("lock") == "multipoint" and upgrade.get("handle") == tier["handle"],
+            })
+        opening["lock_options"] = {
+            "base_sell": base_sell,
+            "base_hst": money(base_sell * rate_hst),
+            "base_customer_total": money(base_sell + base_sell * rate_hst),
+            "upgrades": options,
+            "multipoint_required": bool(upgrade.get("multipoint_required")),
+        }
+    return extra

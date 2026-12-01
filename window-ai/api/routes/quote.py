@@ -158,10 +158,8 @@ def _customer_view(result: dict) -> dict:
     return safe
 
 
-def project_context_cost(context: CostContext) -> float:
-    """Cost of the saved project's other products, for a project-level margin."""
-    from services.customer_estimates import CustomerEstimatePricingError, product_cost
-
+def _context_products(context: CostContext) -> dict:
+    """The saved project's other products for a live preview (see CostContext)."""
     try:
         estimate_id = UUID(context.project_id)
     except ValueError as exc:
@@ -170,15 +168,36 @@ def project_context_cost(context: CostContext) -> float:
         row = session.get(CustomerEstimate, estimate_id)
         if row is None or row.deleted_at is not None:
             raise HTTPException(status_code=404, detail="Customer estimate not found")
-        windows = [] if context.scope == "replace_windows" else list(row.windows or [])
-        doors = [] if context.scope == "replace_doors" else list(row.doors or [])
-        try:
-            return product_cost(windows=windows, doors=doors,
-                                tiers=row.tiers or [], selected_tier=row.selected_tier)
-        except CustomerEstimatePricingError:
-            # A saved line that needs review has no reliable cost; the preview
-            # then prices on its own lines, as it does without a project.
-            return 0.0
+        return {
+            "windows": [] if context.scope == "replace_windows" else list(row.windows or []),
+            "doors": [] if context.scope == "replace_doors" else list(row.doors or []),
+            "tiers": list(row.tiers or []),
+            "selected_tier": row.selected_tier,
+        }
+
+
+def project_context_cost(context: CostContext) -> float:
+    """Cost of the saved project's other products, for a project-level margin."""
+    from services.customer_estimates import CustomerEstimatePricingError, product_cost
+
+    products = _context_products(context)
+    try:
+        return product_cost(**products)
+    except CustomerEstimatePricingError:
+        # A saved line that needs review has no reliable cost; the preview
+        # then prices on its own lines, as it does without a project.
+        return 0.0
+
+
+def project_context_lock_cost(context: CostContext) -> float:
+    """Multipoint lock cost of the saved project's other doors (it raises the project floor)."""
+    from services.customer_estimates import CustomerEstimatePricingError, product_lock_cost
+
+    products = _context_products(context)
+    try:
+        return product_lock_cost(doors=products["doors"], tiers=products["tiers"], selected_tier=products["selected_tier"])
+    except CustomerEstimatePricingError:
+        return 0.0
 
 
 @router.post("/quotes/price", response_model=DeterministicQuoteResponse)
@@ -219,13 +238,18 @@ def price_quote(
     try:
         spec = {"defaults": body.defaults, "lines": [line.model_dump() for line in body.lines]}
         cost_basis = None
+        floor_extra = 0.0
         if body.cost_context is not None:
+            from services.doors.pricing import lock_floor_extra
+
             cost_basis = catalog_cost(spec) + project_context_cost(body.cost_context)
+            floor_extra = lock_floor_extra(project_context_lock_cost(body.cost_context))
         result = price_windowcity_quote(
             spec,
             commercial=commercial,
             allow_manager_override=has_manager_override,
             cost_basis=cost_basis,
+            floor_extra=floor_extra,
         )
     except PriceBookReviewRequired as exc:
         raise HTTPException(
