@@ -4,6 +4,7 @@ import { useId } from "react";
 import type { DoorDrawingGeometry } from "@/lib/api";
 import { palmaHex } from "@/lib/palmaColours";
 import { fmtInches } from "@/lib/windowLayout";
+import { glassDesignSrc } from "@/lib/doorGlass";
 import { brightness, GROOVE_IN, INLAY_IN, insetPanel, panelOutline, panelTop, SLOT_IN, TAPER_IN, withoutGlass, type FaceElement, type FacePanel } from "@/lib/doorFaces";
 
 /**
@@ -57,7 +58,11 @@ function shade(hex: string, amount: number) {
   return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`;
 }
 
-type GlassSpec = { size?: string; family?: string } | null;
+/** `design`: a decorative design's picture key (config/door_glass.json, lib/doorGlass.ts). */
+type GlassSpec = { size?: string; family?: string; design?: string } | null;
+
+/** Glass you see through (clear, and clear glass with grilles, SDL bars or a vent): a hint of sky and garden behind it. */
+const SEE_THROUGH = new Set(["clear", "grills", "sdl", "vented"]);
 
 type Lite = { x: number; y: number; w: number; h: number; shape: "rect" | "half" | "oval" };
 
@@ -75,8 +80,13 @@ export function stainSwatchUrl(stain?: string | null) {
   return stain && /^[a-z-]+$/.test(stain) ? `/door-stains/${stain}.jpg` : null;
 }
 
-/** Inches of door the swatch photo spans across (its grain density on every part). */
-const SWATCH_SPAN_IN = 42;
+/**
+ * Inches of door one stain photo spans across (STAIN_TILE_IN in estimate_documents.py, the website's door builder).
+ * Palma's photos are small (300 px), so each is stretched only along the grain (the full drawing height) and
+ * repeats across every 16", every other copy mirrored so the joins match. One photo across 42" made the grain
+ * coarse and blotchy.
+ */
+const STAIN_TILE_IN = 16;
 
 /** Parse "22x36", "08x36 (x2)", "22x12 (x4)", "Half-Moon", "Oval 3/4" into lites on a slab. */
 export function glassLites(size: string | undefined, slabW: number, slabH: number, sidelite = false): Lite[] {
@@ -145,6 +155,10 @@ function GlassFill({ id, family }: { id: string; family?: string }) {
       <linearGradient id={`${id}-satin`} x1="0" y1="0" x2="0" y2="1">
         {GLASS_FADE_STOPS.map(([offset, opacity]) => <stop key={offset} offset={offset} stopColor="#b9c0c6" stopOpacity={opacity} />)}
       </linearGradient>
+      {/* Clear glass: sky over a garden, as the website's door builder draws it (GLASS_VIEW_STOPS in estimate_documents.py). */}
+      <linearGradient id={`${id}-view`} x1="0" y1="0" x2="0" y2="1">
+        {GLASS_VIEW_STOPS.map(([offset, colour]) => <stop key={offset} offset={offset} stopColor={colour} />)}
+      </linearGradient>
       <pattern id={`${id}-deco`} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
         <rect width="4" height="4" fill={`url(#${id}-g)`} />
         <line x1="0" y1="0" x2="0" y2="4" stroke="#0369a1" strokeWidth="0.5" opacity="0.55" />
@@ -161,6 +175,9 @@ function GlassFill({ id, family }: { id: string; family?: string }) {
 const GLASS_STOPS: Array<[number, string]> = [[0, "#cdd3d8"], [0.2, "#eef1f3"], [0.5, "#ffffff"], [0.8, "#eef1f3"], [1, "#cdd3d8"]];
 const GLASS_FROSTED_STOPS: Array<[number, string]> = [[0, "#dfe3e7"], [0.5, "#f4f6f8"], [1, "#dfe3e7"]];
 const GLASS_FADE_STOPS: Array<[number, number]> = [[0, 0.55], [0.08, 0], [0.92, 0], [1, 0.55]];
+const GLASS_VIEW_STOPS: Array<[number, string]> = [[0, "#cfe3f2"], [0.62, "#eef4f8"], [0.63, "#b9c7b4"], [1, "#93a68f"]];
+/** Obscure (textured) glass: fine vertical reeds, inches apart (REED_IN in estimate_documents.py). */
+const REED_IN = 0.75;
 
 /** The moulded frame round a glass insert, the lattice spacing and border of decorative glass (as estimate_documents.py). */
 const GLASS_FRAME_IN = 1.1;
@@ -179,8 +196,10 @@ function latticeLines(x0: number, y0: number, w: number, h: number, spacing: num
   return out;
 }
 
-function LiteShape({ lite, id, family, ox, oy, slabColour, framed = true }: { lite: Lite; id: string; family?: string; ox: number; oy: number; slabColour: string; framed?: boolean }) {
-  const fill = family === "blinds" ? `url(#${id}-blinds)` : `url(#${id}-g)`;
+function LiteShape({ lite, id, family, design, ox, oy, slabColour, framed = true, wood = false }: { lite: Lite; id: string; family?: string; design?: string; ox: number; oy: number; slabColour: string; framed?: boolean; wood?: boolean }) {
+  const picture = (family === "decorative" || family === "specialty") ? glassDesignSrc(design) : null;
+  const seeThrough = SEE_THROUGH.has(family || "");
+  const fill = family === "blinds" ? `url(#${id}-blinds)` : seeThrough ? `url(#${id}-view)` : `url(#${id}-g)`;
   const x = ox + lite.x;
   const y = oy + lite.y;
   const common = { fill, stroke: "#9aa3ab", strokeWidth: 0.3 };
@@ -195,24 +214,36 @@ function LiteShape({ lite, id, family, ox, oy, slabColour, framed = true }: { li
   const pattern = "#0369a1";
   return (
     <g>
-      {framed ? shape(GLASS_FRAME_IN, { fill: shade(slabColour, dark ? 26 : -16), stroke: "#000", strokeOpacity: 0.35, strokeWidth: 0.25 }) : null}
+      {/* The moulded frame round an insert, a shade off the slab (see-through over a stain, so the grain runs on). */}
+      {framed ? shape(GLASS_FRAME_IN, { ...tint(slabColour, dark ? 26 : -16, wood), stroke: "#000", strokeOpacity: 0.35, strokeWidth: 0.25 }) : null}
       <defs><clipPath id={clip}>{shape(0, {})}</clipPath></defs>
       {shape(0, common)}
       <g clipPath={`url(#${clip})`}>
+        {picture ? (
+          // Trimlite's own picture of the design, fitted to the glass (Trimlite redraws a design for each size);
+          // a narrow strip shows the middle of it, as the website's door builder does.
+          <image href={picture} x={x} y={y} width={lite.w} height={lite.h} preserveAspectRatio={lite.w / lite.h < 0.22 ? "xMidYMid slice" : "none"} />
+        ) : null}
+        {family === "obscure" ? (
+          // Textured glass: fine vertical reeds over the pane.
+          <g stroke="#9fb0bd" strokeOpacity={0.55} strokeWidth={0.22}>
+            {Array.from({ length: Math.max(0, Math.floor((lite.w - 0.4) / REED_IN)) }, (_, i) => <line key={i} x1={x + 0.4 + i * REED_IN} y1={y} x2={x + 0.4 + i * REED_IN} y2={y + lite.h} />)}
+          </g>
+        ) : null}
         {lite.shape === "rect" && family !== "blinds" ? (
-          // A soft grey fade at the top and bottom, and a light bead inside the edge (as the PDF's pane()).
+          // A soft grey fade at the top and bottom (not on see-through glass), and a light bead inside the edge (as the PDF's pane()).
           <>
-            <rect x={x} y={y} width={lite.w} height={lite.h} fill={`url(#${id}-satin)`} />
+            {seeThrough || picture ? null : <rect x={x} y={y} width={lite.w} height={lite.h} fill={`url(#${id}-satin)`} />}
             <rect x={x + 0.25} y={y + 0.25} width={Math.max(lite.w - 0.5, 0)} height={Math.max(lite.h - 0.5, 0)} fill="none" stroke="#ffffff" strokeOpacity={0.7} strokeWidth={0.15} />
           </>
         ) : null}
-        {(family === "decorative" || family === "specialty") && lite.shape !== "half" ? (
+        {(family === "decorative" || family === "specialty") && !picture && lite.shape !== "half" ? (
           <g stroke={pattern} strokeWidth={0.15} opacity={0.5}>
             {latticeLines(x, y, lite.w, lite.h, GLASS_LATTICE_IN).map(([x1, y1, x2, y2], i) => <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} />)}
           </g>
         ) : null}
       </g>
-      {(family === "decorative" || family === "specialty") && lite.shape === "rect" && lite.w > 6 && lite.h > 6 ? (
+      {(family === "decorative" || family === "specialty") && !picture && lite.shape === "rect" && lite.w > 6 && lite.h > 6 ? (
         <rect x={x + GLASS_BORDER_IN} y={y + GLASS_BORDER_IN} width={lite.w - 2 * GLASS_BORDER_IN} height={lite.h - 2 * GLASS_BORDER_IN} fill="none" stroke={pattern} strokeWidth={0.15} opacity={0.6} />
       ) : null}
       {grid && lite.shape === "rect" ? (
@@ -355,8 +386,9 @@ export default function DoorDrawing({ doors, sidelites, transom, width, heightIn
         <linearGradient id={`${id}-sill`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3a3a3a" /><stop offset="1" stopColor="#050505" /></linearGradient>
         {/* Palma's stain photos, grain up the door, the same density on every part. */}
         {([["wood", slabWood], ["fwood", frameWood]] as const).map(([name, url]) => url ? (
-          <pattern key={name} id={`${id}-${name}`} patternUnits="userSpaceOnUse" x={0} y={-1.5} width={SWATCH_SPAN_IN} height={totalH + 3}>
-            <image href={url} x={0} y={0} width={SWATCH_SPAN_IN} height={totalH + 3} preserveAspectRatio="none" />
+          <pattern key={name} id={`${id}-${name}`} patternUnits="userSpaceOnUse" x={0} y={-1.5} width={STAIN_TILE_IN * 2} height={totalH + 3}>
+            <image href={url} x={0} y={0} width={STAIN_TILE_IN} height={totalH + 3} preserveAspectRatio="none" />
+            <image href={url} x={0} y={0} width={STAIN_TILE_IN} height={totalH + 3} preserveAspectRatio="none" transform={`translate(${STAIN_TILE_IN * 2} 0) scale(-1 1)`} />
           </pattern>
         ) : null)}
       </defs>
@@ -381,8 +413,8 @@ export default function DoorDrawing({ doors, sidelites, transom, width, heightIn
             <g key={`s${part.index}`}>
               <rect x={part.x} y={doorTop} width={part.w} height={heightIn} fill={direct ? frameFill : slabFill} {...soft} />
               {grain && !(direct ? frameWood : slabWood) ? <Grain ox={part.x} oy={doorTop} w={part.w} h={heightIn} slabColour={direct ? frameColour : slabColour} /> : null}
-              {sideliteFaces?.[part.index] ? <FaceShapes elements={withoutGlass(sideliteFaces[part.index]!, lites, part.w, heightIn)} ox={part.x} oy={doorTop} slabW={part.w} slabH={heightIn} slabColour={slabColour} /> : null}
-              {lites.map((lite, i) => <LiteShape key={i} lite={lite} id={`${id}-s`} family={glass?.family} ox={part.x} oy={doorTop} slabColour={slabColour} framed={!direct} />)}
+              {sideliteFaces?.[part.index] ? <FaceShapes elements={withoutGlass(sideliteFaces[part.index]!, lites, part.w, heightIn)} ox={part.x} oy={doorTop} slabW={part.w} slabH={heightIn} slabColour={slabColour} wood={!direct && Boolean(slabWood)} /> : null}
+              {lites.map((lite, i) => <LiteShape key={i} lite={lite} id={`${id}-s`} family={glass?.family} design={glass?.design} ox={part.x} oy={doorTop} slabColour={slabColour} framed={!direct} wood={Boolean(slabWood)} />)}
               {!lites.length && !sideliteFaces ? <rect x={part.x + 3} y={doorTop + 6} width={part.w - 6} height={heightIn - 12} fill="none" stroke={shade(slabColour, -30)} strokeWidth={0.5} /> : null}
             </g>
           );
@@ -391,34 +423,35 @@ export default function DoorDrawing({ doors, sidelites, transom, width, heightIn
         const panels = face ? [] : panelRects(model, part.w, heightIn, lites);
         const hingeLeft = doors === 2 ? part.index === 0 : true;
         const handleX = hingeLeft ? part.x + part.w - 3.2 : part.x + 3.2;
-        const hingeX = hingeLeft ? part.x + 0.2 : part.x + part.w - 1.2;
         return (
           <g key={`d${part.index}`}>
             <rect x={part.x} y={doorTop} width={part.w} height={heightIn} fill={slabFill} {...soft} />
             {grain && !slabWood ? <Grain ox={part.x} oy={doorTop} w={part.w} h={heightIn} slabColour={slabColour} /> : null}
             {panels.map((panel, i) => (
               <g key={i}>
-                <rect x={part.x + panel.x} y={doorTop + panel.y} width={panel.w} height={panel.h} fill={shade(slabColour, -12)} rx={0.5} />
-                <rect x={part.x + panel.x + 1.2} y={doorTop + panel.y + 1.2} width={panel.w - 2.4} height={panel.h - 2.4} fill={shade(slabColour, 8)} rx={0.4} />
+                <rect x={part.x + panel.x} y={doorTop + panel.y} width={panel.w} height={panel.h} {...tint(slabColour, -12, Boolean(slabWood))} rx={0.5} />
+                <rect x={part.x + panel.x + 1.2} y={doorTop + panel.y + 1.2} width={panel.w - 2.4} height={panel.h - 2.4} {...tint(slabColour, 8, Boolean(slabWood))} rx={0.4} />
               </g>
             ))}
-            {face ? <FaceShapes elements={withoutGlass(face, lites, part.w, heightIn)} ox={part.x} oy={doorTop} slabW={part.w} slabH={heightIn} slabColour={slabColour} /> : null}
-            {lites.map((lite, i) => <LiteShape key={i} lite={lite} id={id} family={doorGlass?.family} ox={part.x} oy={doorTop} slabColour={slabColour} />)}
+            {face ? <FaceShapes elements={withoutGlass(face, lites, part.w, heightIn)} ox={part.x} oy={doorTop} slabW={part.w} slabH={heightIn} slabColour={slabColour} wood={Boolean(slabWood)} /> : null}
+            {lites.map((lite, i) => <LiteShape key={i} lite={lite} id={id} family={doorGlass?.family} design={doorGlass?.design} ox={part.x} oy={doorTop} slabColour={slabColour} wood={Boolean(slabWood)} />)}
             <rect x={part.x} y={doorTop} width={part.w} height={heightIn} fill={`url(#${id}-shade)`} />
-            {[0.15, 0.5, 0.85].map((f) => <rect key={f} x={hingeX} y={doorTop + heightIn * f - 2} width={1} height={4} fill="#111827" />)}
+            {/* No hinges: our entry doors swing in, so the outside view never shows them. */}
             {lock === "pull_bar" && pullBarIn ? (
               // To scale on the latch side, centred near handle height; a double's inactive leaf carries the dummy bar.
               <PullBar x={handleX} top={doorTop + pullBarTop(pullBarIn, heightIn)} length={Math.min(pullBarIn, heightIn - 8)} id={id} />
             ) : lock === "multipoint" || lock === "pull_bar" ? (
-              // A double's inactive leaf carries the dummy handle, drawn like the active one.
-              <g>
-                <rect x={handleX - 0.6} y={doorTop + heightIn * 0.44} width={1.2} height={9} rx={0.5} fill="#111827" />
-                <rect x={hingeLeft ? handleX - 3.6 : handleX - 0.2} y={doorTop + heightIn * 0.44 + 2} width={3.8} height={0.9} rx={0.4} fill="#111827" />
-              </g>
+              // A double's inactive leaf carries the dummy handle, drawn like the active one (no key).
+              <HandleSet x={handleX} floor={doorTop + heightIn} leverLeft={hingeLeft} keyed={!(doors === 2 && part.index === 1)} id={id} />
             ) : (
+              // Double-bore prep: a knob and a deadbolt above it (hardware by others).
               <g>
-                <circle cx={handleX} cy={doorTop + heightIn * 0.48} r={1.2} fill="#111827" />
-                {doors === 2 && part.index === 1 ? null : <circle cx={handleX} cy={doorTop + heightIn * 0.42} r={0.8} fill="#111827" />}
+                {[[HANDLE_FLOOR_IN - 2.5, 1.2], ...(doors === 2 && part.index === 1 ? [] : [[HANDLE_FLOOR_IN + 3, 0.8]])].map(([above, r]) => (
+                  <g key={above}>
+                    <circle cx={handleX - 0.25} cy={doorTop + heightIn - above + 0.3} r={r} fill="#000" fillOpacity={0.3} />
+                    <circle cx={handleX} cy={doorTop + heightIn - above} r={r} fill={`url(#${id}-metal)`} stroke="#d9d9d9" strokeOpacity={0.55} strokeWidth={0.12} />
+                  </g>
+                ))}
               </g>
             )}
             {doors === 2 && part.index === 1 ? <rect x={part.x - 0.6} y={doorTop} width={1.2} height={heightIn} fill={shade(slabColour, -35)} /> : null}
@@ -477,13 +510,34 @@ function bevelQuads(outer: FacePanel, inner: FacePanel, slabW: number, slabH: nu
   ];
 }
 
-export function FaceShapes({ elements, ox, oy, slabW, slabH, slabColour }: { elements: FaceElement[]; ox: number; oy: number; slabW: number; slabH: number; slabColour: string }) {
+/**
+ * A part lighter or darker than the slab by `amount` per channel. On a stained slab (`wood`) it is a
+ * see-through white or black over the stain photo, so the grain shows through panels and bevels instead
+ * of a flat colour; the strength matches what `shade()` does to the stain's average colour
+ * (tint() in estimate_documents.py).
+ */
+export function tint(slabColour: string, amount: number, wood: boolean): { fill: string; fillOpacity?: number } {
+  if (!wood) return { fill: shade(slabColour, amount) };
+  if (amount === 0) return { fill: "none" };
+  const level = brightness(slabColour) * 255;
+  const opacity = amount > 0 ? amount / Math.max(255 - level, 40) : -amount / Math.max(level, 40);
+  return { fill: amount > 0 ? "#fff" : "#000", fillOpacity: Math.round(Math.min(opacity, 0.85) * 1000) / 1000 };
+}
+
+export function FaceShapes({ elements, ox, oy, slabW, slabH, slabColour, wood = false }: { elements: FaceElement[]; ox: number; oy: number; slabW: number; slabH: number; slabColour: string; wood?: boolean }) {
   const dark = brightness(slabColour) < 0.35;
   const edge = shade(slabColour, dark ? 45 : -45);
-  const bevel = shade(slabColour, dark ? 18 : -14);
-  const recess = shade(slabColour, dark ? 8 : -6);
-  const ink = shade(slabColour, dark ? 55 : -55);
+  const bevel = tint(slabColour, dark ? 18 : -14, wood);
+  const recess = tint(slabColour, dark ? 8 : -6, wood);
+  const ink = tint(slabColour, dark ? 55 : -55, wood);
+  const inkLine = shade(slabColour, dark ? 55 : -55);
+  const field = tint(slabColour, 0, wood);
   const shine = shade(slabColour, dark ? 22 : 30);
+  // Over a stain photo, edges and grooves are see-through dark (or light, on a dark stain) lines, as the
+  // website's door builder draws them: a colour worked out from the stain's average read as an orange line.
+  const line = (solid: string, light: number, deep: number) => (wood ? { stroke: dark ? "#fff" : "#000", strokeOpacity: dark ? light : deep } : { stroke: solid });
+  const edgeLine = line(edge, 0.32, 0.45);
+  const shineLine = wood ? { stroke: "#fff", strokeOpacity: 0.18 } : { stroke: shine };
   const points = (outline: Array<[number, number]>) => outline.map(([x, y]) => `${ox + x},${oy + y}`).join(" ");
   return (
     <g>
@@ -499,30 +553,31 @@ export function FaceShapes({ elements, ox, oy, slabW, slabH, slabColour }: { ele
                 // The bevel lit from the top left: light top and left faces, shaded bottom and right (as _draw_face()).
                 <>
                   {bevelQuads(element, inner, slabW, slabH).map(([quad, tone], q) => (
-                    <polygon key={q} points={quad.map(([x, y]) => `${ox + x},${oy + y}`).join(" ")} fill={shade(slabColour, dark ? [42, 26, -6, 2][tone] : [24, 10, -42, -26][tone])} />
+                    <polygon key={q} points={quad.map(([x, y]) => `${ox + x},${oy + y}`).join(" ")} {...tint(slabColour, dark ? [42, 26, -6, 2][tone] : [24, 10, -42, -26][tone], wood)} />
                   ))}
-                  <polygon points={points(panelOutline(element, slabW, slabH))} fill="none" stroke={edge} strokeWidth={0.2} />
-                  <polygon points={points(panelOutline(inner, slabW, slabH))} fill={shade(slabColour, dark ? 4 : 6)} stroke={edge} strokeWidth={0.1} />
+                  <polygon points={points(panelOutline(element, slabW, slabH))} fill="none" {...edgeLine} strokeWidth={0.2} />
+                  <polygon points={points(panelOutline(inner, slabW, slabH))} {...tint(slabColour, dark ? 4 : 6, wood)} {...edgeLine} strokeWidth={0.1} />
                 </>
               ) : raised ? (
                 <>
-                  <polygon points={points(panelOutline(element, slabW, slabH))} fill={bevel} stroke={edge} strokeWidth={0.25} />
-                  <polygon points={points(panelOutline(inner, slabW, slabH))} fill={slabColour} stroke={edge} strokeWidth={0.12} />
+                  <polygon points={points(panelOutline(element, slabW, slabH))} {...bevel} {...edgeLine} strokeWidth={0.25} />
+                  <polygon points={points(panelOutline(inner, slabW, slabH))} {...field} {...edgeLine} strokeWidth={0.12} />
                 </>
               ) : (
                 <>
-                  <polygon points={points(panelOutline(element, slabW, slabH))} fill={slabColour} stroke={edge} strokeWidth={0.3} />
-                  <polygon points={points(panelOutline(inner, slabW, slabH))} fill={recess} />
+                  <polygon points={points(panelOutline(element, slabW, slabH))} {...field} {...edgeLine} strokeWidth={0.3} />
+                  <polygon points={points(panelOutline(inner, slabW, slabH))} {...recess} />
                   {square ? (() => {
                     // A recessed field: shadow under the top and left edges, light on the bottom and right.
                     const ix = ox + inner.x * slabW, iy = oy + inner.y * slabH, iw = inner.w * slabW, ih = inner.h * slabH;
-                    const dim = shade(slabColour, dark ? -4 : -34), glow = shade(slabColour, dark ? 30 : 18);
+                    const dim = wood ? { stroke: "#000", strokeOpacity: 0.3 } : { stroke: shade(slabColour, dark ? -4 : -34) };
+                    const glow = wood ? { stroke: "#fff", strokeOpacity: 0.16 } : { stroke: shade(slabColour, dark ? 30 : 18) };
                     return (
                       <>
-                        <line x1={ix} y1={iy + 0.2} x2={ix + iw} y2={iy + 0.2} stroke={dim} strokeWidth={0.4} />
-                        <line x1={ix + 0.2} y1={iy} x2={ix + 0.2} y2={iy + ih} stroke={dim} strokeWidth={0.4} />
-                        <line x1={ix} y1={iy + ih - 0.15} x2={ix + iw} y2={iy + ih - 0.15} stroke={glow} strokeWidth={0.3} />
-                        <line x1={ix + iw - 0.15} y1={iy} x2={ix + iw - 0.15} y2={iy + ih} stroke={glow} strokeWidth={0.3} />
+                        <line x1={ix} y1={iy + 0.2} x2={ix + iw} y2={iy + 0.2} {...dim} strokeWidth={0.4} />
+                        <line x1={ix + 0.2} y1={iy} x2={ix + 0.2} y2={iy + ih} {...dim} strokeWidth={0.4} />
+                        <line x1={ix} y1={iy + ih - 0.15} x2={ix + iw} y2={iy + ih - 0.15} {...glow} strokeWidth={0.3} />
+                        <line x1={ix + iw - 0.15} y1={iy} x2={ix + iw - 0.15} y2={iy + ih} {...glow} strokeWidth={0.3} />
                       </>
                     );
                   })() : null}
@@ -532,8 +587,8 @@ export function FaceShapes({ elements, ox, oy, slabW, slabH, slabColour }: { ele
                 const top = oy + panelTop(inner, x) * slabH;
                 return (
                   <g key={x}>
-                    <line x1={ox + x * slabW} y1={top} x2={ox + x * slabW} y2={bottom} stroke={edge} strokeWidth={0.25} />
-                    <line x1={ox + x * slabW + 0.3} y1={top} x2={ox + x * slabW + 0.3} y2={bottom} stroke={shine} strokeWidth={0.12} />
+                    <line x1={ox + x * slabW} y1={top} x2={ox + x * slabW} y2={bottom} {...edgeLine} strokeWidth={0.25} />
+                    <line x1={ox + x * slabW + 0.3} y1={top} x2={ox + x * slabW + 0.3} y2={bottom} {...shineLine} strokeWidth={0.12} />
                   </g>
                 );
               })}
@@ -541,7 +596,7 @@ export function FaceShapes({ elements, ox, oy, slabW, slabH, slabColour }: { ele
           );
         }
         if (element.t === "slot") {
-          return <rect key={i} x={ox + element.x * slabW} y={oy + element.y * slabH - SLOT_IN / 2} width={element.w * slabW} height={SLOT_IN} rx={SLOT_IN / 2} fill={ink} stroke={edge} strokeWidth={0.1} />;
+          return <rect key={i} x={ox + element.x * slabW} y={oy + element.y * slabH - SLOT_IN / 2} width={element.w * slabW} height={SLOT_IN} rx={SLOT_IN / 2} {...ink} {...edgeLine} strokeWidth={0.1} />;
         }
         const x1 = ox + element.x1 * slabW, x2 = ox + element.x2 * slabW;
         const y1 = oy + element.y1 * slabH, y2 = oy + element.y2 * slabH;
@@ -555,13 +610,13 @@ export function FaceShapes({ elements, ox, oy, slabW, slabH, slabColour }: { ele
         }
         if (element.taper) {
           const [thick, thin] = TAPER_IN;
-          return <polygon key={i} points={`${x1},${y1 - thick / 2} ${x2},${y2 - thin / 2} ${x2},${y2 + thin / 2} ${x1},${y1 + thick / 2}`} fill={ink} />;
+          return <polygon key={i} points={`${x1},${y1 - thick / 2} ${x2},${y2 - thin / 2} ${x2},${y2 + thin / 2} ${x1},${y1 + thick / 2}`} {...ink} />;
         }
         const across = Math.abs(y2 - y1) < Math.abs(x2 - x1);
         return (
           <g key={i}>
-            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={ink} strokeWidth={GROOVE_IN} />
-            <line x1={x1 + (across ? 0 : 0.45)} y1={y1 + (across ? 0.45 : 0)} x2={x2 + (across ? 0 : 0.45)} y2={y2 + (across ? 0.45 : 0)} stroke={shine} strokeWidth={0.15} />
+            <line x1={x1} y1={y1} x2={x2} y2={y2} {...line(inkLine, 0.32, 0.45)} strokeWidth={GROOVE_IN} />
+            <line x1={x1 + (across ? 0 : 0.45)} y1={y1 + (across ? 0.45 : 0)} x2={x2 + (across ? 0 : 0.45)} y2={y2 + (across ? 0.45 : 0)} {...shineLine} strokeWidth={0.15} />
           </g>
         );
       })}
@@ -589,6 +644,29 @@ function PullBar({ x, top, length, id }: { x: number; top: number; length: numbe
       {[top + 2.2, top + length - 3.2].map((y) => <rect key={y} x={x - w / 2 - 0.9} y={y} width={0.9} height={1} fill="#3a3a3a" stroke="#cfcfcf" strokeOpacity={0.6} strokeWidth={0.12} />)}
       <rect x={x - w / 2} y={top} width={w} height={length} rx={w / 2} fill={`url(#${id}-metal)`} stroke="#d9d9d9" strokeOpacity={0.55} strokeWidth={0.12} />
       <line x1={x - w * 0.12} y1={top + 0.8} x2={x - w * 0.12} y2={top + length - 0.8} stroke="#fff" strokeOpacity={0.35} strokeWidth={0.15} />
+    </g>
+  );
+}
+
+/** Lever height off the floor, inches (HANDLE_FLOOR_IN in estimate_documents.py, the website's door builder). */
+const HANDLE_FLOOR_IN = 37.2;
+/** A multipoint handle set's plate, inches: 1.6" wide, 11" tall, its top 44" off the floor. */
+const HANDLE_PLATE: [number, number, number] = [1.6, 11, 44];
+
+/**
+ * A handle set as the website's door builder draws it: a metal plate with a soft shadow and a light edge
+ * (so it shows on a dark door), the lever pointing toward the hinges, and the key cylinder above it.
+ */
+function HandleSet({ x, floor, leverLeft, keyed, id }: { x: number; floor: number; leverLeft: boolean; keyed: boolean; id: string }) {
+  const [pw, ph, topAbove] = HANDLE_PLATE;
+  const top = floor - topAbove;
+  const leverY = floor - HANDLE_FLOOR_IN - 0.5;
+  return (
+    <g>
+      <rect x={x - pw / 2 - 0.35} y={top + 0.35} width={pw} height={ph} rx={pw / 3} fill="#000" fillOpacity={0.3} />
+      <rect x={x - pw / 2} y={top} width={pw} height={ph} rx={pw / 3} fill={`url(#${id}-metal)`} stroke="#d9d9d9" strokeOpacity={0.5} strokeWidth={0.12} />
+      <rect x={leverLeft ? x - 4.4 : x - 0.2} y={leverY} width={4.6} height={1} rx={0.5} fill="#111" stroke="#d9d9d9" strokeOpacity={0.5} strokeWidth={0.1} />
+      {keyed ? <circle cx={x} cy={top + ph * 0.25} r={0.42} fill="#d9d9d9" fillOpacity={0.8} /> : null}
     </g>
   );
 }

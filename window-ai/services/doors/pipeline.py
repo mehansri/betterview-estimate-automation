@@ -24,8 +24,11 @@ The 2026-09-30 audit (docs/palma-price-book-reconciliation.md) lists both.
 from __future__ import annotations
 
 import copy
+import functools
+import json
 import re
 from collections import defaultdict
+from pathlib import Path
 from typing import Any
 
 from . import book_warnings, catalog, colours, faces
@@ -2293,10 +2296,25 @@ def finish_hex(side_type: str | None, colour: str | None) -> str:
     return PAINT_HEX.get(key, UNNAMED_PAINT)
 
 
+GLASS_DESIGNS_PATH = Path(__file__).resolve().parents[2] / "config" / "door_glass.json"
+
+
+@functools.lru_cache(maxsize=1)
+def glass_design_keys() -> dict[str, str]:
+    """Decorative glass designs with a picture to draw (config/door_glass.json): name, lower-cased -> key."""
+    designs = json.loads(GLASS_DESIGNS_PATH.read_text(encoding="utf-8"))["designs"]
+    return {item["name"].lower(): key for key, item in designs.items()}
+
+
 def _glass_ref(part: dict[str, Any] | None) -> dict[str, str] | None:
     if not isinstance(part, dict) or not part.get("glazed") or not part.get("size"):
         return None
-    return {"size": str(part["size"]), "family": str(part.get("family") or "clear")}
+    ref = {"size": str(part["size"]), "family": str(part.get("family") or "clear")}
+    # A decorative design we have Trimlite's picture of is drawn as that picture (config/door_glass).
+    design = glass_design_keys().get(_clean(part.get("design")).lower()) if ref["family"] == "decorative" else None
+    if design:
+        ref["design"] = design
+    return ref
 
 
 def _classic_glass(part: dict[str, Any] | None) -> dict[str, str] | None:

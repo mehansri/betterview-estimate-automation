@@ -1,0 +1,73 @@
+{
+  "source": "Trimlite decorative door glass close-ups, as the website's door builder shows them (Betterview repo public/images/door-glass). Pictures: config/door_glass/<key>.jpg, copied to frontend/public/door-glass. Drawn fitted to each lite: Trimlite redraws a design for each glass size.",
+  "designs": {
+    "riverton": {
+      "name": "Riverton",
+      "group": "A"
+    },
+    "sullivan": {
+      "name": "Sullivan",
+      "group": "A"
+    },
+    "modena": {
+      "name": "Modena",
+      "group": "A"
+    },
+    "harlow": {
+      "name": "Harlow",
+      "group": "A"
+    },
+    "hollister": {
+      "name": "Hollister",
+      "group": "A"
+    },
+    "granville": {
+      "name": "Granville",
+      "group": "A"
+    },
+    "manhattan": {
+      "name": "Manhattan",
+      "group": "B"
+    },
+    "eastmount": {
+      "name": "Eastmount",
+      "group": "B"
+    },
+    "winslow": {
+      "name": "Winslow",
+      "group": "B"
+    },
+    "artisan": {
+      "name": "Artisan",
+      "group": "B"
+    },
+    "adelaide": {
+      "name": "Adelaide",
+      "group": "B"
+    },
+    "royston": {
+      "name": "Royston",
+      "group": "B"
+    },
+    "lexington": {
+      "name": "Lexington",
+      "group": "B"
+    },
+    "niagara": {
+      "name": "Niagara",
+      "group": "B"
+    },
+    "everton": {
+      "name": "Everton",
+      "group": "B"
+    },
+    "waterton": {
+      "name": "Waterton",
+      "group": "B"
+    },
+    "canterbury": {
+      "name": "Canterbury",
+      "group": "C"
+    }
+  }
+}

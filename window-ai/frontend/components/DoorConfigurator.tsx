@@ -6,6 +6,7 @@ import { ChipGroup, InchInput, money, OptionCard, SectionTitle, Stepper } from "
 import DoorDrawing, { finishHex } from "@/components/DoorDrawing";
 import { HandleGallery, HandleModelPicker, HandleThumbs } from "@/components/DoorHandlePicker";
 import { handleFinishes } from "@/lib/doorHandles";
+import { glassDesignKey } from "@/lib/doorGlass";
 import { doorFace, sideliteFace, slabDesignGroup, slabDesigns } from "@/lib/doorFaces";
 import { useViewMode } from "@/lib/viewMode";
 import { isCustomColour, PALMA_PAINTS, PALMA_STAINS, stainKey, standardColourName } from "@/lib/palmaColours";
@@ -308,7 +309,7 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
   const modelLabel = model?.label || material?.models.find((item) => item.key === value.model)?.label || "";
   const designs = slabDesigns(value.material, value.model);
   const designGroup = designs.length ? slabDesignGroup(value.material, value.model) : null;
-  const sideliteGlass = (value.glass.sidelites || []).map((part) => (part.glazed ? { size: part.size, family: part.family } : null));
+  const sideliteGlass = (value.glass.sidelites || []).map((part) => (part.glazed ? { size: part.size, family: part.family, design: part.family === "decorative" ? glassDesignKey(part.design) : undefined } : null));
   const drawing = (
     <DoorDrawing
       doors={layout?.doors ?? 1}
@@ -319,7 +320,7 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
       heightLabel={value.height}
       model={modelLabel}
       face={doorFace(value.material, value.model, value.slab_design)?.elements}
-      doorGlass={value.glass.door.glazed ? { size: value.glass.door.size, family: value.glass.door.family } : null}
+      doorGlass={value.glass.door.glazed ? { size: value.glass.door.size, family: value.glass.door.family, design: value.glass.door.family === "decorative" ? glassDesignKey(value.glass.door.design) : undefined } : null}
       sideliteGlass={sideliteGlass}
       transomGlass={value.glass.transom?.glass}
       slabColour={value.colours.exterior?.type ? slabColour : "#e2e8f0"}
