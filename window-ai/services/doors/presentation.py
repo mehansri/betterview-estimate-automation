@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from services.descriptions import door_description
+from services.doors.handles import door_handle
 from services.doors.pipeline import door_drawing, pipeline_scope, pipeline_spec_lines, pipeline_summary
 
 
@@ -108,6 +109,8 @@ def customer_door_openings(
                 "scope": pipeline_scope(pipe),
                 "details": details,
                 "drawing": door_drawing(project_opening.get("spec")),
+                # The multipoint handle chosen, shown with Palma's photo (services/doors/handles.py).
+                "handle": door_handle(pipe),
                 "material": opening.get("material"),
                 "finish_label": opening.get("finish_label"),
                 "items": customer_items,

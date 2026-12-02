@@ -16,6 +16,7 @@ from typing import Any
 
 from services import business_settings, payment_schedule
 from services.doors import faces as door_faces
+from services.doors.handles import door_handle, handle_library, handle_photo_path
 from services.descriptions import _fraction
 from services.doors.pipeline import door_lites
 from services.windowcity.layout import exterior_colour
@@ -45,6 +46,15 @@ def _with_window_colours(windows: dict[str, Any], row, pricing: dict[str, Any]) 
         if line.get("drawing") and not line["drawing"].get("exterior_colour") else line
         for line in lines
     ]}
+
+
+def _with_door_handles(openings: list[dict[str, Any]], row) -> list[dict[str, Any]]:
+    """Snapshots priced before door lines carried their handle take it from the saved door."""
+    if all("handle" in opening for opening in openings):
+        return openings
+    pipes = {str(door.get("id")): (door.get("spec") or {}).get("pipeline") for door in row.doors or []}
+    return [opening if "handle" in opening else {**opening, "handle": door_handle(pipes.get(str(opening.get("id"))))}
+            for opening in openings]
 
 
 def _copy_lines(text: Any) -> list[str]:
@@ -219,6 +229,11 @@ def customer_view(row) -> dict[str, Any]:
     ]
     acceptance = row.acceptance or None
     expired = bool(row.valid_until and row.valid_until < date.today())
+    door_section = sections.get("doors") or {"openings": [], "subtotal": 0}
+    door_section = {**door_section, "openings": _with_door_handles(door_section.get("openings") or [], row)}
+    door_options = pricing.get("door_options") if row.status != "accepted" else None
+    if door_options and door_options.get("openings"):
+        door_options = {**door_options, "openings": _with_door_handles(door_options["openings"], row)}
     return {
         "estimate_number": row.estimate_number,
         "status": row.status,
@@ -240,7 +255,7 @@ def customer_view(row) -> dict[str, Any]:
         "terms": row.terms or "",
         "sections": {
             "windows": _with_window_colours(sections.get("windows") or {"lines": [], "subtotal": 0}, row, pricing),
-            "doors": sections.get("doors") or {"openings": [], "subtotal": 0},
+            "doors": door_section,
             "adders": sections.get("adders") or {"lines": [], "subtotal": 0},
         },
         "totals": {
@@ -251,7 +266,7 @@ def customer_view(row) -> dict[str, Any]:
         "selected_tier": pricing.get("selected_tier"),
         "quoted_tier": pricing.get("quoted_tier"),
         # Doors offered as options (the customer picks one); gone once one is accepted.
-        "door_options": pricing.get("door_options") if row.status != "accepted" else None,
+        "door_options": door_options,
         "financing": pricing.get("financing"),
         "deposit": pricing.get("deposit") or 0,
         "company": business_settings.get_group("company"),
@@ -661,6 +676,8 @@ BAR_STOPS = [(0.0, "#000000", 0.4), (0.3, "#000000", 0.0), (0.31, "#ffffff", 0.0
 METAL_STOPS = [(0.0, "#000000"), (0.35, "#2e2e2e"), (0.55, "#121212"), (1.0, "#000000")]
 SILL_STOPS = [(0.0, "#3a3a3a"), (1.0, "#050505")]
 PULL_BAR_IN = 1.6  # a little wider than the real bar so it reads on a dark stain
+HANDLE_PHOTO_IN = 1.0  # the chosen multipoint handle's photo on a door card (DoorOpeningCard.tsx: 6rem)
+HANDLE_PHOTO_NOTE = "Photo shows the style, not the finish."  # DoorOpeningCard.tsx says the same
 SWATCH_SPAN_IN = 42.0  # inches of door across one stain photo
 DOOR_STAINS_DIR = Path(__file__).resolve().parents[1] / "config" / "door_stains"
 DIRECT_SET_RE = re.compile(r'\d+(\.\d+)?"-')
@@ -1365,6 +1382,31 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
     door_caption = ParagraphStyle("door_caption", parent=small, fontSize=7.5, leading=9.5, alignment=TA_CENTER)
     door_part = ParagraphStyle("door_part", parent=cell, fontSize=8.5, leading=11, leftIndent=8, bulletIndent=0, spaceAfter=2)
 
+    handle_note = ParagraphStyle("handle_note", parent=small, fontSize=7.5, leading=9.5)
+
+    def handle_figure(handle: Any, total: float) -> Table | None:
+        """The multipoint handle chosen: Palma's photo beside its name and finish (services/doors/handles.py)."""
+        path = handle_photo_path(handle.get("photo")) if isinstance(handle, dict) else None
+        if path is None:
+            return None
+        side, pad = HANDLE_PHOTO_IN * inch, 3
+        text: list[Any] = [label("Handle", door_kicker), Spacer(1, 2),
+                           p(handle.get("model") or handle_library()[handle["photo"]]["name"], cell_strong)]
+        if handle.get("finish"):
+            text.append(p(handle["finish"], cell))
+        # Palma's photos are in one finish each (the Miami 693 is black), so the photo is for the style.
+        text += [Spacer(1, 3), p(HANDLE_PHOTO_NOTE, handle_note)]
+        t = Table([[Image(str(path), width=side, height=side), text]], colWidths=[side + 2 * pad, total - side - 2 * pad])
+        t.setStyle(TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("BOX", (0, 0), (0, 0), 0.5, row_rule),
+            ("LEFTPADDING", (0, 0), (0, 0), pad), ("RIGHTPADDING", (0, 0), (0, 0), pad),
+            ("TOPPADDING", (0, 0), (0, 0), pad), ("BOTTOMPADDING", (0, 0), (0, 0), pad),
+            ("LEFTPADDING", (1, 0), (1, 0), 10), ("RIGHTPADDING", (1, 0), (1, 0), 0),
+            ("TOPPADDING", (1, 0), (1, 0), 0), ("BOTTOMPADDING", (1, 0), (1, 0), 0),
+        ]))
+        t.hAlign = "LEFT"
+        return t
+
     def door_card(opening: dict[str, Any], index: int, tax_label: str, kicker_override: str | None = None) -> Table:
         """One door as a card, like the custom door estimates: item and price across the top, a large
         elevation with its sizes in a shaded panel beside the spec rows, then what the price includes."""
@@ -1419,6 +1461,9 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
             detail = parts_list(right_w - 24, 1)
         else:
             detail = [Spacer(1, 1)]
+        figure = handle_figure(opening.get("handle"), right_w - 24)
+        if figure is not None:
+            detail += [Spacer(1, 8), figure]
         rows: list[list[Any]] = [[heading] + ([""] if sketch is not None else [])]
         body_row: list[Any] = []
         if sketch is not None:

@@ -833,7 +833,8 @@ HANDLE_CHOICES: dict[str, dict[str, list[str]]] = {
     "Capri, Venice, Torino, Allegro - Lever handles": {
         "models": ["Capri Lever", "Venice Lever 30 mm", "Venice Lever 45 mm", "Torino Lever 30 mm", "Torino Lever 45 mm",
                    "Allegro Lever"],
-        "finishes": ["Black"]},
+        # The book prints no finishes on this row; these are Palma's 2025 Multi-Point Hardware sheet, black first.
+        "finishes": ["Black", "Satin Nickel", "Dark Bronze", "Pewter", "Oil Rubbed Bronze", "Antique Brass", "Polished Brass"]},
     "Large Lever Handle: Verona, Miliano, Country, Ribbon and Miami Large (Active)": {"models": _LARGE_LEVERS, "finishes": []},
     "Small Lever Handle: Miliano, Tuscana and Miami Small (Active)": {
         "models": ["Miliano Small Lever", "Tuscana Small Lever", "Miami Small Lever"], "finishes": []},

@@ -4,6 +4,8 @@ import { ReactNode, useMemo, useState } from "react";
 import ConfiguratorShell, { ConfiguratorPrice } from "@/components/configurator/ConfiguratorShell";
 import { ChipGroup, InchInput, money, OptionCard, SectionTitle, Stepper } from "@/components/configurator/parts";
 import DoorDrawing, { finishHex } from "@/components/DoorDrawing";
+import { HandleGallery, HandleModelPicker, HandleThumbs } from "@/components/DoorHandlePicker";
+import { handleFinishes } from "@/lib/doorHandles";
 import { doorFace, sideliteFace, slabDesignGroup, slabDesigns } from "@/lib/doorFaces";
 import { useViewMode } from "@/lib/viewMode";
 import { isCustomColour, PALMA_PAINTS, PALMA_STAINS, stainKey, standardColourName } from "@/lib/palmaColours";
@@ -263,6 +265,7 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
   const [step, setStep] = useState<string>(() => PIPELINE_STEPS[Math.min(firstIncomplete(catalog, value), PIPELINE_STEPS.length - 1)].id);
   const [cleared, setCleared] = useState<string[]>([]);
   const [modelFilter, setModelFilter] = useState("");
+  const [handleGallery, setHandleGallery] = useState(false);
   const { internal } = useViewMode();
 
   const material = materialOf(catalog, value);
@@ -338,6 +341,19 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
   const customs = customColours(value);
   const handle = handleOf(catalog, value);
   const pullBar = { ...DEFAULT_PULL_BAR, ...value.standard.pull_bar };
+  const handlePhotos = Boolean(material?.handles.some((item) => item.models?.length));
+
+  /** Put a handle on the door: its priced row and model, with a multipoint lock. Keeps the finish if the handle comes in it. */
+  function pickHandle(item: string, model: string) {
+    update((draft) => {
+      const row = material?.handles.find((handleRow) => handleRow.item === item);
+      const finish = draft.standard.handle_finish?.toLowerCase();
+      draft.standard.lock = "multipoint";
+      draft.standard.handle = item;
+      draft.standard.handle_model = model;
+      if (!finish || !handleFinishes(model, row?.finishes).some((option) => option.toLowerCase() === finish)) delete draft.standard.handle_finish;
+    });
+  }
   const accents = accentsFor(catalog, value);
   const lites = framedLites(catalog, value);
 
@@ -662,7 +678,14 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
       {step === "standard" && material ? (
         <div className="space-y-5">
           <div className={`rounded-2xl border p-4 ${value.standard.lock ? "border-slate-200 bg-white" : "border-amber-300 bg-amber-50/60"}`}>
-            <SectionTitle note="required">Lock prep</SectionTitle>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <SectionTitle note="required">Lock prep</SectionTitle>
+              {handlePhotos ? (
+                <button type="button" onClick={() => setHandleGallery(true)} className="mb-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-100">
+                  Show handle options
+                </button>
+              ) : null}
+            </div>
             <div className="grid gap-2 sm:grid-cols-3">
               <OptionCard active={value.standard.lock === "double_bore"} onClick={() => update((draft) => { draft.standard.lock = "double_bore"; })} className="p-3" disabled={mustMultipoint && value.standard.lock !== "double_bore"}>
                 <p className="text-sm font-semibold text-slate-900">Double-bore prep</p>
@@ -688,6 +711,7 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
                     }
                     draft.standard.handle = item.item;
                   })} className="p-2.5">
+                    <HandleThumbs models={item.models || []} />
                     {item.tier_label ? (
                       <p className={`mb-0.5 text-[10px] font-semibold uppercase tracking-wide ${item.tier === "small" ? "text-emerald-700" : item.tier === "standard" ? "text-amber-700" : "text-slate-500"}`}>
                         {item.tier_label}
@@ -700,6 +724,17 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
                 ))}
               </div>
             ) : null}
+            {value.standard.lock === "multipoint" && handle?.models?.length ? (
+              <div className="mt-4 border-t border-slate-100 pt-3">
+                <HandleModelPicker
+                  handle={handle}
+                  model={value.standard.handle_model}
+                  finish={value.standard.handle_finish}
+                  onModel={(model) => pickHandle(handle.item, model)}
+                  onFinish={(finish) => update((draft) => { draft.standard.handle_finish = finish; })}
+                />
+              </div>
+            ) : null}
             {value.standard.lock === "multipoint" && handle ? (
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <label className="block">
@@ -710,7 +745,7 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
                 <label className="block">
                   <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Finish</span>
                   <input className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" list="door-handle-finishes" placeholder="e.g. Satin Nickel or Black" value={value.standard.handle_finish || ""} onChange={(event) => update((draft) => { draft.standard.handle_finish = event.target.value || undefined; })} />
-                  <datalist id="door-handle-finishes">{(handle.finishes || []).map((finish) => <option key={finish} value={finish} />)}</datalist>
+                  <datalist id="door-handle-finishes">{handleFinishes(value.standard.handle_model, handle.finishes).map((finish) => <option key={finish} value={finish} />)}</datalist>
                 </label>
                 <p className="text-[11px] text-slate-500 sm:col-span-2">Priced on the row above. The estimate prints this handle instead of every handle in the row; leave it empty until the customer picks one.</p>
               </div>
@@ -724,6 +759,16 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
                 <ChipGroup label="Shape" options={material.pull_bars.shapes.map((item) => ({ id: item.key, label: item.label }))} value={pullBar.shape} onChange={(shape) => update((draft) => { draft.standard.pull_bar = { ...pullBar, shape }; })} />
                 {material.key === "fiberglass" && pullBar.style === "offset" ? <p className="text-[11px] text-slate-500">Offset bars now fit fiberglass doors with doorlites (Palma, June 2025).</p> : null}
               </div>
+            ) : null}
+            {handleGallery ? (
+              <HandleGallery
+                handles={material.handles}
+                doors={layout?.doors ?? 1}
+                handle={value.standard.lock === "multipoint" ? value.standard.handle : undefined}
+                model={value.standard.handle_model}
+                onPick={pickHandle}
+                onClose={() => setHandleGallery(false)}
+              />
             ) : null}
           </div>
           <div className="grid gap-4 sm:grid-cols-2">

@@ -1,0 +1,192 @@
+{
+  "source": "Palma Door Systems, 2025 Entry Door Multi-Point Hardware sheet (palmadoor.com/brochures). Photos: config/door_handles/<key>.jpg, copied to frontend/public/door-handles.",
+  "handles": {
+    "berlin-gripset": {
+      "name": "Berlin Gripset",
+      "finishes": [
+        "Black",
+        "Satin Nickel",
+        "Dark Bronze",
+        "Pewter"
+      ]
+    },
+    "berlin-lever-handleset": {
+      "name": "Berlin Lever Handleset",
+      "finishes": [
+        "Black",
+        "Satin Nickel",
+        "Dark Bronze",
+        "Pewter"
+      ]
+    },
+    "roma": {
+      "name": "Roma",
+      "finishes": [
+        "Black",
+        "Satin Nickel",
+        "Dark Bronze",
+        "Pewter"
+      ]
+    },
+    "berkeley": {
+      "name": "Berkeley",
+      "finishes": [
+        "Black",
+        "Satin Nickel",
+        "Dark Bronze",
+        "Pewter"
+      ]
+    },
+    "capri": {
+      "name": "Capri",
+      "finishes": [
+        "Black",
+        "Satin Nickel",
+        "Dark Bronze",
+        "Pewter",
+        "Oil Rubbed Bronze",
+        "Antique Brass",
+        "Polished Brass"
+      ]
+    },
+    "venice-45": {
+      "name": "Venice (45mm)",
+      "finishes": [
+        "Black",
+        "Satin Nickel",
+        "Dark Bronze",
+        "Pewter",
+        "Oil Rubbed Bronze",
+        "Antique Brass",
+        "Polished Brass"
+      ]
+    },
+    "venice-30": {
+      "name": "Venice (30mm)",
+      "finishes": [
+        "Black",
+        "Satin Nickel",
+        "Dark Bronze",
+        "Pewter",
+        "Oil Rubbed Bronze",
+        "Antique Brass",
+        "Polished Brass"
+      ]
+    },
+    "torino-45": {
+      "name": "Torino (45mm)",
+      "finishes": [
+        "Black",
+        "Satin Nickel",
+        "Dark Bronze",
+        "Pewter",
+        "Oil Rubbed Bronze",
+        "Antique Brass",
+        "Polished Brass"
+      ]
+    },
+    "torino-30": {
+      "name": "Torino (30mm)",
+      "finishes": [
+        "Black",
+        "Satin Nickel",
+        "Dark Bronze",
+        "Pewter",
+        "Oil Rubbed Bronze",
+        "Antique Brass",
+        "Polished Brass"
+      ]
+    },
+    "allegro": {
+      "name": "Allegro",
+      "finishes": [
+        "Black",
+        "Satin Nickel",
+        "Dark Bronze",
+        "Pewter",
+        "Oil Rubbed Bronze",
+        "Antique Brass",
+        "Polished Brass"
+      ]
+    },
+    "verona": {
+      "name": "Verona",
+      "finishes": [
+        "Satin Nickel",
+        "Black Matte"
+      ],
+      "plate": "18\" x 2.5\""
+    },
+    "miliano": {
+      "name": "Miliano",
+      "finishes": [
+        "Satin Nickel",
+        "Black Matte"
+      ],
+      "plate": "18\" x 2.5\""
+    },
+    "miliano-small": {
+      "name": "Miliano Small",
+      "finishes": [
+        "Satin Nickel",
+        "Black Matte"
+      ],
+      "plate": "11\" x 2\""
+    },
+    "tuscana-small": {
+      "name": "Tuscana Small",
+      "finishes": [
+        "Satin Nickel",
+        "Black Matte"
+      ],
+      "plate": "11\" x 2\""
+    },
+    "miami-693-large": {
+      "name": "Miami 693 Large",
+      "finishes": [
+        "Matte Black",
+        "Satin Nickel",
+        "Satin Brass"
+      ]
+    },
+    "miami-910-large": {
+      "name": "Miami 910 Large",
+      "finishes": [
+        "Matte Black",
+        "Satin Nickel",
+        "Pewter",
+        "Satin Brass",
+        "Polished Nickel",
+        "Oil Rubbed Bronze"
+      ]
+    },
+    "miami-round-large": {
+      "name": "Miami Round Large",
+      "finishes": [
+        "Matte Black",
+        "Satin Nickel",
+        "Pewter",
+        "Satin Brass",
+        "Polished Nickel",
+        "Oil Rubbed Bronze"
+      ]
+    },
+    "ribbon": {
+      "name": "Ribbon",
+      "finishes": [
+        "Black",
+        "Pewter",
+        "Antique Brass"
+      ]
+    },
+    "country": {
+      "name": "Country",
+      "finishes": [
+        "Matte Black",
+        "Pewter",
+        "Oil Rubbed Bronze",
+        "Antique Brass"
+      ]
+    }
+  }
+}

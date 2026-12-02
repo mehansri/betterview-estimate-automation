@@ -1,8 +1,27 @@
 import { DoorGeometryDrawing } from "@/components/DoorDrawing";
-import type { DoorSectionOpening } from "@/lib/api";
+import type { DoorHandleChoice, DoorSectionOpening } from "@/lib/api";
+import { handlePhotoSrc } from "@/lib/doorHandles";
 import { doorSpecLines, specPair } from "@/lib/doorPipeline";
 
 const SCOPE_PREFIX = "To supply and install:";
+
+/** The multipoint handle chosen, with Palma's photo, as handle_figure() in the PDF. */
+function DoorHandleFigure({ handle }: { handle?: DoorHandleChoice | null }) {
+  const src = handlePhotoSrc(handle?.photo);
+  if (!handle || !src) return null;
+  return (
+    <figure className="door-card-handle">
+      <img src={src} alt={handle.model} loading="lazy" />
+      <figcaption>
+        <span className="door-card-kicker">Handle</span>
+        <strong>{handle.model}</strong>
+        {handle.finish ? <span>{handle.finish}</span> : null}
+        {/* Palma's photos are in one finish each (the Miami 693 is black), so the photo is for the style. */}
+        <small>Photo shows the style, not the finish.</small>
+      </figcaption>
+    </figure>
+  );
+}
 
 /** A door's parts, unpriced (one price per door, as the QuickBooks estimates), "× qty" when more than one. */
 export function doorParts(opening: Pick<DoorSectionOpening, "items">): string[] {
@@ -81,14 +100,17 @@ export default function DoorOpeningCard({ opening, index, price, taxLabel = "HST
             <figcaption>Exterior view, for illustration</figcaption>
           </figure>
         ) : null}
-        {specs.length ? (
-          <dl className="door-card-specs">
-            {specs.map((line, i) => {
-              const pair = specPair(line);
-              return pair ? <div key={i}><dt>{pair[0]}</dt><dd>{pair[1]}</dd></div> : <div key={i}><dd className="door-card-spec-note">{line}</dd></div>;
-            })}
-          </dl>
-        ) : parts.length ? partsList : null}
+        <div className="min-w-0">
+          {specs.length ? (
+            <dl className="door-card-specs">
+              {specs.map((line, i) => {
+                const pair = specPair(line);
+                return pair ? <div key={i}><dt>{pair[0]}</dt><dd>{pair[1]}</dd></div> : <div key={i}><dd className="door-card-spec-note">{line}</dd></div>;
+              })}
+            </dl>
+          ) : parts.length ? partsList : null}
+          <DoorHandleFigure handle={opening.handle} />
+        </div>
       </div>
       {specs.length && parts.length ? partsList : null}
     </article>

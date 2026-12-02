@@ -325,6 +325,8 @@ class DoorCustomerOpening(BaseModel):
     finish_label: str
     # Elevation geometry (services/doors/pipeline.py:door_drawing); None when not drawable.
     drawing: Optional[dict] = None
+    # The multipoint handle chosen, {"photo", "model", "finish"} (services/doors/handles.py:door_handle).
+    handle: Optional[dict] = None
     items: list[DoorCustomerItem]
     subtotal: float
     hst: float

@@ -195,6 +195,12 @@ button, input, select, textarea { max-width: 100%; }
 .door-card-parts ul { margin-top: 0.4rem; padding-left: 1rem; columns: 2; column-gap: 1.75rem; list-style: disc; color: #315269; font-size: 0.76rem; line-height: 1.4; }
 .door-card-body .door-card-parts ul { columns: 1; }
 .door-card-parts li { break-inside: avoid; margin-bottom: 0.2rem; }
+/* The chosen multipoint handle, Palma's photo beside its name (handle_figure() in the PDF: 1in photo). */
+.door-card-handle { display: flex; align-items: center; gap: 0.75rem; margin: 0.15rem 1rem 0.85rem; break-inside: avoid; }
+.door-card-handle img { flex-shrink: 0; width: 6rem; height: 6rem; object-fit: contain; padding: 0.2rem; border: 1px solid #edf3f6; border-radius: 0.35rem; background: #fff; }
+.door-card-handle figcaption { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; font-size: 0.78rem; line-height: 1.35; color: #315269; }
+.door-card-handle strong { color: var(--estimate-navy, #0f172a); font-weight: 700; }
+.door-card-handle small { margin-top: 0.15rem; color: var(--estimate-muted, #64748b); font-size: 0.66rem; }
 /* Windows: what every window shares, once (WindowSpecsBox), then each line's drawing beside its own text. */
 .window-specs-box { margin-top: 0.75rem; border: 1px solid var(--estimate-line, #e2e8f0); border-radius: 0.5rem; background: var(--estimate-soft, #f8fafc); padding: 0.7rem 0.9rem; }
 .window-specs-label { color: var(--estimate-blue, #2563eb); font-size: 0.66rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
@@ -234,6 +240,7 @@ button, input, select, textarea { max-width: 100%; }
   .door-card-specs > div { grid-template-columns: 1fr; gap: 0.1rem; }
   .door-card-parts { padding: 0.7rem 0.8rem; }
   .door-card-parts ul { columns: 1; }
+  .door-card-handle { margin: 0.1rem 0.8rem 0.75rem; }
 }
 @media print {
   .door-card-configure { border: 0; padding: 0; }

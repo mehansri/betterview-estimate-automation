@@ -595,6 +595,15 @@ export type DoorDrawingGeometry = {
   sections?: Array<{ x: number; y: number; width: number; height: number; op: string; hinge: string | null; panel?: "solid" | "glass"; lites?: Array<{ x: number; y: number; width: number; height: number }> }>;
 };
 
+/** The multipoint handle a door's estimate shows with Palma's photo (services/doors/handles.py:door_handle). */
+export type DoorHandleChoice = {
+  /** Photo key in the handle library ("miami-693-large"): public/door-handles/<photo>.jpg. */
+  photo: string;
+  /** As the estimate names it ("Miami 693 Large Lever"). */
+  model: string;
+  finish?: string | null;
+};
+
 export type DoorCustomerOpening = {
   id: string;
   location: string;
@@ -606,6 +615,7 @@ export type DoorCustomerOpening = {
   finish_label: string;
   /** Elevation geometry; absent on older snapshots and undrawable openings. */
   drawing?: DoorDrawingGeometry | null;
+  handle?: DoorHandleChoice | null;
   items: DoorCustomerItem[];
   subtotal: number;
   hst: number;
@@ -839,6 +849,7 @@ export type DoorSectionOpening = {
   finish_label: string;
   /** Elevation geometry; absent on older snapshots and undrawable openings. */
   drawing?: DoorDrawingGeometry | null;
+  handle?: DoorHandleChoice | null;
   items: Array<{ description: string; qty: number; unit_price: number; line_total: number }>;
   subtotal: number;
   /** What the items add up to, before the offer discount (absent before 2026-10-19). */
