@@ -28,7 +28,9 @@ import {
   SalesPreset,
   isLockedStatus,
   updateCustomerEstimate,
+  uploadEstimatePhoto,
 } from "@/lib/api";
+import { HOUSE_PHOTO_CAPTION } from "@/components/HousePhotoView";
 import { estimateToDraft, newEstimateLineId } from "@/lib/quoteHandoff";
 import { describeDoorLine } from "@/lib/productDescriptions";
 import { overrideReasonFor, useViewMode } from "@/lib/viewMode";
@@ -399,6 +401,9 @@ export default function DoorQuoteBuilder({ projectId, editDoors = false, editDoo
   const [project, setProject] = useState<CustomerEstimate | null>(null);
   const [draft, setDraft] = useState<OpeningDraft | null>(null);
   const [openings, setOpenings] = useState<DoorQuoteOpening[]>([]);
+  // Door-on-the-house pictures the rep chose to keep, by door line ("draft": the door being built, not added yet).
+  // They go up with the doors when they are saved to the estimate: a new door has no estimate line before that.
+  const [housePhotos, setHousePhotos] = useState<Record<string, File>>({});
   const [result, setResult] = useState<DoorProjectResponse | null>(null);
   const { mode: presentationMode, managerTokenRequired } = useViewMode();
   const [overrideReason, setOverrideReason] = useState("");
@@ -666,11 +671,27 @@ export default function DoorQuoteBuilder({ projectId, editDoors = false, editDoo
     const spec = activeSpec;
     if (!spec) return;
     const description = describeDoorLine(spec, catalog);
-    setOpenings((current) => current.length && sameSpec(current[current.length - 1].spec, spec) ? current : [
-      ...current,
-      { id: newEstimateLineId("door"), location: draftLocation, description, spec },
-    ]);
+    const last = openings[openings.length - 1];
+    if (last && sameSpec(last.spec, spec)) return;
+    const id = newEstimateLineId("door");
+    setOpenings((current) => [...current, { id, location: draftLocation, description, spec }]);
+    // A picture kept while building this door goes with it.
+    setHousePhotos(({ draft, ...rest }) => (draft ? { ...rest, [id]: draft } : rest));
     setResult(null);
+  }
+
+  /** Upload the kept door-on-the-house pictures for doors now on the estimate; a failure doesn't stop the save. */
+  async function uploadHousePhotos(estimateId: string, doorIds: string[]): Promise<string | null> {
+    const failed: string[] = [];
+    for (const [lineId, file] of Object.entries(housePhotos)) {
+      if (!doorIds.includes(lineId)) continue;
+      try {
+        await uploadEstimatePhoto(estimateId, file, lineId, HOUSE_PHOTO_CAPTION);
+      } catch {
+        failed.push(lineId);
+      }
+    }
+    return failed.length ? `${failed.length === 1 ? "A door-on-the-house picture" : `${failed.length} door-on-the-house pictures`} could not be saved.` : null;
   }
 
   function removeOpening(index: number) {
@@ -754,6 +775,8 @@ export default function DoorQuoteBuilder({ projectId, editDoors = false, editDoo
           commercial: { ...project.commercial, ...commercial },
         });
         const saved = await updateCustomerEstimate(project.id, draftPayload);
+        const photoProblem = await uploadHousePhotos(saved.id, doors.map((door) => door.id));
+        if (photoProblem) window.alert(photoProblem);
         if (!doors.length && !saved.windows.length) {
           // Nothing left to price; the project page offers to add products again.
           window.location.href = `/projects/${saved.id}`;
@@ -768,6 +791,8 @@ export default function DoorQuoteBuilder({ projectId, editDoors = false, editDoo
         doors,
         commercial: projectHasProducts ? { ...project.commercial, ...commercial } : commercial,
       });
+      const photoProblem = await uploadHousePhotos(assigned.id, doors.map((door) => door.id));
+      if (photoProblem) window.alert(photoProblem);
       try {
         const priced = await priceCustomerEstimate(assigned.id, approvalToken);
         window.location.href = `/projects/${priced.id}`;
@@ -984,6 +1009,7 @@ export default function DoorQuoteBuilder({ projectId, editDoors = false, editDoo
           onLocationChange={setDraftLocation}
           primaryAction={editDoors ? undefined : { label: activeSpec ? "Add door to project list" : "Complete every step to add this door", onClick: addOpening, disabled: !activeSpec }}
           editingLabel={editDoors ? openingLabel : null}
+          onSaveHousePhoto={(file) => setHousePhotos((current) => ({ ...current, [editDoors && selectedEditDoorId ? selectedEditDoorId : "draft"]: file }))}
         />
       ) : editorMode === "pipeline" ? (
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">The step-by-step door configurator needs the latest API. Use the classic editor below.</p>

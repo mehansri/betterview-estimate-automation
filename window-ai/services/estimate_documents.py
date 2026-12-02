@@ -57,6 +57,49 @@ def _with_door_handles(openings: list[dict[str, Any]], row) -> list[dict[str, An
             for opening in openings]
 
 
+# The caption the door builder gives a door-on-the-house picture (HOUSE_PHOTO_CAPTION in HousePhotoView.tsx).
+HOUSE_PHOTO_CAPTION = "Door on the house"
+
+
+def _house_photos(row) -> dict[str, str]:
+    """Each door line's latest door-on-the-house picture the rep saved: line id -> photo id."""
+    from sqlalchemy.orm import object_session
+
+    from db.models import EstimatePhoto
+
+    session = object_session(row)
+    if session is None or getattr(row, "id", None) is None:
+        return {}
+    photos = (
+        session.query(EstimatePhoto.id, EstimatePhoto.line_id)
+        .filter(EstimatePhoto.estimate_id == row.id, EstimatePhoto.caption == HOUSE_PHOTO_CAPTION, EstimatePhoto.line_id.isnot(None))
+        .order_by(EstimatePhoto.created_at)
+        .all()
+    )
+    return {str(line_id): str(photo_id) for photo_id, line_id in photos}  # later ones win
+
+
+def _with_house_photos(openings: list[dict[str, Any]], photos: dict[str, str]) -> list[dict[str, Any]]:
+    return [{**opening, "house_photo": {"id": photos[str(opening.get("id"))]}} if str(opening.get("id")) in photos else opening
+            for opening in openings]
+
+
+def house_photo_bytes(photo_id: Any) -> bytes | None:
+    """A saved door-on-the-house picture's JPEG, for the PDF; None when it is gone or not one."""
+    import uuid
+
+    from db.models import EstimatePhoto
+    from db.session import get_session
+
+    try:
+        key = uuid.UUID(str(photo_id))
+    except ValueError:
+        return None
+    with get_session() as session:
+        photo = session.get(EstimatePhoto, key)
+        return bytes(photo.data) if photo is not None and photo.caption == HOUSE_PHOTO_CAPTION else None
+
+
 def _copy_lines(text: Any) -> list[str]:
     """Settings text as list items: one per line, bullets and blank lines dropped."""
     return [line.strip().lstrip("*•-").strip() for line in str(text or "").splitlines() if line.strip().lstrip("*•-").strip()]
@@ -230,10 +273,11 @@ def customer_view(row) -> dict[str, Any]:
     acceptance = row.acceptance or None
     expired = bool(row.valid_until and row.valid_until < date.today())
     door_section = sections.get("doors") or {"openings": [], "subtotal": 0}
-    door_section = {**door_section, "openings": _with_door_handles(door_section.get("openings") or [], row)}
+    house = _house_photos(row)
+    door_section = {**door_section, "openings": _with_house_photos(_with_door_handles(door_section.get("openings") or [], row), house)}
     door_options = pricing.get("door_options") if row.status != "accepted" else None
     if door_options and door_options.get("openings"):
-        door_options = {**door_options, "openings": _with_door_handles(door_options["openings"], row)}
+        door_options = {**door_options, "openings": _with_house_photos(_with_door_handles(door_options["openings"], row), house)}
     return {
         "estimate_number": row.estimate_number,
         "status": row.status,
@@ -1618,6 +1662,19 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
             body_row.append([sketch, Spacer(1, 5), p("Exterior view, for illustration", door_caption)])
         body_row.append(detail)
         rows.append(body_row)
+        house_row = None
+        house = house_photo_bytes((opening.get("house_photo") or {}).get("id")) if opening.get("house_photo") else None
+        if house:
+            # The door laid on the customer's own photo in the builder, across the card (as DoorOpeningCard.tsx).
+            from reportlab.lib.utils import ImageReader
+
+            picture = io.BytesIO(house)
+            pw, ph = ImageReader(io.BytesIO(house)).getSize()
+            fit = min((inner - 24) / pw, 3.6 * inch / ph)
+            image = Image(picture, width=pw * fit, height=ph * fit)
+            image.hAlign = "CENTER"
+            house_row = len(rows)
+            rows.append([[image, Spacer(1, 4), p("Your door on your house, for illustration", door_caption)]] + ([""] if sketch is not None else []))
         if specs and parts:
             rows.append([parts_list(inner - 24, 2)] + ([""] if sketch is not None else []))
         widths = [panel_w, inner - panel_w] if sketch is not None else [inner]
@@ -1632,10 +1689,12 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
                       ("LINEAFTER", (0, 1), (0, 1), 0.75, line_colour), ("VALIGN", (0, 1), (0, 1), "MIDDLE"),
                       ("TOPPADDING", (0, 1), (0, 1), 14), ("BOTTOMPADDING", (0, 1), (0, 1), 10),
                       ("LEFTPADDING", (0, 1), (0, 1), 10), ("RIGHTPADDING", (0, 1), (0, 1), 10)]
-        if len(rows) == 3:
-            style += [("LINEABOVE", (0, 2), (-1, 2), 0.75, line_colour)]
+        if house_row is not None:
+            style.append(("ALIGN", (0, house_row), (-1, house_row), "CENTER"))
+        for extra in range(2, len(rows)):
+            style += [("LINEABOVE", (0, extra), (-1, extra), 0.75, line_colour)]
             if sketch is not None:
-                style.append(("SPAN", (0, 2), (-1, 2)))
+                style.append(("SPAN", (0, extra), (-1, extra)))
         card = Table(rows, colWidths=widths)
         card.setStyle(TableStyle(style))
         return card

@@ -853,6 +853,8 @@ export type DoorSectionOpening = {
   /** Elevation geometry; absent on older snapshots and undrawable openings. */
   drawing?: DoorDrawingGeometry | null;
   handle?: DoorHandleChoice | null;
+  /** The door laid on the customer's own photo, when the rep saved one in the builder (customer_view). */
+  house_photo?: { id: string } | null;
   items: Array<{ description: string; qty: number; unit_price: number; line_total: number }>;
   subtotal: number;
   /** What the items add up to, before the offer discount (absent before 2026-10-19). */
@@ -1851,6 +1853,11 @@ export async function acceptPublicEstimate(
 
 export function publicEstimatePdfUrl(token: string): string {
   return apiPath(`/api/public/estimates/${encodeURIComponent(token)}/pdf`);
+}
+
+/** A door-on-the-house picture the rep saved for a door on this estimate (routes/public.py house_photo). */
+export function publicHousePhotoUrl(token: string, photoId: string): string {
+  return apiPath(`/api/public/estimates/${encodeURIComponent(token)}/house-photos/${encodeURIComponent(photoId)}`);
 }
 
 // ---------------------------------------------------------------- business settings

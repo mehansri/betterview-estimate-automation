@@ -6,6 +6,7 @@ import {
   acceptPublicEstimate,
   fetchPublicEstimate,
   publicEstimatePdfUrl,
+  publicHousePhotoUrl,
   type FinancingOptions,
   type PublicEstimate,
 } from "@/lib/api";
@@ -654,6 +655,7 @@ export default function CustomerPortal({ token }: { token: string }) {
                 <DoorOpeningCard
                   key={opening.id}
                   opening={opening}
+                  housePhotoSrc={opening.house_photo ? publicHousePhotoUrl(token, opening.house_photo.id) : null}
                   index={openingIndex + 1}
                   kicker={doorOptionKicker(opening, openingIndex + 1)}
                   everyOption={opening.in_every_option}
@@ -674,6 +676,7 @@ export default function CustomerPortal({ token }: { token: string }) {
                 <DoorOpeningCard
                   key={opening.id}
                   opening={opening}
+                  housePhotoSrc={opening.house_photo ? publicHousePhotoUrl(token, opening.house_photo.id) : null}
                   index={openingIndex + 1}
                   price={money(opening.base_subtotal ?? opening.subtotal)}
                   taxLabel={totals?.tax_label || "HST"}

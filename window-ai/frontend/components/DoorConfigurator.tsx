@@ -1,11 +1,12 @@
 "use client";
 
-import { ReactNode, useMemo, useState } from "react";
+import { cloneElement, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import ConfiguratorShell, { ConfiguratorPrice } from "@/components/configurator/ConfiguratorShell";
 import { ChipGroup, InchInput, money, OptionCard, SectionTitle, Stepper } from "@/components/configurator/parts";
 import DoorDrawing, { finishHex } from "@/components/DoorDrawing";
 import { HandleGallery, HandleModelPicker, HandleThumbs } from "@/components/DoorHandlePicker";
 import { handleFinishes } from "@/lib/doorHandles";
+import HousePhotoView, { composeHousePhoto, DEFAULT_PLACEMENT, type HousePlacement } from "@/components/HousePhotoView";
 import { glassDesignKey } from "@/lib/doorGlass";
 import { doorFace, sideliteFace, slabDesignGroup, slabDesigns } from "@/lib/doorFaces";
 import { useViewMode } from "@/lib/viewMode";
@@ -76,6 +77,11 @@ type Props = {
   onLocationChange: (value: string) => void;
   primaryAction?: { label: string; onClick: () => void; disabled?: boolean };
   editingLabel?: string | null;
+  /**
+   * Keep the door-on-the-house picture with this door on the estimate (it prints beside the door on the PDF and
+   * shows in the customer portal). Without it the house photo view still works, but nothing is saved.
+   */
+  onSaveHousePhoto?: (file: File) => Promise<void> | void;
 };
 
 const MATERIAL_TEXT = {
@@ -261,14 +267,38 @@ function GlassPicker({ catalog, sel, choice, offer, solidAllowed, onChange, labe
   );
 }
 
-export default function DoorConfigurator({ catalog, value, onChange, price, location, onLocationChange, primaryAction, editingLabel }: Props) {
+export default function DoorConfigurator({ catalog, value, onChange, price, location, onLocationChange, primaryAction, editingLabel, onSaveHousePhoto }: Props) {
   // A new door starts at step 1; a saved one opens on its first incomplete step.
   const [step, setStep] = useState<string>(() => PIPELINE_STEPS[Math.min(firstIncomplete(catalog, value), PIPELINE_STEPS.length - 1)].id);
   const [cleared, setCleared] = useState<string[]>([]);
   const [modelFilter, setModelFilter] = useState("");
   const [handleGallery, setHandleGallery] = useState(false);
   // The preview seen from outside (the estimate's view) or from the hallway.
-  const [view, setView] = useState<"outside" | "inside">("outside");
+  const [view, setView] = useState<"outside" | "inside" | "house">("outside");
+  // The customer's own photo (shown from memory) and where the door sits on it.
+  const [housePhoto, setHousePhoto] = useState<string | null>(null);
+  const [place, setPlace] = useState<HousePlacement>(DEFAULT_PLACEMENT);
+  const [houseStatus, setHouseStatus] = useState<{ busy?: boolean; saved?: boolean; error?: string }>({});
+  const houseRef = useRef<HTMLDivElement>(null);
+  useEffect(() => () => { if (housePhoto) URL.revokeObjectURL(housePhoto); }, [housePhoto]);
+  function pickHousePhoto(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !file.type.startsWith("image/")) return;
+    setHousePhoto(URL.createObjectURL(file));
+    setPlace(DEFAULT_PLACEMENT);
+    setHouseStatus({});
+  }
+  async function saveHousePhoto() {
+    if (!onSaveHousePhoto || !houseRef.current) return;
+    setHouseStatus({ busy: true });
+    try {
+      await onSaveHousePhoto(await composeHousePhoto(houseRef.current));
+      setHouseStatus({ saved: true });
+    } catch (reason) {
+      setHouseStatus({ error: reason instanceof Error ? reason.message : "Could not save the picture" });
+    }
+  }
   const { internal } = useViewMode();
 
   const material = materialOf(catalog, value);
@@ -350,10 +380,37 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
       size={330}
     />
   );
+  // The door drawn to lay over a photo: from outside, no dimensions; its box fits the drawing (DoorDrawing's viewBox with pad 2).
+  const drawW = (layout?.doors ?? 1) * (value.custom_size.enabled && value.custom_size.width_in ? value.custom_size.width_in : value.width || 36)
+    + (layout?.sidelites ?? 0) * (sideliteDrawWidth(value) + 1.5) + 4;
+  const drawTransom = layout?.transom ? (value.glass.transom?.height_in ?? catalog.default_transom_height) + 1.5 : 0;
+  const drawH = (value.custom_size.enabled && value.custom_size.height_in ? value.custom_size.height_in : heightInches(catalog, value.height)) + drawTransom + 3.5;
+  const overlay = cloneElement(drawing, { showDimensions: false, inside: false, size: 640 });
   const drawingWithViews = (
-    <div className="flex flex-col items-center gap-2">
-      <ChipGroup options={[{ id: "outside", label: "Outside" }, { id: "inside", label: "Inside" }]} value={view} onChange={setView} />
-      {drawing}
+    <div ref={houseRef} className="flex w-full flex-col items-center gap-2">
+      <ChipGroup options={[{ id: "outside", label: "Outside" }, { id: "inside", label: "Inside" }, { id: "house", label: "On the house" }]} value={view} onChange={setView} />
+      {view === "house" ? (
+        housePhoto ? (
+          <>
+            <HousePhotoView photo={housePhoto} door={overlay} aspect={(drawW + 4) / (drawH + 4)} place={place} onPlace={(next) => { setPlace(next); setHouseStatus({}); }} onClear={() => { setHousePhoto(null); setHouseStatus({}); }} />
+            {onSaveHousePhoto ? (
+              <div className="flex w-full flex-wrap items-center gap-2">
+                <button type="button" onClick={saveHousePhoto} disabled={houseStatus.busy} className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">{houseStatus.busy ? "Saving…" : "Save to estimate"}</button>
+                <span className="text-[11px] text-slate-500">{houseStatus.saved ? "Kept with this door: it prints beside it on the estimate when you save the doors." : houseStatus.error ? <span className="text-rose-700">{houseStatus.error}</span> : "Ask the customer first: it prints on their estimate."}</span>
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <div className="flex w-full flex-col items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center">
+            <p className="text-sm font-semibold text-slate-800">See the door on the customer&apos;s house</p>
+            <p className="text-[11px] text-slate-500">Take a photo of the entrance from the street, straight on, then drag the door onto it.</p>
+            <div className="mt-1 flex gap-2">
+              <label className="cursor-pointer rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700">Take photo<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={pickHousePhoto} /></label>
+              <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Choose photo<input type="file" accept="image/*" className="sr-only" onChange={pickHousePhoto} /></label>
+            </div>
+          </div>
+        )
+      ) : drawing}
       {view === "inside" ? <p className="text-[11px] text-slate-500">Seen from the hallway, in the inside colour{value.colours.interior?.type ? "" : " (not chosen yet)"}.</p> : null}
     </div>
   );
@@ -399,7 +456,7 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
         subheading: summary.join(" · ") || "Start with the material",
         badge: finish ? FINISH_LABELS[finish] : material?.label,
         drawing: drawingWithViews,
-        viewLabel: view === "inside" ? "Viewed from inside" : "Viewed from outside",
+        viewLabel: view === "inside" ? "Viewed from inside" : view === "house" ? "On the customer's house" : "Viewed from outside",
         // The dealer discount is internal: never shown in the customer view.
         hint: internal ? `Palma list less ${Math.round((1 - catalog.discount) * 100)}% dealer discount, plus install and margin` : undefined,
         below: (

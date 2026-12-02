@@ -11,10 +11,10 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 
 from api.schemas.customer_estimates import AcceptEstimateRequest
-from db.models import CustomerEstimate, EstimateEvent
+from db.models import CustomerEstimate, EstimateEvent, EstimatePhoto
 from db.session import get_session
 from services import business_settings
-from services.estimate_documents import customer_view, render_pdf
+from services.estimate_documents import HOUSE_PHOTO_CAPTION, customer_view, render_pdf
 
 router = APIRouter(prefix="/api/public/estimates", tags=["customer-portal"])
 
@@ -68,6 +68,22 @@ def estimate_pdf(token: str) -> Response:
         content = render_pdf(customer_view(row), signature_data_url=(row.acceptance or {}).get("signature"))
         filename = f"{row.estimate_number or 'estimate'}.pdf"
     return Response(content, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{filename}"'})
+
+
+@router.get("/{token}/house-photos/{photo_id}")
+def house_photo(token: str, photo_id: str) -> Response:
+    """A door-on-the-house picture the rep saved for this estimate's door, for the portal (only those pictures)."""
+    import uuid
+
+    with get_session() as session:
+        row = _by_token(session, token)
+        try:
+            photo = session.get(EstimatePhoto, uuid.UUID(photo_id))
+        except ValueError:
+            photo = None
+        if photo is None or photo.estimate_id != row.id or photo.caption != HOUSE_PHOTO_CAPTION:
+            raise HTTPException(status_code=404, detail="Photo not found")
+        return Response(photo.data, media_type=photo.content_type, headers={"Cache-Control": "private, max-age=86400"})
 
 
 @router.post("/{token}/accept")

@@ -51,8 +51,10 @@ export function doorCardHeading(opening: Pick<DoorSectionOpening, "scope" | "lab
  * item and price across the top, a large elevation with its sizes in a shaded panel beside the
  * spec rows, then what the price includes. Shared by the builder's preview and the customer portal.
  */
-export default function DoorOpeningCard({ opening, index, price, taxLabel = "HST", onConfigure, kicker: kickerText, everyOption = false }: {
+export default function DoorOpeningCard({ opening, index, price, taxLabel = "HST", onConfigure, kicker: kickerText, everyOption = false, housePhotoSrc }: {
   opening: DoorSectionOpening;
+  /** The door on the customer's own photo (the page knows the photo's URL), shown across the card. */
+  housePhotoSrc?: string | null;
   index: number;
   /** Doors offered as options: "Option A · Front entry" in place of "Item 1 · Front entry". */
   kicker?: string;
@@ -112,6 +114,12 @@ export default function DoorOpeningCard({ opening, index, price, taxLabel = "HST
           <DoorHandleFigure handle={opening.handle} />
         </div>
       </div>
+      {housePhotoSrc ? (
+        <figure className="door-card-house">
+          <img src={housePhotoSrc} alt={`Item ${index} on your house`} loading="lazy" />
+          <figcaption>Your door on your house, for illustration</figcaption>
+        </figure>
+      ) : null}
       {specs.length && parts.length ? partsList : null}
     </article>
   );
