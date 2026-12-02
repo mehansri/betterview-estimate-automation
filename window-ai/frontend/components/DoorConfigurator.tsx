@@ -6,6 +6,7 @@ import { ChipGroup, InchInput, money, OptionCard, SectionTitle, Stepper } from "
 import DoorDrawing, { finishHex } from "@/components/DoorDrawing";
 import { HandleGallery, HandleModelPicker, HandleThumbs } from "@/components/DoorHandlePicker";
 import { handleFinishes } from "@/lib/doorHandles";
+import scenes from "@/lib/doorScenes.json";
 import HousePhotoView, { composeHousePhoto, DEFAULT_PLACEMENT, type HousePlacement } from "@/components/HousePhotoView";
 import { glassDesignKey } from "@/lib/doorGlass";
 import { doorFace, sideliteFace, slabDesignGroup, slabDesigns } from "@/lib/doorFaces";
@@ -386,6 +387,23 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
   const drawTransom = layout?.transom ? (value.glass.transom?.height_in ?? catalog.default_transom_height) + 1.5 : 0;
   const drawH = (value.custom_size.enabled && value.custom_size.height_in ? value.custom_size.height_in : heightInches(catalog, value.height)) + drawTransom + 3.5;
   const overlay = cloneElement(drawing, { showDimensions: false, inside: false, size: 640 });
+  // The website's entrance photo (lib/doorScenes.json, public/door-openings), for a single door with the sidelites it
+  // has room for: the door is stretched over the one in the photo, its sidelites widened or narrowed so it isn't distorted.
+  const scene = layout && layout.doors === 1 && !layout.transom ? scenes.find((item) => item.sidelites.includes(layout.sidelites)) : undefined;
+  const sceneDoor = scene ? (() => {
+    const [, , bw, bh] = scene.box;
+    const slab = value.custom_size.enabled && value.custom_size.width_in ? value.custom_size.width_in : value.width || 36;
+    const wantW = (drawH - drawTransom) * ((bw * scene.w) / (bh * scene.h));
+    const count = layout!.sidelites;
+    const sideliteWidth = Math.min(30, Math.max(5, (wantW - slab - 4 - count * 1.5) / count));
+    return cloneElement(drawing, { showDimensions: false, inside: false, fit: true, sideliteWidth });
+  })() : null;
+  const photoButtons = (primary: boolean) => (
+    <div className="flex flex-wrap justify-center gap-2">
+      <label className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold ${primary ? "bg-brand-600 text-white hover:bg-brand-700" : "border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100"}`}>Take photo of their house<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={pickHousePhoto} /></label>
+      <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Choose photo<input type="file" accept="image/*" className="sr-only" onChange={pickHousePhoto} /></label>
+    </div>
+  );
   const drawingWithViews = (
     <div ref={houseRef} className="flex w-full flex-col items-center gap-2">
       <ChipGroup options={[{ id: "outside", label: "Outside" }, { id: "inside", label: "Inside" }, { id: "house", label: "On the house" }]} value={view} onChange={setView} />
@@ -400,14 +418,24 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
               </div>
             ) : null}
           </>
+        ) : scene && sceneDoor ? (
+          <>
+            <div className="relative w-full overflow-hidden rounded-xl bg-slate-200" style={{ aspectRatio: `${scene.w} / ${scene.h}` }}>
+              <img src={scene.src} alt={`A ${scene.label.toLowerCase()} entrance`} className="absolute inset-0 h-full w-full object-cover" />
+              <div className="absolute" style={{ left: `${scene.box[0] * 100}%`, top: `${scene.box[1] * 100}%`, width: `${scene.box[2] * 100}%`, height: `${scene.box[3] * 100}%` }}>
+                {sceneDoor}
+                {/* The photo's own light: a soft shadow under the soffit, so the door sits in the opening. */}
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-transparent" />
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-500">{scene.label} entrance ({scene.credit}), as on the website. Take a photo to see the door on the customer&apos;s own house.</p>
+            {photoButtons(false)}
+          </>
         ) : (
           <div className="flex w-full flex-col items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center">
             <p className="text-sm font-semibold text-slate-800">See the door on the customer&apos;s house</p>
             <p className="text-[11px] text-slate-500">Take a photo of the entrance from the street, straight on, then drag the door onto it.</p>
-            <div className="mt-1 flex gap-2">
-              <label className="cursor-pointer rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700">Take photo<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={pickHousePhoto} /></label>
-              <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Choose photo<input type="file" accept="image/*" className="sr-only" onChange={pickHousePhoto} /></label>
-            </div>
+            <div className="mt-1">{photoButtons(true)}</div>
           </div>
         )
       ) : drawing}

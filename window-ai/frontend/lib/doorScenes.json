@@ -1,0 +1,22 @@
+[
+ {
+  "key": "one-modern-stone",
+  "sidelites": [
+   1,
+   2
+  ],
+  "label": "Modern stone",
+  "src": "/door-openings/one-modern-stone.jpg",
+  "w": 1147,
+  "h": 986,
+  "box": [
+   0.2371,
+   0.1197,
+   0.5266,
+   0.7972
+  ],
+  "credit": "Novatech brochure",
+  "from": "nv-vertical-accents-1",
+  "side": "left"
+ }
+]

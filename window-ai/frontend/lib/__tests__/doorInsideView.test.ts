@@ -29,3 +29,24 @@ describe("door handle side and inside view", () => {
     expect(plateX(door({ hingeSide: "right" }))).toBeLessThan(10);
   });
 });
+
+describe("door on a house", () => {
+  it("has the website's entrance photo for doors with sidelites", async () => {
+    const { existsSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const scenes = (await import("../doorScenes.json")).default as Array<{ src: string; sidelites: number[]; box: number[] }>;
+    expect(scenes.length).toBeGreaterThan(0);
+    for (const scene of scenes) {
+      expect(existsSync(join(__dirname, "../../public", scene.src))).toBe(true);
+      expect(scene.box).toHaveLength(4);
+      expect(scene.sidelites.every((count) => count >= 1)).toBe(true);
+    }
+  });
+
+  it("stretches a fitted door to fill the opening, without labels", () => {
+    const svg = door({ fit: true, showDimensions: true });
+    expect(svg).toContain('preserveAspectRatio="none"');
+    expect(svg).toContain('viewBox="0 0 40 83.5"');
+    expect(svg).not.toContain("<text");
+  });
+});

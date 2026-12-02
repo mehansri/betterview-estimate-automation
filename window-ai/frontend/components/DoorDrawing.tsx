@@ -328,6 +328,11 @@ export type DoorDrawingProps = {
    * stain, frameColour and frameStain; there is no brickmould inside.
    */
   inside?: boolean;
+  /**
+   * Crop to the outside of the frame and stretch to fill the box exactly: for laying the door into a photo's
+   * opening, where it must cover the door that is there (the website builder's `fit`). No brickmould or labels.
+   */
+  fit?: boolean;
 };
 
 /** 10.5 -> 10-1/2" (as the custom door estimates and the PDF's _inch_label write sizes). */
@@ -335,7 +340,7 @@ function inchLabel(value: number): string {
   return `${fmtInches(value).replace(" ", "-")}"`;
 }
 
-export default function DoorDrawing({ doors, sidelites, transom, width, heightIn, model = "", face, doorGlass, sideliteGlass = [], transomGlass, slabColour, frameColour, lock, pullBarIn, sideliteWidth, transomHeight, size = 360, showDimensions = true, heightLabel, sideliteLabelIn, transomLabelIn, sideliteFaces, grain = false, stain, frameStain, hingeSide = "left", inside = false }: DoorDrawingProps) {
+export default function DoorDrawing({ doors, sidelites, transom, width, heightIn, model = "", face, doorGlass, sideliteGlass = [], transomGlass, slabColour, frameColour, lock, pullBarIn, sideliteWidth, transomHeight, size = 360, showDimensions = true, heightLabel, sideliteLabelIn, transomLabelIn, sideliteFaces, grain = false, stain, frameStain, hingeSide = "left", inside = false, fit = false }: DoorDrawingProps) {
   const frame = 2;
   const mull = 1.5;
   const sideW = sideliteWidth && sideliteWidth > 0 ? sideliteWidth : 14;
@@ -378,7 +383,8 @@ export default function DoorDrawing({ doors, sidelites, transom, width, heightIn
   }
 
   return (
-    <svg viewBox={`${-pad} ${-pad} ${totalW + pad * 2} ${totalH + pad * 2}`} width={(totalW + pad * 2) * scale} height={(totalH + pad * 2) * scale} role="img" aria-label="Door elevation">
+    <svg viewBox={fit ? `0 0 ${totalW} ${totalH}` : `${-pad} ${-pad} ${totalW + pad * 2} ${totalH + pad * 2}`} width={fit ? "100%" : (totalW + pad * 2) * scale} height={fit ? "100%" : (totalH + pad * 2) * scale}
+      preserveAspectRatio={fit ? "none" : undefined} role="img" aria-label="Door elevation">
       <GlassFill id={id} family={doorGlass?.family} />
       <GlassFill id={`${id}-s`} family={sideliteGlass.find(Boolean)?.family} />
       <GlassFill id={`${id}-t`} family={transomGlass?.includes("decorative") || transomGlass?.includes("wrought") ? "decorative" : transomGlass?.includes("sandblast") ? "sandblast" : transomGlass?.includes("grill") || transomGlass?.includes("sdl") ? "grills" : "clear"} />
@@ -492,7 +498,7 @@ export default function DoorDrawing({ doors, sidelites, transom, width, heightIn
       {/* Sill */}
       <rect x={-1} y={doorTop + heightIn} width={totalW + 2} height={1.5} fill={`url(#${id}-sill)`} />
       </g>
-      {showDimensions ? (
+      {showDimensions && !fit ? (
         // Each slab's (and a set sidelite's) width underneath, the door (and a set transom's) height up the left: as _with_dimensions() in services/estimate_documents.py.
         // About 10px whatever the size (a small estimate drawing would otherwise print 6px labels); 3.4" at the builder's size.
         <g fontSize={Math.min(5.5, Math.max(3.4, 10 / scale))} fill="#475569" fontFamily="ui-sans-serif, system-ui" textAnchor="middle">
