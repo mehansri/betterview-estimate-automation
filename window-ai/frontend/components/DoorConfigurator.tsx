@@ -79,8 +79,8 @@ type Props = {
   primaryAction?: { label: string; onClick: () => void; disabled?: boolean };
   editingLabel?: string | null;
   /**
-   * Keep the door-on-the-house picture with this door on the estimate (it prints beside the door on the PDF and
-   * shows in the customer portal). Without it the house photo view still works, but nothing is saved.
+   * Keep the door-on-the-house picture with this door on the estimate: it shows on the door in the customer's online
+   * estimate (the portal), never on the PDF. Without it the house photo view still works, but nothing is saved.
    */
   onSaveHousePhoto?: (file: File) => Promise<void> | void;
 };
@@ -414,7 +414,7 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
             {onSaveHousePhoto ? (
               <div className="flex w-full flex-wrap items-center gap-2">
                 <button type="button" onClick={saveHousePhoto} disabled={houseStatus.busy} className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">{houseStatus.busy ? "Saving…" : "Save to estimate"}</button>
-                <span className="text-[11px] text-slate-500">{houseStatus.saved ? "Kept with this door: it prints beside it on the estimate when you save the doors." : houseStatus.error ? <span className="text-rose-700">{houseStatus.error}</span> : "Ask the customer first: it prints on their estimate."}</span>
+                <span className="text-[11px] text-slate-500">{houseStatus.saved ? "Kept with this door: it shows in the customer's online estimate (not the PDF) once you save the doors." : houseStatus.error ? <span className="text-rose-700">{houseStatus.error}</span> : "Ask the customer first: it shows in their online estimate."}</span>
               </div>
             ) : null}
           </>

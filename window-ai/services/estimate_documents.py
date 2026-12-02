@@ -58,6 +58,7 @@ def _with_door_handles(openings: list[dict[str, Any]], row) -> list[dict[str, An
 
 
 # The caption the door builder gives a door-on-the-house picture (HOUSE_PHOTO_CAPTION in HousePhotoView.tsx).
+# It shows on its door in the customer portal only: the PDF, the document the customer signs, keeps to the drawing.
 HOUSE_PHOTO_CAPTION = "Door on the house"
 
 
@@ -82,22 +83,6 @@ def _house_photos(row) -> dict[str, str]:
 def _with_house_photos(openings: list[dict[str, Any]], photos: dict[str, str]) -> list[dict[str, Any]]:
     return [{**opening, "house_photo": {"id": photos[str(opening.get("id"))]}} if str(opening.get("id")) in photos else opening
             for opening in openings]
-
-
-def house_photo_bytes(photo_id: Any) -> bytes | None:
-    """A saved door-on-the-house picture's JPEG, for the PDF; None when it is gone or not one."""
-    import uuid
-
-    from db.models import EstimatePhoto
-    from db.session import get_session
-
-    try:
-        key = uuid.UUID(str(photo_id))
-    except ValueError:
-        return None
-    with get_session() as session:
-        photo = session.get(EstimatePhoto, key)
-        return bytes(photo.data) if photo is not None and photo.caption == HOUSE_PHOTO_CAPTION else None
 
 
 def _copy_lines(text: Any) -> list[str]:
@@ -1662,19 +1647,6 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
             body_row.append([sketch, Spacer(1, 5), p("Exterior view, for illustration", door_caption)])
         body_row.append(detail)
         rows.append(body_row)
-        house_row = None
-        house = house_photo_bytes((opening.get("house_photo") or {}).get("id")) if opening.get("house_photo") else None
-        if house:
-            # The door laid on the customer's own photo in the builder, across the card (as DoorOpeningCard.tsx).
-            from reportlab.lib.utils import ImageReader
-
-            picture = io.BytesIO(house)
-            pw, ph = ImageReader(io.BytesIO(house)).getSize()
-            fit = min((inner - 24) / pw, 3.6 * inch / ph)
-            image = Image(picture, width=pw * fit, height=ph * fit)
-            image.hAlign = "CENTER"
-            house_row = len(rows)
-            rows.append([[image, Spacer(1, 4), p("Your door on your house, for illustration", door_caption)]] + ([""] if sketch is not None else []))
         if specs and parts:
             rows.append([parts_list(inner - 24, 2)] + ([""] if sketch is not None else []))
         widths = [panel_w, inner - panel_w] if sketch is not None else [inner]
@@ -1689,8 +1661,6 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
                       ("LINEAFTER", (0, 1), (0, 1), 0.75, line_colour), ("VALIGN", (0, 1), (0, 1), "MIDDLE"),
                       ("TOPPADDING", (0, 1), (0, 1), 14), ("BOTTOMPADDING", (0, 1), (0, 1), 10),
                       ("LEFTPADDING", (0, 1), (0, 1), 10), ("RIGHTPADDING", (0, 1), (0, 1), 10)]
-        if house_row is not None:
-            style.append(("ALIGN", (0, house_row), (-1, house_row), "CENTER"))
         for extra in range(2, len(rows)):
             style += [("LINEABOVE", (0, extra), (-1, extra), 0.75, line_colour)]
             if sketch is not None:

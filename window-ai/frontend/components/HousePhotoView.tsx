@@ -7,7 +7,7 @@ export type HousePlacement = { x: number; y: number; size: number };
 
 export const DEFAULT_PLACEMENT: HousePlacement = { x: 50, y: 55, size: 62 };
 
-/** The caption a saved door-on-the-house picture carries; the estimate PDF and portal look for it (HOUSE_PHOTO_CAPTION in estimate_documents.py). */
+/** The caption a saved door-on-the-house picture carries; the customer portal shows it on its door (HOUSE_PHOTO_CAPTION in estimate_documents.py). */
 export const HOUSE_PHOTO_CAPTION = "Door on the house";
 
 /**
