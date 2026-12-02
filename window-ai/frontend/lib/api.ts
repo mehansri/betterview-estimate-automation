@@ -589,6 +589,8 @@ export type DoorDrawingGeometry = {
   slab_colour: string;
   frame_colour: string;
   lock?: "double_bore" | "multipoint" | "pull_bar" | null;
+  /** Hinges seen from outside (a double: its active leaf's side); absent before handing was recorded (left). */
+  hinge_side?: "left" | "right";
   /** Pull bar length in inches, drawn on the latch side (and the dummy on a double's inactive leaf). */
   pull_bar_in?: number | null;
   exterior_colour?: string;

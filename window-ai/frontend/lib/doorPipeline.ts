@@ -129,6 +129,8 @@ export type PipelineSelection = {
     handle_model?: string;
     handle_finish?: string;
     pull_bar?: PipelinePullBar;
+    /** Hinges seen from outside (a double: its active door's side); unset draws them on the left (pipeline.py handing_wording). */
+    hinge_side?: "left" | "right";
   };
   extras: {
     tedee: boolean;

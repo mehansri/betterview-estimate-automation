@@ -267,6 +267,8 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
   const [cleared, setCleared] = useState<string[]>([]);
   const [modelFilter, setModelFilter] = useState("");
   const [handleGallery, setHandleGallery] = useState(false);
+  // The preview seen from outside (the estimate's view) or from the hallway.
+  const [view, setView] = useState<"outside" | "inside">("outside");
   const { internal } = useViewMode();
 
   const material = materialOf(catalog, value);
@@ -306,6 +308,16 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
   const slabColour = finishHex(value.colours.exterior?.type, value.colours.exterior?.colour);
   const frameSide = value.colours.frame.mode === "split" ? value.colours.frame.exterior : value.colours.exterior;
   const frameColour = value.material === "steel" && value.colours.frame.mode === "match" && value.colours.exterior?.type !== "painted" ? "#f8fafc" : finishHex(frameSide?.type, frameSide?.colour);
+  // Seen from inside: the inside colour on the slab, and the frame's inside (its own when split, else the door's inside).
+  const insideSide = value.colours.interior;
+  const frameInside = value.colours.frame.mode === "split" ? value.colours.frame.interior : insideSide;
+  const seen = view === "inside"
+    ? {
+        side: insideSide,
+        frameSide: frameInside,
+        frameColour: value.material === "steel" && value.colours.frame.mode === "match" && insideSide?.type !== "painted" ? "#f8fafc" : finishHex(frameInside?.type, frameInside?.colour),
+      }
+    : { side: value.colours.exterior, frameSide, frameColour };
   const modelLabel = model?.label || material?.models.find((item) => item.key === value.model)?.label || "";
   const designs = slabDesigns(value.material, value.model);
   const designGroup = designs.length ? slabDesignGroup(value.material, value.model) : null;
@@ -323,18 +335,27 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
       doorGlass={value.glass.door.glazed ? { size: value.glass.door.size, family: value.glass.door.family, design: value.glass.door.family === "decorative" ? glassDesignKey(value.glass.door.design) : undefined } : null}
       sideliteGlass={sideliteGlass}
       transomGlass={value.glass.transom?.glass}
-      slabColour={value.colours.exterior?.type ? slabColour : "#e2e8f0"}
-      frameColour={frameColour}
+      slabColour={seen.side?.type ? finishHex(seen.side.type, seen.side.colour) : "#e2e8f0"}
+      frameColour={seen.frameColour}
       lock={value.standard.lock}
       pullBarIn={value.standard.lock === "pull_bar" ? value.standard.pull_bar?.length_in ?? 36 : undefined}
       sideliteWidth={sideliteDrawWidth(value)}
       transomHeight={value.glass.transom?.height_in ?? catalog.default_transom_height}
       sideliteFaces={(value.glass.sidelites || []).map((part) => (sideliteFace(value.material, part.model, sideliteDrawWidth(value)) ?? sideliteFace("fiberglass", part.model, sideliteDrawWidth(value)) ?? sideliteFace("steel", part.model, sideliteDrawWidth(value)))?.elements ?? null)}
-      grain={value.colours.exterior?.type === "stained"}
-      stain={stainKey(value.colours.exterior?.type, value.colours.exterior?.colour)}
-      frameStain={value.material === "steel" && value.colours.frame.mode === "match" ? null : stainKey(frameSide?.type, frameSide?.colour)}
+      grain={seen.side?.type === "stained"}
+      stain={stainKey(seen.side?.type, seen.side?.colour)}
+      frameStain={value.material === "steel" && value.colours.frame.mode === "match" ? null : stainKey(seen.frameSide?.type, seen.frameSide?.colour)}
+      hingeSide={value.standard.hinge_side}
+      inside={view === "inside"}
       size={330}
     />
+  );
+  const drawingWithViews = (
+    <div className="flex flex-col items-center gap-2">
+      <ChipGroup options={[{ id: "outside", label: "Outside" }, { id: "inside", label: "Inside" }]} value={view} onChange={setView} />
+      {drawing}
+      {view === "inside" ? <p className="text-[11px] text-slate-500">Seen from the hallway, in the inside colour{value.colours.interior?.type ? "" : " (not chosen yet)"}.</p> : null}
+    </div>
   );
 
   const summary = selectionSummary(catalog, value);
@@ -377,7 +398,8 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
         heading: modelLabel ? `${modelLabel}${layout ? ` · ${layout.label}` : ""}` : material ? `${material.label} entrance door` : "Entrance door",
         subheading: summary.join(" · ") || "Start with the material",
         badge: finish ? FINISH_LABELS[finish] : material?.label,
-        drawing,
+        drawing: drawingWithViews,
+        viewLabel: view === "inside" ? "Viewed from inside" : "Viewed from outside",
         // The dealer discount is internal: never shown in the customer view.
         hint: internal ? `Palma list less ${Math.round((1 - catalog.discount) * 100)}% dealer discount, plus install and margin` : undefined,
         below: (
@@ -749,6 +771,20 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
                   <datalist id="door-handle-finishes">{handleFinishes(value.standard.handle_model, handle.finishes).map((finish) => <option key={finish} value={finish} />)}</datalist>
                 </label>
                 <p className="text-[11px] text-slate-500 sm:col-span-2">Priced on the row above. The estimate prints this handle instead of every handle in the row; leave it empty until the customer picks one.</p>
+              </div>
+            ) : null}
+            {value.standard.lock ? (
+              <div className="mt-4 border-t border-slate-100 pt-3">
+                <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Handle side <span className="font-normal normal-case tracking-normal">· seen from outside</span></p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {(["left", "right"] as const).map((side) => (
+                    <OptionCard key={side} active={value.standard.hinge_side === side} onClick={() => update((draft) => { draft.standard.hinge_side = side; })} className="p-2.5">
+                      <p className="pr-6 text-xs font-semibold text-slate-900">{layout?.doors === 2 ? `Active door on the ${side}` : `Handle on the ${side === "left" ? "right" : "left"}`}</p>
+                      <p className="text-[11px] text-slate-500">{layout?.doors === 2 ? "The door used every day" : `Hinges on the ${side}`}</p>
+                    </OptionCard>
+                  ))}
+                </div>
+                {value.standard.hinge_side ? null : <p className="mt-1 text-[11px] text-slate-500">Not set: the drawing shows hinges on the left, and the estimate leaves handing off.</p>}
               </div>
             ) : null}
             {value.standard.lock === "pull_bar" && material.pull_bars ? (

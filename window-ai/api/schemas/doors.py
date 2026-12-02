@@ -134,6 +134,9 @@ class PipelineStandard(BaseModel):
     handle_model: Optional[str] = None
     handle_finish: Optional[str] = None
     pull_bar: Optional[PipelinePullBar] = None
+    # Which side the hinges are on, seen from outside (a double: the side of the door used every day).
+    # None until the rep sets it; the drawing then shows hinges on the left.
+    hinge_side: Optional[Literal["left", "right"]] = None
 
 
 class PipelineAccent(BaseModel):

@@ -320,6 +320,14 @@ export type DoorDrawingProps = {
   stain?: string | null;
   /** The frame's Palma stain when it is stained. */
   frameStain?: string | null;
+  /** Hinges seen from outside; a double door's active (everyday) leaf is on that side. Default left. */
+  hingeSide?: "left" | "right";
+  /**
+   * Seen from inside the house: everything left-right reversed, the hinges showing (our entry doors swing in)
+   * and the inside of the lock (a thumb turn instead of the key). Pass the inside colours as slabColour,
+   * stain, frameColour and frameStain; there is no brickmould inside.
+   */
+  inside?: boolean;
 };
 
 /** 10.5 -> 10-1/2" (as the custom door estimates and the PDF's _inch_label write sizes). */
@@ -327,7 +335,7 @@ function inchLabel(value: number): string {
   return `${fmtInches(value).replace(" ", "-")}"`;
 }
 
-export default function DoorDrawing({ doors, sidelites, transom, width, heightIn, model = "", face, doorGlass, sideliteGlass = [], transomGlass, slabColour, frameColour, lock, pullBarIn, sideliteWidth, transomHeight, size = 360, showDimensions = true, heightLabel, sideliteLabelIn, transomLabelIn, sideliteFaces, grain = false, stain, frameStain }: DoorDrawingProps) {
+export default function DoorDrawing({ doors, sidelites, transom, width, heightIn, model = "", face, doorGlass, sideliteGlass = [], transomGlass, slabColour, frameColour, lock, pullBarIn, sideliteWidth, transomHeight, size = 360, showDimensions = true, heightLabel, sideliteLabelIn, transomLabelIn, sideliteFaces, grain = false, stain, frameStain, hingeSide = "left", inside = false }: DoorDrawingProps) {
   const frame = 2;
   const mull = 1.5;
   const sideW = sideliteWidth && sideliteWidth > 0 ? sideliteWidth : 14;
@@ -348,6 +356,10 @@ export default function DoorDrawing({ doors, sidelites, transom, width, heightIn
   const slabFill = slabWood ? `url(#${id}-wood)` : slabColour;
   const frameFill = frameWood ? `url(#${id}-fwood)` : frameColour;
   const soft = { stroke: "#000", strokeOpacity: 0.35, strokeWidth: 0.3 };
+  // A double's active leaf: the left one when its hinges are on the left (seen from outside).
+  const activeLeaf = doors === 2 && hingeSide === "right" ? 1 : 0;
+  // Seen from inside, x runs the other way: the drawing is mirrored and the labels follow it.
+  const seenX = (x: number) => (inside ? totalW - x : x);
 
   const parts: Array<{ kind: "sidelite" | "door"; x: number; w: number; index: number }> = [];
   let cursor = frame;
@@ -372,7 +384,7 @@ export default function DoorDrawing({ doors, sidelites, transom, width, heightIn
       <GlassFill id={`${id}-t`} family={transomGlass?.includes("decorative") || transomGlass?.includes("wrought") ? "decorative" : transomGlass?.includes("sandblast") ? "sandblast" : transomGlass?.includes("grill") || transomGlass?.includes("sdl") ? "grills" : "clear"} />
       <defs>
         {/* Light from the left, a little darker to the right (as competitor renders); frame bars and the pull bar rounded like posts. */}
-        <linearGradient id={`${id}-shade`} x1="0" y1="0" x2="1" y2="0">
+        <linearGradient id={`${id}-shade`} x1={inside ? "1" : "0"} y1="0" x2={inside ? "0" : "1"} y2="0">
           <stop offset="0" stopColor="#fff" stopOpacity={0.16} /><stop offset="0.45" stopColor="#fff" stopOpacity={0} /><stop offset="0.45" stopColor="#000" stopOpacity={0} /><stop offset="1" stopColor="#000" stopOpacity={0.18} />
         </linearGradient>
         {(["bar", "barh"] as const).map((name) => (
@@ -392,9 +404,10 @@ export default function DoorDrawing({ doors, sidelites, transom, width, heightIn
           </pattern>
         ) : null)}
       </defs>
-      {/* Brickmould + frame */}
-      <rect x={-1.5} y={-1.5} width={totalW + 3} height={totalH + 1.5} rx={0.6} fill={trim} />
-      {frameWood ? <rect x={-1.5} y={-1.5} width={totalW + 3} height={totalH + 1.5} rx={0.6} fill={frameFill} opacity={0.75} /> : null}
+      <g transform={inside ? `translate(${totalW} 0) scale(-1 1)` : undefined}>
+      {/* Brickmould (outside only) + frame */}
+      {inside ? null : <rect x={-1.5} y={-1.5} width={totalW + 3} height={totalH + 1.5} rx={0.6} fill={trim} />}
+      {frameWood && !inside ? <rect x={-1.5} y={-1.5} width={totalW + 3} height={totalH + 1.5} rx={0.6} fill={frameFill} opacity={0.75} /> : null}
       <rect x={0} y={0} width={totalW} height={totalH} fill={frameFill} {...soft} />
       <rect x={0} y={0} width={totalW} height={totalH} fill={`url(#${id}-shade)`} />
       {transom ? (
@@ -421,8 +434,9 @@ export default function DoorDrawing({ doors, sidelites, transom, width, heightIn
         }
         const lites = doorGlass ? glassLites(doorGlass.size, part.w, heightIn) : [];
         const panels = face ? [] : panelRects(model, part.w, heightIn, lites);
-        const hingeLeft = doors === 2 ? part.index === 0 : true;
+        const hingeLeft = doors === 2 ? part.index === 0 : hingeSide !== "right";
         const handleX = hingeLeft ? part.x + part.w - 3.2 : part.x + 3.2;
+        const dummy = doors === 2 && part.index !== activeLeaf;
         return (
           <g key={`d${part.index}`}>
             <rect x={part.x} y={doorTop} width={part.w} height={heightIn} fill={slabFill} {...soft} />
@@ -436,20 +450,29 @@ export default function DoorDrawing({ doors, sidelites, transom, width, heightIn
             {face ? <FaceShapes elements={withoutGlass(face, lites, part.w, heightIn)} ox={part.x} oy={doorTop} slabW={part.w} slabH={heightIn} slabColour={slabColour} wood={Boolean(slabWood)} /> : null}
             {lites.map((lite, i) => <LiteShape key={i} lite={lite} id={id} family={doorGlass?.family} design={doorGlass?.design} ox={part.x} oy={doorTop} slabColour={slabColour} wood={Boolean(slabWood)} />)}
             <rect x={part.x} y={doorTop} width={part.w} height={heightIn} fill={`url(#${id}-shade)`} />
-            {/* No hinges: our entry doors swing in, so the outside view never shows them. */}
+            {/* Hinges only from inside: our entry doors swing in, so the outside view never shows them. */}
+            {inside ? [7, (heightIn - 4) / 2, heightIn - 15].map((fromTop) => (
+              <rect key={fromTop} x={hingeLeft ? part.x - 0.4 : part.x + part.w - 0.4} y={doorTop + fromTop} width={0.8} height={4} rx={0.2} fill={`url(#${id}-metal)`} stroke="#000" strokeOpacity={0.3} strokeWidth={0.1} />
+            )) : null}
             {lock === "pull_bar" && pullBarIn ? (
               // To scale on the latch side, centred near handle height; a double's inactive leaf carries the dummy bar.
-              <PullBar x={handleX} top={doorTop + pullBarTop(pullBarIn, heightIn)} length={Math.min(pullBarIn, heightIn - 8)} id={id} />
+              // Palma's pull bars are "H" type, a bar on both sides; from inside the lock adds a thumb turn beside it.
+              <g>
+                <PullBar x={handleX} top={doorTop + pullBarTop(pullBarIn, heightIn)} length={Math.min(pullBarIn, heightIn - 8)} id={id} />
+                {inside && !dummy ? <ThumbTurn x={hingeLeft ? handleX - 3 : handleX + 3} y={doorTop + heightIn - HANDLE_PLATE[2] + 2} id={id} /> : null}
+              </g>
             ) : lock === "multipoint" || lock === "pull_bar" ? (
               // A double's inactive leaf carries the dummy handle, drawn like the active one (no key).
-              <HandleSet x={handleX} floor={doorTop + heightIn} leverLeft={hingeLeft} keyed={!(doors === 2 && part.index === 1)} id={id} />
+              <HandleSet x={handleX} floor={doorTop + heightIn} leverLeft={hingeLeft} keyed={!dummy} inside={inside} id={id} />
             ) : (
               // Double-bore prep: a knob and a deadbolt above it (hardware by others).
               <g>
-                {[[HANDLE_FLOOR_IN - 2.5, 1.2], ...(doors === 2 && part.index === 1 ? [] : [[HANDLE_FLOOR_IN + 3, 0.8]])].map(([above, r]) => (
+                {[[HANDLE_FLOOR_IN - 2.5, 1.2], ...(dummy ? [] : [[HANDLE_FLOOR_IN + 3, 0.8]])].map(([above, r]) => (
                   <g key={above}>
                     <circle cx={handleX - 0.25} cy={doorTop + heightIn - above + 0.3} r={r} fill="#000" fillOpacity={0.3} />
                     <circle cx={handleX} cy={doorTop + heightIn - above} r={r} fill={`url(#${id}-metal)`} stroke="#d9d9d9" strokeOpacity={0.55} strokeWidth={0.12} />
+                    {/* From inside, the deadbolt turns by hand. */}
+                    {inside && r < 1 ? <rect x={handleX - 0.18} y={doorTop + heightIn - above - 0.6} width={0.36} height={1.2} rx={0.15} fill="#d9d9d9" /> : null}
                   </g>
                 ))}
               </g>
@@ -468,14 +491,15 @@ export default function DoorDrawing({ doors, sidelites, transom, width, heightIn
       </g>
       {/* Sill */}
       <rect x={-1} y={doorTop + heightIn} width={totalW + 2} height={1.5} fill={`url(#${id}-sill)`} />
+      </g>
       {showDimensions ? (
         // Each slab's (and a set sidelite's) width underneath, the door (and a set transom's) height up the left: as _with_dimensions() in services/estimate_documents.py.
         // About 10px whatever the size (a small estimate drawing would otherwise print 6px labels); 3.4" at the builder's size.
         <g fontSize={Math.min(5.5, Math.max(3.4, 10 / scale))} fill="#475569" fontFamily="ui-sans-serif, system-ui" textAnchor="middle">
           {parts.map((part) => (part.kind === "door" || sideliteLabelIn ? (
             <g key={`dim-${part.kind}-${part.index}`}>
-              <DimensionLine from={part.x} to={part.x + part.w} at={totalH + 3.4} horizontal />
-              <text x={part.x + part.w / 2} y={totalH + 7.8}>{part.kind === "door" ? inchLabel(width) : inchLabel(sideliteLabelIn!)}</text>
+              <DimensionLine from={Math.min(seenX(part.x), seenX(part.x + part.w))} to={Math.max(seenX(part.x), seenX(part.x + part.w))} at={totalH + 3.4} horizontal />
+              <text x={seenX(part.x + part.w / 2)} y={totalH + 7.8}>{part.kind === "door" ? inchLabel(width) : inchLabel(sideliteLabelIn!)}</text>
             </g>
           ) : null))}
           <DimensionLine from={doorTop} to={doorTop + heightIn} at={-3} />
@@ -657,7 +681,7 @@ const HANDLE_PLATE: [number, number, number] = [1.6, 11, 44];
  * A handle set as the website's door builder draws it: a metal plate with a soft shadow and a light edge
  * (so it shows on a dark door), the lever pointing toward the hinges, and the key cylinder above it.
  */
-function HandleSet({ x, floor, leverLeft, keyed, id }: { x: number; floor: number; leverLeft: boolean; keyed: boolean; id: string }) {
+function HandleSet({ x, floor, leverLeft, keyed, id, inside = false }: { x: number; floor: number; leverLeft: boolean; keyed: boolean; id: string; inside?: boolean }) {
   const [pw, ph, topAbove] = HANDLE_PLATE;
   const top = floor - topAbove;
   const leverY = floor - HANDLE_FLOOR_IN - 0.5;
@@ -666,7 +690,18 @@ function HandleSet({ x, floor, leverLeft, keyed, id }: { x: number; floor: numbe
       <rect x={x - pw / 2 - 0.35} y={top + 0.35} width={pw} height={ph} rx={pw / 3} fill="#000" fillOpacity={0.3} />
       <rect x={x - pw / 2} y={top} width={pw} height={ph} rx={pw / 3} fill={`url(#${id}-metal)`} stroke="#d9d9d9" strokeOpacity={0.5} strokeWidth={0.12} />
       <rect x={leverLeft ? x - 4.4 : x - 0.2} y={leverY} width={4.6} height={1} rx={0.5} fill="#111" stroke="#d9d9d9" strokeOpacity={0.5} strokeWidth={0.1} />
-      {keyed ? <circle cx={x} cy={top + ph * 0.25} r={0.42} fill="#d9d9d9" fillOpacity={0.8} /> : null}
+      {keyed && !inside ? <circle cx={x} cy={top + ph * 0.25} r={0.42} fill="#d9d9d9" fillOpacity={0.8} /> : null}
+      {keyed && inside ? <ThumbTurn x={x} y={top + ph * 0.25} id={id} /> : null}
+    </g>
+  );
+}
+
+/** The inside of a lock: a thumb turn (a round rose with a small upright bar). */
+function ThumbTurn({ x, y, id }: { x: number; y: number; id: string }) {
+  return (
+    <g>
+      <circle cx={x} cy={y} r={0.75} fill={`url(#${id}-metal)`} stroke="#d9d9d9" strokeOpacity={0.6} strokeWidth={0.1} />
+      <rect x={x - 0.22} y={y - 0.9} width={0.44} height={1.8} rx={0.2} fill="#cfd4d8" />
     </g>
   );
 }
@@ -726,6 +761,7 @@ export function DoorGeometryDrawing({ geometry, size = 110, title, dimensions = 
         grain={Boolean(geometry.grain)}
         stain={geometry.stain}
         frameStain={geometry.frame_stain}
+        hingeSide={geometry.hinge_side === "right" ? "right" : "left"}
       />
     </span>
   );

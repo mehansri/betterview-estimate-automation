@@ -35,6 +35,8 @@ type Props = {
     subheading?: string | null;
     badge?: string;
     drawing: ReactNode;
+    /** Over the drawing; "Viewed from outside" unless the product shows another view (a door's inside). */
+    viewLabel?: string;
     hint?: string;
     below?: ReactNode;
   };
@@ -118,7 +120,7 @@ export default function ConfiguratorShell({ eyebrow, title, steps, step, onStep,
           <div className="xl:sticky xl:top-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Viewed from outside</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{preview.viewLabel || "Viewed from outside"}</p>
                 <p className="text-base font-semibold text-slate-900">{preview.heading}</p>
                 {preview.subheading ? <p className="text-xs text-slate-500">{preview.subheading}</p> : null}
               </div>

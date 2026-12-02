@@ -622,11 +622,14 @@ def door_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, max
                 d.add(Rect(rx, ry, (pw - 2 * inset) * scale, (ph - 2 * inset) * scale, fillColor=tone, fillOpacity=opacity, strokeColor=None, strokeWidth=0))
         lites(cursor, door_top, slab_w, slab_h, door_glass or None)
         bands(cursor, door_top, slab_w, slab_h, SHADE_STOPS)
-        hinge_left = index == 0
+        # Handing seen from outside (DoorDrawing.tsx hingeSide): a single's hinges on that side; a double keeps a
+        # leaf hinged at each jamb and puts the active (keyed) one on that side.
+        hinge_side = "right" if geometry.get("hinge_side") == "right" else "left"
+        hinge_left = index == 0 if doors == 2 else hinge_side == "left"
         handle_x = cursor + slab_w - 3.2 if hinge_left else cursor + 3.2
         # No hinges: our entry doors swing in, so the outside view never shows them (DoorDrawing.tsx).
         pull_bar = float(geometry.get("pull_bar_in") or 0) if lock == "pull_bar" else 0.0
-        inactive = doors == 2 and index == 1
+        inactive = doors == 2 and index != (1 if hinge_side == "right" else 0)
         if pull_bar:
             # To scale, as in DoorDrawing.tsx pullBarTop(): centred ~42" off the floor, 4" inside the slab.
             bar = min(pull_bar, slab_h - 8)
@@ -672,8 +675,8 @@ def door_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, max
                 d.add(Circle(*pt(handle_x - 0.25, floor - above + 0.3), max(radius * scale, 0.6), fillColor=colors.black, fillOpacity=0.3, strokeColor=None))
                 d.add(Circle(*pt(handle_x, floor - above), max(radius * scale, 0.6), fillColor=colors.HexColor("#8a8f94"),
                              strokeColor=colors.HexColor("#d9d9d9"), strokeOpacity=0.55, strokeWidth=max(0.12 * scale, 0.2)))
-        if inactive:
-            rect(cursor - 0.6, door_top, 1.2, slab_h, _hex_colour(slab_hex, -35), stroke=None)  # astragal
+        if doors == 2 and index == 1:
+            rect(cursor - 0.6, door_top, 1.2, slab_h, _hex_colour(slab_hex, -35), stroke=None)  # astragal, where the leaves meet
         cursor += slab_w
     # Jambs, head and mullions shaded like rounded posts (DoorDrawing.tsx).
     bands(0, 0, frame, door_top + slab_h, BAR_STOPS, steps=5)

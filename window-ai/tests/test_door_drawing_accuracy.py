@@ -56,3 +56,43 @@ def test_pdf_tiles_the_stain_and_draws_design_pictures():
     # Without a picture the design is drawn as the lattice, as before.
     plain = door_drawing_flowable(_geometry(door_glass={"size": "22x36", "family": "decorative"}), 200, 300)
     assert not [shape for shape in plain.contents if isinstance(shape, type(_PictureFill(0, 0, 1, 1, "")))]
+
+
+# -- handle side and the inside view ---------------------------------------------------------
+
+
+def _pipe(configuration: str = "single", **standard) -> dict:
+    return {"material": "steel", "width": 36, "height": '6\'8"', "configuration": configuration, "frame_depth": "4.625", "model": "flush",
+            "colours": {"exterior": {"type": "painted", "colour": "Black"}, "interior": {"type": "white"}},
+            "glass": {"door": {"glazed": False}}, "standard": {"lock": "multipoint", **standard}}
+
+
+def test_handing_is_on_the_estimate_and_the_order_once_set():
+    from api.schemas.doors import PipelineStandard
+    from services.doors.pipeline import door_drawing, handing_wording, pipeline_spec_lines, pipeline_summary
+
+    assert PipelineStandard(hinge_side="right").hinge_side == "right"  # the schema keeps it (Pydantic drops unknown fields)
+    assert handing_wording(_pipe(hinge_side="left")) == "Handing: Hinges on the left, handle on the right, seen from outside"
+    assert handing_wording(_pipe("double", hinge_side="right")) == "Handing: Active door on the right, seen from outside"
+    assert handing_wording(_pipe()) is None
+    assert "Handing: Hinges on the right, handle on the left, seen from outside" in pipeline_spec_lines(_pipe(hinge_side="right"))
+    assert not any(line.startswith("Handing") for line in pipeline_spec_lines(_pipe()))
+    assert any(line.startswith("Handing") for line in pipeline_summary(_pipe(hinge_side="right")))
+    spec = {"label": "Front", "material": "steel", "opening_type": "single_door", "pipeline": _pipe(hinge_side="right")}
+    assert door_drawing(spec)["hinge_side"] == "right"
+    assert door_drawing({**spec, "pipeline": _pipe()})["hinge_side"] == "left"
+
+
+def test_pdf_puts_the_handle_on_the_side_away_from_the_hinges():
+    from reportlab.graphics.shapes import Rect
+
+    from services.estimate_documents import HANDLE_PLATE
+
+    def plate_x(side: str) -> float:
+        drawing = door_drawing_flowable(_geometry(hinge_side=side), 200, 300)
+        scale = drawing._door_layout["scale"]
+        plates = [shape for shape in drawing.contents if isinstance(shape, Rect) and abs(shape.height - HANDLE_PLATE[1] * scale) < 1e-6]
+        return plates[-1].x / drawing.width
+
+    assert plate_x("left") > 0.7  # hinges on the left: the handle near the right edge
+    assert plate_x("right") < 0.3

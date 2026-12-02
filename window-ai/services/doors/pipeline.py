@@ -2087,7 +2087,20 @@ def pipeline_summary(pipe: dict[str, Any]) -> list[str]:
         details.append(f'Pull bar: {str(pull.get("style") or "straight").title()} {pull.get("length_in") or 36}"')
     elif standard.get("lock") == "double_bore":
         details.append("Double-bore prep")
+    details.append(handing_wording(pipe))
     return [item for item in details if item]
+
+
+def handing_wording(pipe: dict[str, Any] | None) -> str | None:
+    """The door's handing as the estimate and the order say it, seen from outside; None until it is set.
+
+    A double door's side is the door used every day (the active leaf), hinged on that side."""
+    side = ((pipe or {}).get("standard") or {}).get("hinge_side")
+    if side not in ("left", "right"):
+        return None
+    if str((pipe or {}).get("configuration") or "").startswith("double"):
+        return f"Handing: Active door on the {side}, seen from outside"
+    return f"Handing: Hinges on the {side}, handle on the {'right' if side == 'left' else 'left'}, seen from outside"
 
 
 # "To supply and install: ..." wording per configuration (QuickBooks door estimates).
@@ -2197,6 +2210,8 @@ def pipeline_spec_lines(pipe: dict[str, Any]) -> list[str]:
         lines.append(f'Locking system: Pull bar - {str(pull.get("style") or "straight").title()} {pull.get("length_in") or 36}"')
     elif lock == "double_bore":
         lines.append("Locking system: Double bore prep - Customer supplied hardware")
+    if handing_wording(pipe):
+        lines.append(handing_wording(pipe))
 
     sidelites = []
     sidelite_width = _inches(pipe.get("sidelite_width_in") or SIDELITE_WIDTH_IN)
@@ -2596,6 +2611,8 @@ def door_drawing(spec: dict[str, Any] | None) -> dict[str, Any] | None:
             "slab_colour": finish_hex(exterior.get("type"), exterior.get("colour")),
             "frame_colour": frame_colour,
             "lock": (pipe.get("standard") or {}).get("lock"),
+            # Hinges seen from outside (a double: its active door's side); left until the rep sets it.
+            "hinge_side": "right" if (pipe.get("standard") or {}).get("hinge_side") == "right" else "left",
             # Drawn to length on the latch side; the inactive leaf of a double carries the dummy bar.
             "pull_bar_in": _pull_bar_length((pipe.get("standard") or {}).get("pull_bar")) if (pipe.get("standard") or {}).get("lock") == "pull_bar" else None,
         }, exterior_name)
