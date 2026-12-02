@@ -50,3 +50,42 @@ describe("door on a house", () => {
     expect(svg).not.toContain("<text");
   });
 });
+
+describe("top lites on blank-top slabs", () => {
+  it("puts 4 Panel BT's half moon above its four panels, as the PDF does", async () => {
+    const { doorFace } = await import("@/lib/doorFaces");
+    const { faceTop, glassLites } = await import("@/components/DoorDrawing");
+    const face = doorFace("steel", "4-panel-bt")!.elements;
+    const band = faceTop(face, 80)!;
+    expect(band).toBeCloseTo(16.8);
+    const [half] = glassLites("Half-Moon", 36, 80, false, { band });
+    expect([half.w, half.h, half.shape]).toEqual([22, 10, "half"]);
+    expect(half.y).toBeCloseTo(3.4);
+    expect(glassLites("22x10 Camber", 36, 80, false, { band })[0].shape).toBe("camber");
+    const svg = door({ face, doorGlass: { size: "Half-Moon", family: "clear" }, slabColour: "#f8fafc", frameColour: "#f8fafc" });
+    // Four raised panels: each has its four bevel faces.
+    expect((svg.match(/<polygon/g) || []).length).toBeGreaterThanOrEqual(4 * 6);
+  });
+});
+
+describe("every model's glass, screen and PDF alike", () => {
+  it("places glass exactly as the server does (tests/test_door_drawing_accuracy.py keeps doorLites.expected.json current)", async () => {
+    const expected = (await import("./doorLites.expected.json")).default as unknown as Record<string, Array<[number, number, number, number, string]>>;
+    const { doorFace } = await import("@/lib/doorFaces");
+    const { glassLayout, glassLites } = await import("@/components/DoorDrawing");
+    const round = (value: number) => Math.round(value * 100) / 100;
+    for (const [key, lites] of Object.entries(expected)) {
+      const [material, model, h, w, ...rest] = key.split("/");
+      const size = rest.join("/");
+      const face = doorFace(material, model)?.elements ?? null;
+      const got = glassLites(size, Number(w), Number(h), false, glassLayout(face, Number(w), Number(h)));
+      expect(got.length, key).toBe(lites.length);
+      // Within a hundredth: Python rounds halves to even (14.125 -> 14.12), JavaScript up.
+      got.forEach((lite, i) => {
+        const [x, y, lw, lh, shape] = lites[i];
+        expect(lite.shape, key).toBe(shape);
+        [[lite.x, x], [lite.y, y], [lite.w, lw], [lite.h, lh]].forEach(([mine, theirs]) => expect(Math.abs(round(mine as number) - (theirs as number)), key).toBeLessThan(0.011));
+      });
+    }
+  });
+});

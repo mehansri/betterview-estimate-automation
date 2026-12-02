@@ -584,6 +584,8 @@ export type DoorDrawingGeometry = {
   face?: import("@/lib/doorFaces").DoorFace | null;
   /** design: a decorative design with its picture to draw (lib/doorGlass.ts). */
   door_glass?: { size: string; family: string; design?: string } | null;
+  /** The full face's blank top band and panel columns, inches (pipeline.py glass_layout); absent on older drawings. */
+  glass_layout?: { band?: number | null; columns?: number[] | null; row?: [number, number] | null; next?: number | null } | null;
   sidelite_glass?: Array<{ size: string; family: string; design?: string } | null>;
   transom_glass?: string | null;
   slab_colour: string;

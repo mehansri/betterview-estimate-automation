@@ -2433,17 +2433,81 @@ def sidelite_draw_width(pipe: dict[str, Any]) -> float:
 DIRECT_SET_INSET_IN = 0.9  # the frame showing round direct-set glass (DIRECT_SET_INSET_IN in DoorDrawing.tsx)
 
 
-def door_lites(size: str | None, slab_w: float, slab_h: float) -> list[tuple[float, float, float, float, str]]:
-    """Glass lites on a slab as (x, y, w, h, shape), top-down inches.
+HALF_MOON_RATIO = 10 / 22  # Palma's "22x10 half moon"
+CAMBER_RISE_IN = 1.2  # how far a camber top arches above its sides
+
+
+def face_top(elements: list[dict[str, Any]] | None, slab_h: float) -> float | None:
+    """Inches from the slab's top to its highest panel, groove or strip: the blank top band a top lite sits in."""
+    tops = []
+    for element in elements or []:
+        if element.get("t") == "p" or element.get("t") == "slot":
+            tops.append(float(element.get("y") or 0))
+        elif "y1" in element:
+            tops.append(min(float(element["y1"]), float(element["y2"])))
+    return min(tops) * slab_h if tops else None
+
+
+def _top_lite_y(h: float, layout: dict[str, Any], default: float) -> float:
+    """Where a lite at the top of a slab sits, so it lines up with the face:
+
+    - centred in the clear band above the panels when it fits there with its moulding (4 Panel BT's 22x10 half
+      moon above its four panels; a 3/4 lite's glass above its bottom panels);
+    - one that doesn't, centred on the top row of panels it takes the place of when it stays clear of the next
+      row (6-panel's 22x10 in place of its two small top panels; a 3/4 lite's 22x48 in place of its tall panel);
+    - else the usual place."""
+    band = layout.get("band")
+    if band is not None and band - (h + 2 * 1.1) >= 2:
+        return (band - h) / 2
+    row, below = layout.get("row"), layout.get("next")
+    if row and below is not None:
+        y = (row[0] + row[1]) / 2 - h / 2
+        if y >= 1.5 and y + h + 1.1 + 1 <= below:
+            return y
+    return default
+
+
+def panel_columns(elements: list[dict[str, Any]] | None, slab_w: float) -> list[float]:
+    """Centres of the slab's panel columns side by side, inches from its left edge (two for a 6-panel door);
+    centres within an inch of each other are one column."""
+    columns: list[float] = []
+    for centre in sorted((float(el["x"]) + float(el["w"]) / 2) * slab_w for el in elements or [] if el.get("t") == "p"):
+        if not columns or centre - columns[-1] > 1:
+            columns.append(round(centre, 1))
+    return columns
+
+
+def glass_layout(elements: list[dict[str, Any]] | None, slab_w: float, slab_h: float) -> dict[str, Any] | None:
+    """What door glass lines up with on a slab's full face: its blank top band and panel columns, in inches.
+    Saved with the drawing, whose face has the glass-covered panels removed (door_drawing)."""
+    if not elements:
+        return None
+    band = face_top(elements, slab_h)
+    panels = [(float(el["y"]) * slab_h, (float(el["y"]) + float(el["h"])) * slab_h) for el in elements if el.get("t") == "p"]
+    first = [bottom for top, bottom in panels if band is not None and abs(top - band) < 0.5]
+    row = [band, max(first)] if first else None
+    tops = [top for top, _ in panels if row and top > row[1]]
+    tops += [min(float(el["y1"]), float(el["y2"])) * slab_h for el in elements if "y1" in el and row and min(float(el["y1"]), float(el["y2"])) * slab_h > row[1]]
+    return {"band": band, "columns": panel_columns(elements, slab_w), "row": row, "next": min(tops) if tops else None}
+
+
+def door_lites(size: str | None, slab_w: float, slab_h: float, face: list[dict[str, Any]] | None = None,
+               layout: dict[str, Any] | None = None) -> list[tuple[float, float, float, float, str]]:
+    """Glass lites on a slab as (x, y, w, h, shape), top-down inches. ``face``: the slab's full face elements, or
+    ``layout``: glass_layout() saved with a drawing, so glass lines up with the face (a top lite in a blank top
+    band, a pair of narrow lites over two panel columns). Without either, the usual places.
 
     Mirrors glassLites() in frontend/components/DoorDrawing.tsx.
     """
     if not size:
         return []
+    layout = layout if layout is not None else glass_layout(face, slab_w, slab_h) or {}
+    band = layout.get("band")
     text = size.lower()
     if "half" in text:
         w = min(22.0, slab_w - 8)
-        return [((slab_w - w) / 2, 8.0, w, w / 2, "half")]
+        h = w * HALF_MOON_RATIO
+        return [((slab_w - w) / 2, _top_lite_y(h, layout, 8.0), w, h, "half")]
     if "oval" in text:
         w = min(20.0, slab_w - 10)
         return [((slab_w - w) / 2, 8.0, w, slab_h * 0.55, "oval")]
@@ -2458,12 +2522,25 @@ def door_lites(size: str | None, slab_w: float, slab_h: float) -> list[tuple[flo
     count_match = re.search(r"\(x(\d)\)", text)
     count = int(count_match.group(1)) if count_match else 1
     top = (slab_h - h) / 2 if h >= slab_h - 20 else max(6.0, slab_h * 0.1)
+    shape = "camber" if "camber" in text else "rect"
     if count <= 1:
-        return [((slab_w - w) / 2, top, w, h, "rect")]
-    if w < 12:
-        gap = 3.0
+        return [((slab_w - w) / 2, _top_lite_y(h, layout, top), w, h, shape)]
+    columns = list(layout.get("columns") or [])
+    if (w < 12 and count == len(columns) == 2 and columns[1] - columns[0] >= w + 3
+            and all(w / 2 + 2 <= c <= slab_w - w / 2 - 2 for c in columns)):
+        # A pair of narrow lites over a door's two panel columns (6-panel's 08x36 (x2)), each centred on its column.
+        return [(c - w / 2, _top_lite_y(h, layout, top), w, h, "rect") for c in columns]
+    gap = 3.0
+    if w < 12 and count * w + (count - 1) * gap <= slab_w - 8:
+        # Narrow lites side by side (08x36 (x2), 07x64 (x2)).
         total = count * w + (count - 1) * gap
-        return [((slab_w - total) / 2 + i * (w + gap), top, w, h, "rect") for i in range(count)]
+        y = _top_lite_y(h, layout, top)
+        return [((slab_w - total) / 2 + i * (w + gap), y, w, h, "rect") for i in range(count)]
+    if w < 12:
+        # Small lites that don't fit across (08x08 (x4), 08x06 (x6)): one above another, centred, like a ladder.
+        gap = min(gap, max((slab_h - 16 - count * h) / max(count - 1, 1), 1.0))
+        h = min(h, (slab_h - 16 - gap * (count - 1)) / count)
+        return [((slab_w - w) / 2, top + i * (h + gap), w, h, "rect") for i in range(count)]
     gap = 2.5
     h = min(h, (slab_h - 16 - gap * (count - 1)) / count)
     return [((slab_w - w) / 2, top + i * (h + gap), w, h, "rect") for i in range(count)]
@@ -2574,10 +2651,13 @@ def door_drawing(spec: dict[str, Any] | None) -> dict[str, Any] | None:
                 model_label = str(pipe["model"]).replace("-", " ").title()
         glass = pipe.get("glass") or {}
         face = faces.door_face(pipe["material"], pipe.get("model"), pipe.get("slab_design"))
+        lite_layout = None
         if face:
             door_glass = _glass_ref(glass.get("door"))
+            # Where the glass sits is worked out on the full face, then the panels it covers come off.
+            lite_layout = glass_layout(face["elements"], width, height)
             face["elements"] = faces.without_glass(
-                face["elements"], door_lites(door_glass["size"], width, height) if door_glass else [], width, height
+                face["elements"], door_lites(door_glass["size"], width, height, layout=lite_layout) if door_glass else [], width, height
             )
         if exterior.get("type") in (None, "white"):
             exterior_name = "White"
@@ -2599,6 +2679,8 @@ def door_drawing(spec: dict[str, Any] | None) -> dict[str, Any] | None:
             # Panels, planks, grooves, inlays and slots in slab fractions (services/doors/faces.py).
             "face": face,
             "door_glass": _glass_ref(glass.get("door")),
+            # The full face's blank top and panel columns, so the PDF and screen place the glass as here.
+            "glass_layout": lite_layout,
             "sidelite_glass": [_glass_ref(part) for part in (glass.get("sidelites") or [])[: layout["sidelites"]]],
             # Each sidelite's own panels from its model (glass-covered ones dropped), as ``face`` for the slab.
             "sidelite_faces": _sidelite_faces(pipe, layout["sidelites"], height),

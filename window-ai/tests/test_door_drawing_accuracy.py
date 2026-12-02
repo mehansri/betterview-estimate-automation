@@ -96,3 +96,68 @@ def test_pdf_puts_the_handle_on_the_side_away_from_the_hinges():
 
     assert plate_x("left") > 0.7  # hinges on the left: the handle near the right edge
     assert plate_x("right") < 0.3
+
+
+# -- top lites on blank-top slabs ------------------------------------------------------------
+
+
+def test_a_half_moon_sits_in_the_blank_top_of_4_panel_bt_and_keeps_all_four_panels():
+    from services.doors import faces
+    from services.doors.pipeline import door_drawing, door_lites, face_top
+
+    face = faces.door_face("steel", "4-panel-bt", None)["elements"]
+    band = face_top(face, 80)
+    assert abs(band - 16.8) < 1e-6  # Palma's picture: panels start 21% down
+    (x, y, w, h, shape), = door_lites("Half-Moon", 36, 80, face)
+    assert (w, h, shape) == (22.0, 10.0, "half") and abs(y - 3.4) < 1e-6  # 22x10, centred in the 16.8" blank top
+    assert door_lites("22x10 Camber", 36, 80, face)[0][4] == "camber"
+    for size in ("Half-Moon", "22x10 Camber"):
+        pipe = {"material": "steel", "width": 36, "height": '6\'8"', "configuration": "single", "frame_depth": "4.625", "model": "4-panel-bt",
+                "colours": {"exterior": {"type": "white"}, "interior": {"type": "white"}},
+                "glass": {"door": {"glazed": True, "size": size, "family": "clear"}}, "standard": {"lock": "multipoint"}}
+        drawing = door_drawing({"label": "Front", "material": "steel", "opening_type": "single_door", "pipeline": pipe})
+        assert len(drawing["face"]["elements"]) == 4, size
+        assert door_drawing_flowable(drawing, 200, 300) is not None
+    # A top lite that doesn't fit above the panels (6-panel's 22x10) takes the two small top panels' place, centred
+    # on their row and clear of the middle panels.
+    six = faces.door_face("steel", "6-panel", None)["elements"]
+    (x, y, w, h, _shape), = door_lites("22x10", 36, 80, six)
+    assert abs(y - 3.8) < 1e-6 and y + h + 1.1 < 0.21 * 80
+    assert len(faces.without_glass(six, door_lites("22x10", 36, 80, six), 36, 80)) == 4
+    # A 3/4 lite's 22x48 sits where its tall upper panel was, clear of the bottom panel; two narrow lites sit side by side.
+    three_quarter = faces.door_face("fiberglass", "oak-3-4-panel", None)["elements"]
+    assert abs(door_lites("22x48", 36, 80, three_quarter)[0][1] - 4.48) < 0.01
+    pair = door_lites("08x48 (x2)", 36, 80, three_quarter)
+    assert pair[1][0] - pair[0][0] >= 8 + 3 and abs(pair[0][1] - 4.48) < 0.01
+
+
+def _every_door_glass() -> dict[str, list]:
+    """Every catalog model x glass size as the server places it: "material/model/height/width/size" -> lites."""
+    from services.doors import faces
+    from services.doors.pipeline import door_lites, pipeline_catalog
+    from services.doors.pricing import load_config
+
+    heights = {"6'8\"": 80.0, "7'0\"": 84.0, "8'0\"": 96.0}
+    out: dict[str, list] = {}
+    for material, info in pipeline_catalog(load_config())["materials"].items():
+        for model in info["models"]:
+            face = faces.door_face(material, model["key"], None)
+            for offer in model["offers"]:
+                h, w = heights.get(offer["height"], 80.0), float(max(offer["widths"]))
+                for size in offer.get("glass") or []:
+                    lites = door_lites(size, w, h, face["elements"] if face else None)
+                    out[f"{material}/{model['key']}/{h:g}/{w:g}/{size}"] = [[round(v, 2) if isinstance(v, float) else v for v in lite] for lite in lites]
+    return out
+
+
+def test_every_models_glass_fits_the_door_and_matches_the_screen():
+    current = _every_door_glass()
+    assert len(current) > 150
+    for key, lites in current.items():
+        w, h = (float(v) for v in key.split("/")[2:4][::-1])
+        for x, y, lw, lh, _shape in lites:
+            assert x >= 0 and y >= 0 and x + lw <= w + 0.01 and y + lh <= h + 0.01, key  # no glass off the slab
+    path = ROOT / "frontend/lib/__tests__/doorLites.expected.json"
+    assert json.loads(path.read_text(encoding="utf-8")) == current, (
+        "Regenerate doorLites.expected.json: json.dump(_every_door_glass(), open(path, 'w'), indent=0, sort_keys=True)"
+    )

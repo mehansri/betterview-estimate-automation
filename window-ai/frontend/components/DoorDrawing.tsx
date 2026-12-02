@@ -64,7 +64,51 @@ type GlassSpec = { size?: string; family?: string; design?: string } | null;
 /** Glass you see through (clear, and clear glass with grilles, SDL bars or a vent): a hint of sky and garden behind it. */
 const SEE_THROUGH = new Set(["clear", "grills", "sdl", "vented"]);
 
-type Lite = { x: number; y: number; w: number; h: number; shape: "rect" | "half" | "oval" };
+type Lite = { x: number; y: number; w: number; h: number; shape: "rect" | "half" | "oval" | "camber" };
+
+/** Palma's "22x10 half moon"; a camber top's rise; a short lite across the top (pipeline.py HALF_MOON_RATIO etc.). */
+const HALF_MOON_RATIO = 10 / 22;
+const CAMBER_RISE_IN = 1.2;
+
+/** Inches from the slab's top to its highest panel, groove or strip: the blank top band a top lite sits in (pipeline.py face_top). */
+export function faceTop(elements: FaceElement[] | null | undefined, slabH: number): number | undefined {
+  const tops = (elements || []).map((element) => ("y1" in element ? Math.min(element.y1, element.y2) : "y" in element ? element.y : 1));
+  return tops.length ? Math.min(...tops) * slabH : undefined;
+}
+
+/** What glass lines up with on a slab's full face (pipeline.py glass_layout): its blank top band and panel column centres, inches. */
+export type GlassLayout = { band?: number | null; columns?: number[] | null; row?: [number, number] | null; next?: number | null };
+
+export function glassLayout(elements: FaceElement[] | null | undefined, slabW: number, slabH: number): GlassLayout {
+  const panels = (elements || []).filter((element) => element.t === "p") as FacePanel[];
+  // Column centres side by side; centres within an inch of each other are one column (pipeline.py panel_columns).
+  const columns: number[] = [];
+  for (const centre of panels.map((panel) => (panel.x + panel.w / 2) * slabW).sort((a, b) => a - b)) {
+    if (!columns.length || centre - columns[columns.length - 1] > 1) columns.push(Math.round(centre * 10) / 10);
+  }
+  const band = faceTop(elements, slabH);
+  const first = panels.filter((panel) => band !== undefined && Math.abs(panel.y * slabH - band) < 0.5).map((panel) => (panel.y + panel.h) * slabH);
+  const row: [number, number] | null = first.length && band !== undefined ? [band, Math.max(...first)] : null;
+  const below = (elements || []).map((element) => ("y1" in element ? Math.min(element.y1, element.y2) : "y" in element ? element.y : 1) * slabH)
+    .filter((top, i) => row && top > row[1] && ((elements || [])[i].t === "p" || "y1" in (elements || [])[i]));
+  return { band: band ?? null, columns, row, next: below.length ? Math.min(...below) : null };
+}
+
+/**
+ * Where a lite at the top of a slab sits (pipeline.py _top_lite_y): centred in the clear band above the panels when it fits
+ * with its moulding (4 Panel BT's half moon, a 3/4 lite's glass); else centred on the top row of panels it replaces when it
+ * stays clear of the next row (6-panel's 22x10); else the usual place.
+ */
+function topLiteY(h: number, layout: GlassLayout, fallback: number) {
+  const band = layout.band;
+  if (band !== null && band !== undefined && band - (h + 2 * 1.1) >= 2) return (band - h) / 2;
+  const row = layout.row, below = layout.next;
+  if (row && below !== null && below !== undefined) {
+    const y = (row[0] + row[1]) / 2 - h / 2;
+    if (y >= 1.5 && y + h + 1.1 + 1 <= below) return y;
+  }
+  return fallback;
+}
 
 /** The frame showing round direct-set glass, inches (as competitor renders: the glass fills the sidelite). */
 const DIRECT_SET_INSET_IN = 0.9;
@@ -89,12 +133,13 @@ export function stainSwatchUrl(stain?: string | null) {
 const STAIN_TILE_IN = 16;
 
 /** Parse "22x36", "08x36 (x2)", "22x12 (x4)", "Half-Moon", "Oval 3/4" into lites on a slab. */
-export function glassLites(size: string | undefined, slabW: number, slabH: number, sidelite = false): Lite[] {
+export function glassLites(size: string | undefined, slabW: number, slabH: number, sidelite = false, layout: GlassLayout = {}): Lite[] {
   if (!size) return [];
   const text = size.toLowerCase();
   if (text.includes("half")) {
     const w = Math.min(22, slabW - 8);
-    return [{ x: (slabW - w) / 2, y: 8, w, h: w / 2, shape: "half" }];
+    const h = w * HALF_MOON_RATIO;
+    return [{ x: (slabW - w) / 2, y: topLiteY(h, layout, 8), w, h, shape: "half" }];
   }
   if (text.includes("oval")) {
     const w = Math.min(20, slabW - 10);
@@ -111,12 +156,25 @@ export function glassLites(size: string | undefined, slabW: number, slabH: numbe
   const count = Number(text.match(/\(x(\d)\)/)?.[1] || 1);
   if (sidelite) w = Math.min(w, slabW - 4);
   const top = h >= slabH - 20 ? (slabH - h) / 2 : Math.max(6, slabH * 0.1);
-  if (count <= 1) return [{ x: (slabW - w) / 2, y: top, w, h, shape: "rect" }];
-  if (w < 12) {
+  if (count <= 1) return [{ x: (slabW - w) / 2, y: topLiteY(h, layout, top), w, h, shape: text.includes("camber") ? "camber" : "rect" }];
+  const columns = layout.columns || [];
+  if (w < 12 && count === 2 && columns.length === 2 && columns[1] - columns[0] >= w + 3 && columns.every((c) => c >= w / 2 + 2 && c <= slabW - w / 2 - 2)) {
+    // A pair of narrow lites over a door's two panel columns (6-panel's 08x36 (x2)), each centred on its column.
+    const y = topLiteY(h, layout, top);
+    return columns.map((c) => ({ x: c - w / 2, y, w, h, shape: "rect" as const }));
+  }
+  if (w < 12 && count * w + (count - 1) * 3 <= slabW - 8) {
     // Narrow lites side by side (08x36 (x2), 07x64 (x2)).
     const gap = 3;
     const total = count * w + (count - 1) * gap;
-    return Array.from({ length: count }, (_, i) => ({ x: (slabW - total) / 2 + i * (w + gap), y: top, w, h, shape: "rect" as const }));
+    const y = topLiteY(h, layout, top);
+    return Array.from({ length: count }, (_, i) => ({ x: (slabW - total) / 2 + i * (w + gap), y, w, h, shape: "rect" as const }));
+  }
+  if (w < 12) {
+    // Small lites that don't fit across (08x08 (x4), 08x06 (x6)): one above another, centred, like a ladder.
+    const gap = Math.min(3, Math.max((slabH - 16 - count * h) / Math.max(count - 1, 1), 1));
+    const lh = Math.min(h, (slabH - 16 - gap * (count - 1)) / count);
+    return Array.from({ length: count }, (_, i) => ({ x: (slabW - w) / 2, y: top + i * (lh + gap), w, h: lh, shape: "rect" as const }));
   }
   // Stacked lites (22x12 (x4), 08x08 (x5)).
   const gap = 2.5;
@@ -208,6 +266,9 @@ function LiteShape({ lite, id, family, design, ox, oy, slabColour, framed = true
   const clip = `${id}-clip-${Math.round(x * 10)}-${Math.round(y * 10)}`;
   const shape = (inflate: number, props: Record<string, unknown>) => lite.shape === "half"
     ? <path d={`M${x - inflate} ${y + lite.h + inflate} a${lite.w / 2 + inflate} ${lite.h + inflate} 0 0 1 ${lite.w + 2 * inflate} 0 z`} {...props} />
+    : lite.shape === "camber"
+      // A camber top: straight sides, the top arching up CAMBER_RISE_IN in the middle.
+      ? <path d={`M${x - inflate} ${y + lite.h + inflate} L${x - inflate} ${y + CAMBER_RISE_IN - inflate} Q${x + lite.w / 2} ${y - CAMBER_RISE_IN - inflate * 2} ${x + lite.w + inflate} ${y + CAMBER_RISE_IN - inflate} L${x + lite.w + inflate} ${y + lite.h + inflate} Z`} {...props} />
     : lite.shape === "oval"
       ? <ellipse cx={x + lite.w / 2} cy={y + lite.h / 2} rx={lite.w / 2 + inflate} ry={lite.h / 2 + inflate} {...props} />
       : <rect x={x - inflate} y={y - inflate} width={lite.w + 2 * inflate} height={lite.h + 2 * inflate} {...props} />;
@@ -230,7 +291,7 @@ function LiteShape({ lite, id, family, design, ox, oy, slabColour, framed = true
             {Array.from({ length: Math.max(0, Math.floor((lite.w - 0.4) / REED_IN)) }, (_, i) => <line key={i} x1={x + 0.4 + i * REED_IN} y1={y} x2={x + 0.4 + i * REED_IN} y2={y + lite.h} />)}
           </g>
         ) : null}
-        {lite.shape === "rect" && family !== "blinds" ? (
+        {(lite.shape === "rect" || lite.shape === "camber") && family !== "blinds" ? (
           // A soft grey fade at the top and bottom (not on see-through glass), and a light bead inside the edge (as the PDF's pane()).
           <>
             {seeThrough || picture ? null : <rect x={x} y={y} width={lite.w} height={lite.h} fill={`url(#${id}-satin)`} />}
@@ -333,6 +394,8 @@ export type DoorDrawingProps = {
    * opening, where it must cover the door that is there (the website builder's `fit`). No brickmould or labels.
    */
   fit?: boolean;
+  /** The glass layout saved with a drawing (geometry.glass_layout); without it, worked out from `face`. */
+  glassLayout?: GlassLayout;
 };
 
 /** 10.5 -> 10-1/2" (as the custom door estimates and the PDF's _inch_label write sizes). */
@@ -340,7 +403,7 @@ function inchLabel(value: number): string {
   return `${fmtInches(value).replace(" ", "-")}"`;
 }
 
-export default function DoorDrawing({ doors, sidelites, transom, width, heightIn, model = "", face, doorGlass, sideliteGlass = [], transomGlass, slabColour, frameColour, lock, pullBarIn, sideliteWidth, transomHeight, size = 360, showDimensions = true, heightLabel, sideliteLabelIn, transomLabelIn, sideliteFaces, grain = false, stain, frameStain, hingeSide = "left", inside = false, fit = false }: DoorDrawingProps) {
+export default function DoorDrawing({ doors, sidelites, transom, width, heightIn, model = "", face, doorGlass, sideliteGlass = [], transomGlass, slabColour, frameColour, lock, pullBarIn, sideliteWidth, transomHeight, size = 360, showDimensions = true, heightLabel, sideliteLabelIn, transomLabelIn, sideliteFaces, grain = false, stain, frameStain, hingeSide = "left", inside = false, fit = false, glassLayout: savedLayout }: DoorDrawingProps) {
   const frame = 2;
   const mull = 1.5;
   const sideW = sideliteWidth && sideliteWidth > 0 ? sideliteWidth : 14;
@@ -438,7 +501,7 @@ export default function DoorDrawing({ doors, sidelites, transom, width, heightIn
             </g>
           );
         }
-        const lites = doorGlass ? glassLites(doorGlass.size, part.w, heightIn) : [];
+        const lites = doorGlass ? glassLites(doorGlass.size, part.w, heightIn, false, savedLayout ?? glassLayout(face, part.w, heightIn)) : [];
         const panels = face ? [] : panelRects(model, part.w, heightIn, lites);
         const hingeLeft = doors === 2 ? part.index === 0 : hingeSide !== "right";
         const handleX = hingeLeft ? part.x + part.w - 3.2 : part.x + 3.2;
@@ -768,6 +831,8 @@ export function DoorGeometryDrawing({ geometry, size = 110, title, dimensions = 
         stain={geometry.stain}
         frameStain={geometry.frame_stain}
         hingeSide={geometry.hinge_side === "right" ? "right" : "left"}
+        // The saved face has the glass-covered panels removed: place the glass as the server did (older drawings: as before).
+        glassLayout={geometry.glass_layout ?? {}}
       />
     </span>
   );

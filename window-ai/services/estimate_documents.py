@@ -18,7 +18,7 @@ from services import business_settings, payment_schedule
 from services.doors import faces as door_faces
 from services.doors.handles import door_handle, handle_library, handle_photo_path
 from services.descriptions import _fraction
-from services.doors.pipeline import door_lites
+from services.doors.pipeline import CAMBER_RISE_IN, door_lites
 from services.windowcity.layout import exterior_colour
 
 # A copy of frontend/public/branding/better-view-solutions.png: the API's Vercel
@@ -513,6 +513,9 @@ def door_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, max
             cx, cy = pt(lx + lw / 2, ly + lh / 2)
             if shape == "oval":
                 d.add(Ellipse(cx, cy, (lw / 2 + fw) * scale, (lh / 2 + fw) * scale, fillColor=moulding, fillOpacity=moulding_opacity, strokeColor=edge, strokeOpacity=0.35, strokeWidth=0.4))
+            elif shape == "camber":
+                d.add(Polygon(camber_points(lx - fw, ly - fw, lw + 2 * fw, lh + 2 * fw), fillColor=moulding, fillOpacity=moulding_opacity,
+                              strokeColor=edge, strokeOpacity=0.35, strokeWidth=0.4))
             elif shape == "half":
                 bx, by = pt(lx + lw / 2, ly + lh + fw)
                 d.add(Wedge(bx, by, (lw / 2 + fw) * scale, 0, 180, fillColor=moulding, fillOpacity=moulding_opacity, strokeColor=edge, strokeOpacity=0.35, strokeWidth=0.4))
@@ -521,7 +524,11 @@ def door_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, max
                 d.add(Rect(mx, my, (lw + 2 * fw) * scale, (lh + 2 * fw) * scale, fillColor=moulding, fillOpacity=moulding_opacity,
                            strokeColor=edge, strokeOpacity=0.35, strokeWidth=0.4))
         x, y = pt(lx, ly + lh)
-        if shape == "oval":
+        if shape == "camber":
+            # A camber top (DoorDrawing.tsx LiteShape): one glass tone, as the oval and half moon.
+            d.add(Polygon(camber_points(lx, ly, lw, lh), fillColor=_hex_colour("#e3edf3" if see_through else "#eceff2" if frosted_glass else "#eef1f3"),
+                          strokeColor=colors.HexColor("#9aa3ab"), strokeWidth=0.3))
+        elif shape == "oval":
             d.add(Ellipse(x + lw * scale / 2, y + lh * scale / 2, lw * scale / 2, lh * scale / 2, fillColor=fill, strokeColor=colors.HexColor("#9aa3ab"), strokeWidth=0.3))
         elif shape == "half":
             d.add(Wedge(x + lw * scale / 2, y, lw * scale / 2, 0, 180, fillColor=fill, strokeColor=colors.HexColor("#9aa3ab"), strokeWidth=0.3))
@@ -569,10 +576,17 @@ def door_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, max
         elif family == "vented" and shape == "rect":
             line(lx, ly + lh / 2, lx + lw, ly + lh / 2, colors.HexColor("#334155"), 0.9 * scale)
 
-    def lites(ox: float, oy: float, w: float, h: float, glass: dict[str, Any] | None, framed: bool = True) -> list[tuple[float, float, float, float, str]]:
+    def camber_points(lx: float, ly: float, lw: float, lh: float) -> list[float]:
+        """A camber-topped lite's outline in points: straight sides, the top arching CAMBER_RISE_IN up in the middle."""
+        top = [(lx + lw * i / 16, ly + CAMBER_RISE_IN * (1 - math.sin(math.pi * i / 16))) for i in range(17)]
+        return [v for point in [(lx, ly + lh), *top, (lx + lw, ly + lh)] for v in pt(*point)]
+
+    def lites(ox: float, oy: float, w: float, h: float, glass: dict[str, Any] | None, framed: bool = True,
+              layout: dict[str, Any] | None = None) -> list[tuple[float, float, float, float, str]]:
         if not glass:
             return []
-        found = door_lites(glass.get("size"), w, h)
+        # The glass layout saved with the drawing (pipeline.glass_layout); snapshots before it place glass as they did.
+        found = door_lites(glass.get("size"), w, h, layout=layout or {})
         for lx, ly, lw, lh, shape in found:
             pane(ox + lx, oy + ly, lw, lh, shape, glass.get("family"), framed=framed, design=glass.get("design"))
         return found
@@ -649,7 +663,7 @@ def door_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, max
                 tone, opacity = _tint(slab_hex, amount, slab_stain is not None)
                 rx, ry = pt(cursor + px + inset, door_top + py + ph - inset)
                 d.add(Rect(rx, ry, (pw - 2 * inset) * scale, (ph - 2 * inset) * scale, fillColor=tone, fillOpacity=opacity, strokeColor=None, strokeWidth=0))
-        lites(cursor, door_top, slab_w, slab_h, door_glass or None)
+        lites(cursor, door_top, slab_w, slab_h, door_glass or None, layout=geometry.get("glass_layout"))
         bands(cursor, door_top, slab_w, slab_h, SHADE_STOPS)
         # Handing seen from outside (DoorDrawing.tsx hingeSide): a single's hinges on that side; a double keeps a
         # leaf hinged at each jamb and puts the active (keyed) one on that side.
