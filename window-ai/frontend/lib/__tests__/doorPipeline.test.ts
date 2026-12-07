@@ -11,6 +11,7 @@ import {
   tedeeAllowed,
   finishKey,
   firstIncomplete,
+  frameAllowanceIn,
   frameDepths,
   interiorTypes,
   isCutDown,
@@ -422,6 +423,11 @@ describe("sidelite width", () => {
     expect(sideliteWidthProblem(widths, sel)).toBe(`A 9.375" sidelite is the 5.5"-13.5" size, not up to 27.5".`);
     setSideliteWidth(widths, sel, 30);
     expect(sideliteWidthProblem(widths, sel)).toBe(`Direct-set sidelites are made 5.5" to 27.5" wide.`);
+  });
+
+  it("adds Palma's frame: 1.5 inches for a single door, 1.5 more per sidelite, 4.5 for a double", () => {
+    expect([0, 1, 2].map((sidelites) => frameAllowanceIn(1, sidelites))).toEqual([1.5, 3, 4.5]);
+    expect(frameAllowanceIn(2, 0)).toBe(4.5);
   });
 
   it("keeps panel sidelites at 12 or 14 inches, cutting narrower ones down", () => {

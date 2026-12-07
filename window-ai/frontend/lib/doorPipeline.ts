@@ -284,8 +284,14 @@ export function sideliteOffers(model: PipelineSideliteModel | undefined, height?
 
 /** Palma's panel sidelites come 12" or 14" wide; a narrower one is cut down (services/doors/pipeline.py). */
 export const PANEL_SIDELITE_WIDTHS = [12, 14];
-/** What the frame adds across the width to the slab(s) and sidelites, for the frame-size estimate; Palma confirms. */
-export const FRAME_ALLOWANCE_IN = 4.5;
+/**
+ * What the frame adds across the width to the slab(s) and sidelites, for the frame-size estimate; Palma confirms.
+ * 1.5" for a single door plus 1.5" per sidelite (palmadoor.com/68-door-sizing-chart: 36" slab = 37.5" frame). The
+ * chart has no double doors, so those keep 4.5". The CRM has the same rule (src/domain/door-draft.ts).
+ */
+export function frameAllowanceIn(doors: number, sidelites: number) {
+  return doors === 1 ? 1.5 * (1 + sidelites) : 4.5;
+}
 
 const rangeTop = (size: string) => {
   const numbers = size.match(/\d+(?:\.\d+)?/g);

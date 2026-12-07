@@ -31,7 +31,7 @@ import {
   FINISH_LABELS,
   finishKey,
   firstIncomplete,
-  FRAME_ALLOWANCE_IN,
+  frameAllowanceIn,
   framedLites,
   frameDepths,
   GlassFamilyMap,
@@ -752,7 +752,7 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
                 </div>
                 {sideWidth && slab ? (
                   <p className="mt-3 text-[11px] text-slate-500">
-                    Frame about <b>{inches(doors * slab + count * sideWidth + FRAME_ALLOWANCE_IN)}</b> wide: {doors > 1 ? `2 × ${inches(slab)}` : inches(slab)} slab{doors > 1 ? "s" : ""} + {count > 1 ? `${count} × ` : ""}{inches(sideWidth)} + about {inches(FRAME_ALLOWANCE_IN)} of frame. Palma confirms the frame size.
+                    Frame about <b>{inches(doors * slab + count * sideWidth + frameAllowanceIn(doors, count))}</b> wide: {doors > 1 ? `2 × ${inches(slab)}` : inches(slab)} slab{doors > 1 ? "s" : ""} + {count > 1 ? `${count} × ` : ""}{inches(sideWidth)} + about {inches(frameAllowanceIn(doors, count))} of frame. Palma confirms the frame size.
                   </p>
                 ) : null}
                 {sidelitesCutDown(catalog, value) ? <div className="mt-3"><Note tone="amber">{inches(sideWidth ?? 0)} panel sidelites are cut down from Palma&apos;s 12&quot;/14&quot;: a cut-down is charged per sidelite.</Note></div> : null}
