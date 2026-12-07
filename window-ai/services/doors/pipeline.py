@@ -2015,6 +2015,8 @@ def quote_pipeline(spec: dict[str, Any], config: dict[str, Any]) -> dict[str, An
         extra = []
         if custom_colours(plan["colours"]):
             extra.append("custom colour +2 weeks")
+        if faces.is_grooved(plan["material"], (spec.get("pipeline") or spec).get("model")):
+            extra.append("CNC grooving +2 weeks")
         if plan.get("transom") and (plan["transom"].get("shape") or "rectangle") != "rectangle":
             extra.append("shape transom +2–3 weeks")
         if door["kind"] == "solid" and door["entry"].get("adder"):

@@ -13,6 +13,7 @@ import {
   firstIncomplete,
   frameAllowanceIn,
   frameDepths,
+  frameHeightIn,
   interiorTypes,
   isCutDown,
   normalizeSelection,
@@ -425,9 +426,15 @@ describe("sidelite width", () => {
     expect(sideliteWidthProblem(widths, sel)).toBe(`Direct-set sidelites are made 5.5" to 27.5" wide.`);
   });
 
-  it("adds Palma's frame: 1.5 inches for a single door, 1.5 more per sidelite, 4.5 for a double", () => {
+  it("adds Palma's frame: 1.5 inches for a single door, 2 for a double, 1.5 more per sidelite", () => {
     expect([0, 1, 2].map((sidelites) => frameAllowanceIn(1, sidelites))).toEqual([1.5, 3, 4.5]);
-    expect(frameAllowanceIn(2, 0)).toBe(4.5);
+    expect([0, 2].map((sidelites) => frameAllowanceIn(2, sidelites))).toEqual([2, 5]);
+  });
+
+  it("gives Palma's in-swing frame height, less a cut-down", () => {
+    const height = (key: string, height_in?: number) => frameHeightIn({ height: key, custom_size: { enabled: height_in != null, height_in } } as PipelineSelection);
+    expect([height("6'8\""), height("7'0\""), height("8'0\"")]).toEqual([82.25, 87.25, 98.25]);
+    expect([height("6'8\"", 80), height("6'8\"", 79), height("6'8\"", 76)]).toEqual([82.25, 82.25, 79.25]);
   });
 
   it("keeps panel sidelites at 12 or 14 inches, cutting narrower ones down", () => {

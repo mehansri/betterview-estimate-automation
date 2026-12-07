@@ -57,6 +57,11 @@ def patterns_for(material: str | None, model: str | None) -> dict[str, Any] | No
     return None
 
 
+def is_grooved(material: str | None, model: str | None) -> bool:
+    """A CNC-grooved slab, which takes Palma about 2 weeks longer (docs.palmadoor.com lead times)."""
+    return (patterns_for(material, model) or {}).get("key") == "grooved"
+
+
 def slab_designs(material: str | None, model: str | None) -> list[dict[str, str]]:
     """The patterns a rep can pick for a model, as [{code, label}] (empty when it has none)."""
     group = patterns_for(material, model)

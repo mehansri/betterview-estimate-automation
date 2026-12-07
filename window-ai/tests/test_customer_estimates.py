@@ -593,6 +593,10 @@ def test_door_only_estimates_print_the_palma_door_notes(tmp_path, monkeypatch):
     assert opening["scope"] == "To supply and install: Single door"
     assert opening["details"][0].startswith("Frame system:")
     assert "Interior door colour: Factory white" in opening["details"]
+    # Palma's warranty covers what this door has: painted outside, no glass, no multipoint handle set.
+    assert priced.json()["document"]["general_notes"][-1] == (
+        "Palma limited warranty, residential use: steel door panels 20 years, factory paint 10 years, "
+        "composite frame for its lifetime. Adding a storm door voids it.")
 
     # One the rep wrote stays, first.
     draft["doors"][0]["description"] = "Keep the existing mail slot opening"
@@ -614,6 +618,29 @@ def test_door_only_estimates_print_the_palma_door_notes(tmp_path, monkeypatch):
     assert any(line.startswith("Window City warranty") for line in notes)
     assert "Palma Door entrance door system." in notes
     assert notes.count("Labour warranty: 15 years.") == 1
+    assert sum(line.startswith("Palma limited warranty") for line in notes) == 1
+
+
+def test_door_notes_follow_the_doors_quoted():
+    from services.estimate_documents import _door_notes
+
+    settings = {"door_general_notes": "Estimated delivery time for entrance doors at this moment: 5 to 8 weeks.\nLabour warranty: 15 years."}
+    stained = {"type": "stained", "colour": "Walnut"}
+    grooved = {"material": "fiberglass", "pipeline": {
+        "material": "fiberglass", "model": "contemporary-grooved-og-gr", "colours": {"exterior": stained, "interior": stained},
+        "glass": {"door": {"glazed": False}}, "standard": {"lock": "multipoint"}}}
+    assert _door_notes(settings, [grooved]) == [
+        "Estimated delivery time for entrance doors at this moment: 5 to 8 weeks.",
+        "Grooved doors take about 2 weeks longer.",
+        "Labour warranty: 15 years.",
+        "Palma limited warranty, residential use: fiberglass door panels 25 years, factory stain 5 years, "
+        "multipoint handle sets 10 years, composite frame for its lifetime. Adding a storm door voids it.",
+    ]
+    # The company's own Palma warranty line in Settings replaces ours; blank notes stay blank.
+    own = {"door_general_notes": "Palma warranty: ask us."}
+    assert _door_notes(own, [{"material": "steel"}]) == ["Palma warranty: ask us."]
+    assert _door_notes({"door_general_notes": ""}, [grooved]) == []
+    assert _door_notes(settings, []) == settings["door_general_notes"].split("\n")
 
 
 def test_payment_terms_can_be_set_per_estimate(tmp_path, monkeypatch):

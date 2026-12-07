@@ -417,7 +417,7 @@ function EstimateDocumentSection({ initial, token }: { initial: EstimateDocument
             onChange={(schedule) => update("payment_schedule", schedule ?? PAYMENT_SCHEDULE_PRESETS[0].schedule)}
           />
         </Field>
-        <Field label="Door general notes" hint="Printed instead of the general notes on door-only estimates. With windows too, lines not already in the general notes are added after them.">
+        <Field label="Door general notes" hint="Printed instead of the general notes on door-only estimates. With windows too, lines not already in the general notes are added after them. Palma's warranty is added to match the doors quoted, unless a line here mentions the Palma warranty.">
           <textarea className={`${INPUT} min-h-[10rem]`} rows={8} value={draft.door_general_notes ?? ""} onChange={(e) => update("door_general_notes", e.target.value)} />
         </Field>
       </div>

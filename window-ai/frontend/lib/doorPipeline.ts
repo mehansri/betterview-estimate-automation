@@ -286,11 +286,23 @@ export function sideliteOffers(model: PipelineSideliteModel | undefined, height?
 export const PANEL_SIDELITE_WIDTHS = [12, 14];
 /**
  * What the frame adds across the width to the slab(s) and sidelites, for the frame-size estimate; Palma confirms.
- * 1.5" for a single door plus 1.5" per sidelite (palmadoor.com/68-door-sizing-chart: 36" slab = 37.5" frame). The
- * chart has no double doors, so those keep 4.5". The CRM has the same rule (src/domain/door-draft.ts).
+ * 1.5" for a single door plus 1.5" per sidelite (palmadoor.com/68-door-sizing-chart: 36" slab = 37.5" frame).
+ * 2" for a double (order form FD: 36" + 36" = 74"); the form has no double with sidelites, so 1.5" each is assumed.
+ * The CRM has the same rule (src/domain/door-draft.ts).
  */
 export function frameAllowanceIn(doors: number, sidelites: number) {
-  return doors === 1 ? 1.5 * (1 + sidelites) : 4.5;
+  return (doors === 1 ? 1.5 : 2) + 1.5 * sidelites;
+}
+
+/** Palma's overall in-swing frame heights, standard sill (order forms D and FD, Sep 2025); out-swing is 5/8" less. */
+export const FRAME_HEIGHT_IN: Record<string, number> = { "6'8\"": 82.25, "7'0\"": 87.25, "8'0\"": 98.25 };
+
+/** The frame height without a transom: 3.25" over the slab, so a slab cut down in height brings the frame down with it. */
+export function frameHeightIn(sel: PipelineSelection): number | null {
+  const full = FRAME_HEIGHT_IN[sel.height ?? ""];
+  if (!full) return null;
+  const cut = sel.custom_size.enabled ? sel.custom_size.height_in : undefined;
+  return cut ? Math.min(full, cut + 3.25) : full;
 }
 
 const rangeTop = (size: string) => {

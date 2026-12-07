@@ -34,6 +34,7 @@ import {
   frameAllowanceIn,
   framedLites,
   frameDepths,
+  frameHeightIn,
   GlassFamilyMap,
   handleOf,
   heightInches,
@@ -598,6 +599,11 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
               ))}
             </div>
           </div>
+          {layout && !layout.sidelites && value.width && frameHeightIn(value) ? (
+            <p className="text-[11px] text-slate-500">
+              Frame about <b>{layout.doors * ((value.custom_size.enabled && value.custom_size.width_in) || value.width) + frameAllowanceIn(layout.doors, 0)}&quot;</b> wide × <b>{frameHeightIn(value)}&quot;</b> high, in-swing{layout.transom ? ", before the transom" : ""}. Palma confirms the frame size.
+            </p>
+          ) : null}
           {layout ? <Note>{layout.sidelites ? `Glass is chosen for ${layout.sidelites === 1 ? "the sidelite" : "each sidelite"}` : "No sidelites"}{layout.transom ? " and the transom" : ""} in step 6.{layout.doors === 2 ? " With a multipoint lock, double doors include the astragal mortise lock for the inactive leaf (step 8)." : ""}</Note> : null}
         </div>
       ) : null}
@@ -752,7 +758,7 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
                 </div>
                 {sideWidth && slab ? (
                   <p className="mt-3 text-[11px] text-slate-500">
-                    Frame about <b>{inches(doors * slab + count * sideWidth + frameAllowanceIn(doors, count))}</b> wide: {doors > 1 ? `2 × ${inches(slab)}` : inches(slab)} slab{doors > 1 ? "s" : ""} + {count > 1 ? `${count} × ` : ""}{inches(sideWidth)} + about {inches(frameAllowanceIn(doors, count))} of frame. Palma confirms the frame size.
+                    Frame about <b>{inches(doors * slab + count * sideWidth + frameAllowanceIn(doors, count))}</b> wide: {doors > 1 ? `2 × ${inches(slab)}` : inches(slab)} slab{doors > 1 ? "s" : ""} + {count > 1 ? `${count} × ` : ""}{inches(sideWidth)} + about {inches(frameAllowanceIn(doors, count))} of frame.{frameHeightIn(value) ? <> <b>{inches(frameHeightIn(value)!)}</b> high, in-swing{layout?.transom ? ", before the transom" : ""}.</> : null} Palma confirms the frame size.
                   </p>
                 ) : null}
                 {sidelitesCutDown(catalog, value) ? <div className="mt-3"><Note tone="amber">{inches(sideWidth ?? 0)} panel sidelites are cut down from Palma&apos;s 12&quot;/14&quot;: a cut-down is charged per sidelite.</Note></div> : null}

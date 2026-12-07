@@ -170,14 +170,51 @@ def _for_interior(lines: list[str], specs: list[dict[str, Any]], doors: list[dic
     return [line for line in lines if "primed in white" not in line.lower()]
 
 
-def _general_notes(settings: dict[str, Any], has_windows: bool, has_doors: bool) -> list[str]:
+def _palma_warranty(doors: list[dict[str, Any]]) -> str:
+    """Palma's Limited Warranty Certificate (Sep 2025), only the parts these doors have.
+    Classic price-book doors don't record their finish the same way: panel and frame only."""
+    parts = []
+    materials = {str(spec.get("material") or "") for spec in doors}
+    for material, years in (("fiberglass", 25), ("steel", 20)):
+        if material in materials:
+            parts.append(f"{material} door panels {years} years")
+    pipes = [spec["pipeline"] for spec in doors if isinstance(spec.get("pipeline"), dict)]
+    finishes = {((pipe.get("colours") or {}).get(side) or {}).get("type") for pipe in pipes for side in ("exterior", "interior")}
+    if "painted" in finishes:
+        parts.append("factory paint 10 years")
+    if "stained" in finishes:
+        parts.append("factory stain 5 years")
+    if any(((pipe.get("glass") or {}).get("door") or {}).get("glazed") for pipe in pipes):
+        parts.append("door glass units 10 years")
+    if any((pipe.get("standard") or {}).get("lock") == "multipoint" for pipe in pipes):
+        parts.append("multipoint handle sets 10 years")
+    parts.append("composite frame for its lifetime")
+    return f"Palma limited warranty, residential use: {', '.join(parts)}. Adding a storm door voids it."
+
+
+def _door_notes(settings: dict[str, Any], doors: list[dict[str, Any]]) -> list[str]:
+    """The door notes from Settings, plus what depends on the doors quoted: the extra
+    weeks for grooved slabs and Palma's warranty (unless Settings has its own line for it)."""
+    notes = _copy_lines(settings.get("door_general_notes"))
+    if not notes or not doors:
+        return notes
+    if any(door_faces.is_grooved(pipe.get("material"), pipe.get("model"))
+           for pipe in (spec.get("pipeline") for spec in doors) if isinstance(pipe, dict)):
+        delivery = next((i for i, line in enumerate(notes) if "delivery time" in line.lower()), len(notes) - 1)
+        notes.insert(delivery + 1, "Grooved doors take about 2 weeks longer.")
+    if not any("palma" in line.lower() and "warranty" in line.lower() for line in notes):
+        notes.append(_palma_warranty(doors))
+    return notes
+
+
+def _general_notes(settings: dict[str, Any], has_windows: bool, doors: list[dict[str, Any]]) -> list[str]:
     """Window City notes for windows, the Palma door notes for door-only estimates;
     both together print the window notes, then the door lines not already there."""
     window_notes = _copy_lines(settings.get("general_notes"))
-    door_notes = _copy_lines(settings.get("door_general_notes"))
-    if has_doors and not has_windows:
+    door_notes = _door_notes(settings, doors)
+    if doors and not has_windows:
         return door_notes
-    if not has_doors:
+    if not doors:
         return window_notes
     seen = {line.lower() for line in window_notes}
     return window_notes + [line for line in door_notes if line.lower() not in seen]
@@ -225,7 +262,7 @@ def document_copy(row) -> dict[str, Any]:
         # The builder's preview prints these in its contact bar and footer, as the PDF does.
         "company": {key: str(company.get(key) or "") for key in ("name", "phone", "email", "address", "website")},
         "general_notes": _for_interior(
-            _general_notes(settings, bool(items), bool(door_specs)), [spec for spec, _ in items], door_specs),
+            _general_notes(settings, bool(items), door_specs), [spec for spec, _ in items], door_specs),
         "payment_terms": payment_schedule.terms_lines(schedule) if schedule else typed_terms,
         "default_payment_terms": payment_schedule.terms_lines(default_schedule),
         # What the CRM bills against on import; None when only typed terms exist.

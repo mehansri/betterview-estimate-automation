@@ -97,6 +97,10 @@ def test_a_slab_design_is_checked_noted_and_drawn():
     notes = resolve(grooved, CFG)["notes"]
     assert any(note.startswith("Groove pattern WC07 (Vertical lines). Palma prices every Grooved Oak pattern") for note in notes)
 
+    # Palma's CNC grooving adds about 2 weeks; a plain slab has no such note.
+    assert any("CNC grooving +2 weeks" in note for note in quote(_spec(grooved), CFG)["notes"])
+    assert not any("CNC grooving" in note for note in quote(_spec(_selection("steel", "london")), CFG)["notes"])
+
     unpicked = resolve(_selection("fiberglass", "contemporary-grooved-og-gr"), CFG)["notes"]
     assert any("WC03 (Four lines), drawn by default" in note for note in unpicked)
 
