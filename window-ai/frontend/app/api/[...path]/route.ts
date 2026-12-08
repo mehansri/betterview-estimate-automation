@@ -1,4 +1,5 @@
 import { type NextRequest } from "next/server";
+import { hasAccess, SESSION_COOKIE, SIGNED_OUT_MESSAGE } from "@/lib/crmSignIn";
 
 /**
  * Same-origin proxy to the FastAPI backend. The server adds the shared
@@ -17,6 +18,12 @@ function upstreamOrigin() {
 }
 
 async function proxy(request: NextRequest, { params }: { params: { path: string[] } }) {
+  // "." and ".." would turn a customer address (/api/public/...) into a staff one.
+  if (params.path.some((segment) => /^\.{1,2}$/.test(segment) || /[\\/]/.test(segment))) return Response.json({ detail: "Not found" }, { status: 404 });
+  // The middleware already checked; the token is never added on its word alone.
+  if (params.path[0] !== "public" && !await hasAccess(request.headers.get("authorization"), request.cookies.get(SESSION_COOKIE)?.value)) {
+    return Response.json({ detail: SIGNED_OUT_MESSAGE }, { status: 401 });
+  }
   const target = new URL(`/api/${params.path.map(encodeURIComponent).join("/")}${request.nextUrl.search}`, upstreamOrigin());
   const headers = new Headers();
   for (const name of FORWARDED_REQUEST_HEADERS) {
