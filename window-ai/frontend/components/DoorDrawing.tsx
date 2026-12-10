@@ -473,6 +473,18 @@ function inchLabel(value: number): string {
   return `${fmtInches(value).replace(" ", "-")}"`;
 }
 
+/** The outside of the frame, inches (what `fit` stretches to its box): for sizing a photo's opening to the door. */
+export function drawingFrameSize({ doors, sidelites, transom, width, heightIn, sideliteWidth, transomHeight }: Pick<DoorDrawingProps, "doors" | "sidelites" | "transom" | "width" | "heightIn" | "sideliteWidth" | "transomHeight">): { width: number; height: number } {
+  const frame = 2;
+  const mull = 1.5;
+  const sideW = sideliteWidth && sideliteWidth > 0 ? sideliteWidth : 14;
+  const transomH = transom ? (transomHeight && transomHeight > 0 ? transomHeight : 14) : 0;
+  return {
+    width: doors * width + sidelites * sideW + sidelites * mull + frame * 2,
+    height: heightIn + transomH + (transom ? mull : 0) + frame + 1.5,
+  };
+}
+
 export default function DoorDrawing({ doors, sidelites, transom, width, heightIn, model = "", face, doorGlass, sideliteGlass = [], transomGlass, slabColour, frameColour, lock, pullBarIn, sideliteWidth, transomHeight, size = 360, showDimensions = true, heightLabel, sideliteLabelIn, transomLabelIn, sideliteFaces, grain = false, paintGrain = false, stain, frameStain, hingeSide = "left", inside = false, fit = false, glassLayout: savedLayout }: DoorDrawingProps) {
   const frame = 2;
   const mull = 1.5;
@@ -577,19 +589,25 @@ export default function DoorDrawing({ doors, sidelites, transom, width, heightIn
         const hingeLeft = doors === 2 ? part.index === 0 : hingeSide !== "right";
         const handleX = hingeLeft ? part.x + part.w - 3.2 : part.x + 3.2;
         const dummy = doors === 2 && part.index !== activeLeaf;
+        // A slab's design and glass are drawn as Palma shows them, with the handle on the right; a door hinged on the
+        // right, and a double's right-hand door, are their mirror image, so a pair is symmetric about where the doors
+        // meet (doorDrawing.js on the website). The grain, light and handle stay as they are.
+        const mirror = hingeLeft ? undefined : `translate(${part.x * 2 + part.w} 0) scale(-1 1)`;
         return (
           <g key={`d${part.index}`}>
             <rect x={part.x} y={doorTop} width={part.w} height={heightIn} fill={slabFill} {...soft} />
             {grain && !slabWood ? <Grain ox={part.x} oy={doorTop} w={part.w} h={heightIn} slabColour={slabColour} /> : null}
             {paintGrain && !grain && !slabWood ? <PaintGrain ox={part.x} oy={doorTop} w={part.w} h={heightIn} slabColour={slabColour} /> : null}
-            {panels.map((panel, i) => (
-              <g key={i}>
-                <rect x={part.x + panel.x} y={doorTop + panel.y} width={panel.w} height={panel.h} {...tint(slabColour, -12, Boolean(slabWood))} rx={0.5} />
-                <rect x={part.x + panel.x + 1.2} y={doorTop + panel.y + 1.2} width={panel.w - 2.4} height={panel.h - 2.4} {...tint(slabColour, 8, Boolean(slabWood))} rx={0.4} />
-              </g>
-            ))}
-            {face ? <FaceShapes elements={withoutGlass(face, lites, part.w, heightIn)} ox={part.x} oy={doorTop} slabW={part.w} slabH={heightIn} slabColour={slabColour} wood={Boolean(slabWood)} /> : null}
-            {lites.map((lite, i) => <LiteShape key={i} lite={lite} id={id} family={doorGlass?.family} design={doorGlass?.design} ox={part.x} oy={doorTop} slabColour={slabColour} wood={Boolean(slabWood)} />)}
+            <g transform={mirror}>
+              {panels.map((panel, i) => (
+                <g key={i}>
+                  <rect x={part.x + panel.x} y={doorTop + panel.y} width={panel.w} height={panel.h} {...tint(slabColour, -12, Boolean(slabWood))} rx={0.5} />
+                  <rect x={part.x + panel.x + 1.2} y={doorTop + panel.y + 1.2} width={panel.w - 2.4} height={panel.h - 2.4} {...tint(slabColour, 8, Boolean(slabWood))} rx={0.4} />
+                </g>
+              ))}
+              {face ? <FaceShapes elements={withoutGlass(face, lites, part.w, heightIn)} ox={part.x} oy={doorTop} slabW={part.w} slabH={heightIn} slabColour={slabColour} wood={Boolean(slabWood)} /> : null}
+              {lites.map((lite, i) => <LiteShape key={i} lite={lite} id={id} family={doorGlass?.family} design={doorGlass?.design} ox={part.x} oy={doorTop} slabColour={slabColour} wood={Boolean(slabWood)} />)}
+            </g>
             <rect x={part.x} y={doorTop} width={part.w} height={heightIn} fill={`url(#${id}-shade)`} />
             {/* Hinges only from inside: our entry doors swing in, so the outside view never shows them. */}
             {inside ? [7, (heightIn - 4) / 2, heightIn - 15].map((fromTop) => (

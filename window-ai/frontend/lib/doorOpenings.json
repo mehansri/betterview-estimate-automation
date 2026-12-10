@@ -1,0 +1,211 @@
+[
+ {
+  "key": "stone",
+  "label": "Stone",
+  "about": "a modern stone house",
+  "src": "/door-openings/stone.webp",
+  "wall": "/door-openings/stone-wall.webp",
+  "w": 1706,
+  "h": 1004,
+  "opening": [
+   593,
+   137,
+   629,
+   791
+  ],
+  "view": [
+   0,
+   1004
+  ],
+  "lean": 0.5,
+  "behind": "#2b2d2f",
+  "lights": {
+   "src": "/door-openings/stone-light.webp",
+   "w": 68,
+   "h": 38,
+   "y": 92,
+   "every": 292
+  },
+  "front": {
+   "src": "/door-openings/stone-bush.webp",
+   "x": 560,
+   "y": 850,
+   "w": 96,
+   "h": 154
+  },
+  "light": [
+   {
+    "from": "top",
+    "stops": [
+     [
+      0,
+      "#000",
+      0.42
+     ],
+     [
+      0.09,
+      "#000",
+      0.12
+     ],
+     [
+      0.22,
+      "#000",
+      0
+     ]
+    ]
+   },
+   {
+    "from": "right",
+    "stops": [
+     [
+      0,
+      "#000",
+      0.22
+     ],
+     [
+      0.06,
+      "#000",
+      0
+     ]
+    ]
+   }
+  ],
+  "credit": "Novatech brochure (novatech-vertical-accents)"
+ },
+ {
+  "key": "wood",
+  "label": "Wood",
+  "about": "a wood porch",
+  "src": "/door-openings/wood.webp",
+  "wall": "/door-openings/wood-wall.webp",
+  "w": 2100,
+  "h": 1132,
+  "opening": [
+   738,
+   196,
+   625,
+   775
+  ],
+  "view": [
+   62,
+   1080
+  ],
+  "lean": 0.42,
+  "behind": "#2a1c14",
+  "light": [
+   {
+    "from": "top",
+    "stops": [
+     [
+      0,
+      "#120a04",
+      0.5
+     ],
+     [
+      0.08,
+      "#120a04",
+      0.2
+     ],
+     [
+      0.26,
+      "#120a04",
+      0
+     ]
+    ]
+   },
+   {
+    "from": "right",
+    "stops": [
+     [
+      0,
+      "#120a04",
+      0.42
+     ],
+     [
+      0.32,
+      "#120a04",
+      0.12
+     ],
+     [
+      0.55,
+      "#120a04",
+      0
+     ]
+    ]
+   },
+   {
+    "from": "top",
+    "stops": [
+     [
+      0,
+      "#784814",
+      0.1
+     ],
+     [
+      1,
+      "#784814",
+      0.1
+     ]
+    ]
+   }
+  ],
+  "credit": "Novatech brochure (novatech-vertical-accent-reeded-wood)"
+ },
+ {
+  "key": "brick",
+  "label": "Brick",
+  "about": "a red brick house at dusk",
+  "src": "/door-openings/brick.webp",
+  "wall": "/door-openings/brick-wall.webp",
+  "w": 1504,
+  "h": 890,
+  "opening": [
+   471,
+   172,
+   262,
+   600
+  ],
+  "view": [
+   30,
+   850
+  ],
+  "lean": 0.15,
+  "behind": "#1d1614",
+  "lights": {
+   "src": "/door-openings/brick-light.webp",
+   "w": 140,
+   "h": 96,
+   "y": 18,
+   "every": 267
+  },
+  "multiply": "#d3b8aa",
+  "light": [
+   {
+    "from": "top",
+    "stops": [
+     [
+      0,
+      "#140a08",
+      0.34
+     ],
+     [
+      0.06,
+      "#ffb066",
+      0.08
+     ],
+     [
+      0.3,
+      "#140a08",
+      0.02
+     ],
+     [
+      1,
+      "#140a08",
+      0.3
+     ]
+    ]
+   }
+  ],
+  "credit": "Novatech brochure (novatech-prism-stained-glass)"
+ }
+]

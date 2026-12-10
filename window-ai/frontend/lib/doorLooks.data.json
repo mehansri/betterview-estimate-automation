@@ -1,0 +1,1613 @@
+{
+ "about": "Copied by utils/sync_door_looks.py from the website's door builder data (Betterview components/guides/doorBuilderData.json, generated from this tool's door catalog). Do not edit by hand.",
+ "looks": [
+  {
+   "key": "modern",
+   "name": "Modern",
+   "line": "Flat and clean, or with thin lines."
+  },
+  {
+   "key": "farmhouse",
+   "name": "Farmhouse",
+   "line": "Looks like solid wood boards."
+  },
+  {
+   "key": "craftsman",
+   "name": "Craftsman",
+   "line": "Flat, square panels."
+  },
+  {
+   "key": "classic",
+   "name": "Classic",
+   "line": "Raised panels, the traditional front door."
+  }
+ ],
+ "styles": [
+  {
+   "key": "2-panel-bt",
+   "material": "steel",
+   "model": "2-panel-bt",
+   "look": "classic",
+   "name": "Two panels at the bottom",
+   "code": "2-Panel BT",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "2p-camber-top",
+   "material": "steel",
+   "model": "2p-camber-top",
+   "look": "classic",
+   "name": "Two panels, curved top",
+   "code": "2P Camber Top",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "2p-planked-cam-top",
+   "material": "steel",
+   "model": "2p-planked-cam-top",
+   "look": "farmhouse",
+   "name": "Planks, curved top",
+   "code": "2P Planked Cam Top",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "3-panel",
+   "material": "steel",
+   "model": "3-panel",
+   "look": "classic",
+   "name": "Three panels",
+   "code": "3 Panel",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "3-panel-st",
+   "material": "steel",
+   "model": "3-panel-st",
+   "look": "classic",
+   "name": "Three panels, scroll top",
+   "code": "3-Panel ST",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "4-panel-bt",
+   "material": "steel",
+   "model": "4-panel-bt",
+   "look": "classic",
+   "name": "Four panels at the bottom",
+   "code": "4-Panel BT",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ],
+    "7'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "6-panel",
+   "material": "steel",
+   "model": "6-panel",
+   "look": "classic",
+   "name": "Six panels",
+   "code": "6-Panel",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ],
+    "7'0\"": [
+     1,
+     1
+    ],
+    "8'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "era",
+   "material": "steel",
+   "model": "era",
+   "look": "modern",
+   "name": "Short lines",
+   "code": "Era",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ],
+    "7'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "flush",
+   "material": "steel",
+   "model": "flush",
+   "look": "modern",
+   "name": "Flat",
+   "code": "Flush",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ],
+    "7'0\"": [
+     1,
+     1
+    ],
+    "8'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "linea",
+   "material": "steel",
+   "model": "linea",
+   "look": "modern",
+   "name": "Lines across",
+   "code": "Linea",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "london",
+   "material": "steel",
+   "model": "london",
+   "look": "classic",
+   "name": "London",
+   "code": "London",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ],
+    "7'0\"": [
+     1,
+     1
+    ],
+    "8'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "orleans",
+   "material": "steel",
+   "model": "orleans",
+   "look": "classic",
+   "name": "Orleans",
+   "code": "Orleans",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ],
+    "7'0\"": [
+     1,
+     1
+    ],
+    "8'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "oso",
+   "material": "steel",
+   "model": "oso",
+   "look": "modern",
+   "name": "Rounded slots",
+   "code": "Oso",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "soho",
+   "material": "steel",
+   "model": "soho",
+   "look": "classic",
+   "name": "Soho",
+   "code": "Soho",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ],
+    "7'0\"": [
+     1,
+     1
+    ],
+    "8'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "sydney",
+   "material": "steel",
+   "model": "sydney",
+   "look": "classic",
+   "name": "Sydney",
+   "code": "Sydney",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ],
+    "7'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "tao",
+   "material": "steel",
+   "model": "tao",
+   "look": "modern",
+   "name": "Tapered lines",
+   "code": "Tao",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ],
+    "7'0\"": [
+     1,
+     1
+    ],
+    "8'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "victoria",
+   "material": "steel",
+   "model": "victoria",
+   "look": "classic",
+   "name": "Victoria",
+   "code": "Victoria",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ],
+    "7'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "vog",
+   "material": "steel",
+   "model": "vog",
+   "look": "modern",
+   "name": "Four lines",
+   "code": "Vog",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ],
+    "7'0\"": [
+     1,
+     1
+    ],
+    "8'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "1-panel-arch-top-plank-dra1a80",
+   "material": "fiberglass",
+   "model": "1-panel-arch-top-plank-dra1a80",
+   "look": "farmhouse",
+   "name": "Planks, arched top",
+   "code": "DRA1A80",
+   "tiers": {
+    "8'0\"": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "key": "1-panel-sq-top-plank-dra1p",
+   "material": "fiberglass",
+   "model": "1-panel-sq-top-plank-dra1p",
+   "look": "farmhouse",
+   "name": "Planks",
+   "code": "DRA1P",
+   "tiers": {
+    "6'8\"": [
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "key": "1-panel-sq-top-plank-rg21",
+   "material": "fiberglass",
+   "model": "1-panel-sq-top-plank-rg21",
+   "look": "farmhouse",
+   "name": "Planks, rustic grain",
+   "code": "RG21",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "1-panel-square-top-plank-dra1p80",
+   "material": "fiberglass",
+   "model": "1-panel-square-top-plank-dra1p80",
+   "look": "farmhouse",
+   "name": "Planks",
+   "code": "DRA1P80",
+   "tiers": {
+    "8'0\"": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "key": "1-panel-true-plank-dratp",
+   "material": "fiberglass",
+   "model": "1-panel-true-plank-dratp",
+   "look": "farmhouse",
+   "name": "Deep planks",
+   "code": "DRATP",
+   "tiers": {
+    "6'8\"": [
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "key": "1-panel-true-plank-dratp80",
+   "material": "fiberglass",
+   "model": "1-panel-true-plank-dratp80",
+   "look": "farmhouse",
+   "name": "Deep planks",
+   "code": "DRATP80",
+   "tiers": {
+    "8'0\"": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "key": "2-panel-arch-top-plank-dra2a",
+   "material": "fiberglass",
+   "model": "2-panel-arch-top-plank-dra2a",
+   "look": "farmhouse",
+   "name": "Planks, two panels, arched",
+   "code": "DRA2A",
+   "tiers": {
+    "6'8\"": [
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "key": "2-panel-arch-top-plank-dra2a80",
+   "material": "fiberglass",
+   "model": "2-panel-arch-top-plank-dra2a80",
+   "look": "farmhouse",
+   "name": "Planks, two panels, arched",
+   "code": "DRA2A80",
+   "tiers": {
+    "8'0\"": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "key": "2-panel-arch-top-plank-rg22",
+   "material": "fiberglass",
+   "model": "2-panel-arch-top-plank-rg22",
+   "look": "farmhouse",
+   "name": "Planks, two panels, arched",
+   "code": "RG22",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "2-panel-arch-top-plank-rg26",
+   "material": "fiberglass",
+   "model": "2-panel-arch-top-plank-rg26",
+   "look": "farmhouse",
+   "name": "Planks, two panels, arched",
+   "code": "RG26",
+   "tiers": {
+    "8'0\"": [
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "key": "2-panel-arch-top-dra2d",
+   "material": "fiberglass",
+   "model": "2-panel-arch-top-dra2d",
+   "look": "farmhouse",
+   "name": "Two panels, arched top",
+   "code": "DRA2D",
+   "tiers": {
+    "6'8\"": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "key": "2-panel-sq-top-dra2b",
+   "material": "fiberglass",
+   "model": "2-panel-sq-top-dra2b",
+   "look": "farmhouse",
+   "name": "Two panels, square top",
+   "code": "DRA2B",
+   "tiers": {
+    "6'8\"": [
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "key": "2-panel-square-top-plank-dra2p80",
+   "material": "fiberglass",
+   "model": "2-panel-square-top-plank-dra2p80",
+   "look": "farmhouse",
+   "name": "Planks, two panels",
+   "code": "DRA2P80",
+   "tiers": {
+    "8'0\"": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "key": "oak-1-panel-planks-wg6fp",
+   "material": "fiberglass",
+   "model": "oak-1-panel-planks-wg6fp",
+   "look": "farmhouse",
+   "name": "Planks, oak grain",
+   "code": "WG6FP",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "1-panel-shaker-fir01",
+   "material": "fiberglass",
+   "model": "1-panel-shaker-fir01",
+   "look": "craftsman",
+   "name": "One flat panel",
+   "code": "FIR01",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "1-panel-shaker-smo01-80",
+   "material": "fiberglass",
+   "model": "1-panel-shaker-smo01-80",
+   "look": "craftsman",
+   "name": "One flat panel",
+   "code": "SMO01-80",
+   "tiers": {
+    "8'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "2-panel-1-2-lite-smo22-80",
+   "material": "fiberglass",
+   "model": "2-panel-1-2-lite-smo22-80",
+   "look": "craftsman",
+   "name": "Two panels, half glass",
+   "code": "SMO22-80",
+   "tiers": {
+    "8'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "2-panel-3-4-lite-smo24-80",
+   "material": "fiberglass",
+   "model": "2-panel-3-4-lite-smo24-80",
+   "look": "craftsman",
+   "name": "Two panels, 3/4 glass",
+   "code": "SMO24-80",
+   "tiers": {
+    "8'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "2-panel-shaker-1-2-lite-fir02",
+   "material": "fiberglass",
+   "model": "2-panel-shaker-1-2-lite-fir02",
+   "look": "craftsman",
+   "name": "Two panels, half glass",
+   "code": "FIR02",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "2-panel-shaker-3-4-lite-fir25",
+   "material": "fiberglass",
+   "model": "2-panel-shaker-3-4-lite-fir25",
+   "look": "craftsman",
+   "name": "Two panels, 3/4 glass",
+   "code": "FIR25",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "2-panel-shaker-smo02-80",
+   "material": "fiberglass",
+   "model": "2-panel-shaker-smo02-80",
+   "look": "craftsman",
+   "name": "Two flat panels",
+   "code": "SMO02-80",
+   "tiers": {
+    "8'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "3-panel-craftsman-drf3f80",
+   "material": "fiberglass",
+   "model": "3-panel-craftsman-drf3f80",
+   "look": "craftsman",
+   "name": "Craftsman, three panels",
+   "code": "DRF3F80",
+   "tiers": {
+    "8'0\"": [
+     2,
+     4
+    ]
+   }
+  },
+  {
+   "key": "3-panel-shaker-fg3j",
+   "material": "fiberglass",
+   "model": "3-panel-shaker-fg3j",
+   "look": "craftsman",
+   "name": "Three flat panels",
+   "code": "FG3J",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "3-panel-craftsman-shaker-smo03-80",
+   "material": "fiberglass",
+   "model": "3-panel-craftsman-shaker-smo03-80",
+   "look": "craftsman",
+   "name": "Craftsman, three panels",
+   "code": "SMO03-80",
+   "tiers": {
+    "8'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "craftsman-3p-below-glass-fg4h",
+   "material": "fiberglass",
+   "model": "craftsman-3p-below-glass-fg4h",
+   "look": "craftsman",
+   "name": "Craftsman, window on top",
+   "code": "FG4H",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "craftsman-3dp",
+   "material": "fiberglass",
+   "model": "craftsman-3dp",
+   "look": "craftsman",
+   "name": "Craftsman, window on top",
+   "code": "Craftsman 3DP",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "craftsman-fir03",
+   "material": "fiberglass",
+   "model": "craftsman-fir03",
+   "look": "craftsman",
+   "name": "Craftsman, window on top",
+   "code": "Craftsman FIR03",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "2-panel-3-4-bw28",
+   "material": "fiberglass",
+   "model": "2-panel-3-4-bw28",
+   "look": "classic",
+   "name": "Two panels",
+   "code": "BW28",
+   "tiers": {
+    "8'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "2-panel-3-4-wg25",
+   "material": "fiberglass",
+   "model": "2-panel-3-4-wg25",
+   "look": "classic",
+   "name": "Two panels",
+   "code": "WG25",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ],
+    "7'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "3-panel-wg37",
+   "material": "fiberglass",
+   "model": "3-panel-wg37",
+   "look": "classic",
+   "name": "Three panels",
+   "code": "WG37",
+   "tiers": {
+    "8'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "3-4-o-b-wg27",
+   "material": "fiberglass",
+   "model": "3-4-o-b-wg27",
+   "look": "classic",
+   "name": "3/4 glass door",
+   "code": "WG27",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "6-panel-wg68",
+   "material": "fiberglass",
+   "model": "6-panel-wg68",
+   "look": "classic",
+   "name": "Six panels",
+   "code": "WG68",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "full-o-b-wg12",
+   "material": "fiberglass",
+   "model": "full-o-b-wg12",
+   "look": "classic",
+   "name": "Full glass door",
+   "code": "WG12",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "full-o-b-wg18",
+   "material": "fiberglass",
+   "model": "full-o-b-wg18",
+   "look": "classic",
+   "name": "Full glass door",
+   "code": "WG18",
+   "tiers": {
+    "8'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "oak-3-4-2-panel",
+   "material": "fiberglass",
+   "model": "oak-3-4-2-panel",
+   "look": "classic",
+   "name": "Two panels",
+   "code": "Oak 3/4 2-Panel",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ],
+    "8'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "oak-3-4-4-panel",
+   "material": "fiberglass",
+   "model": "oak-3-4-4-panel",
+   "look": "classic",
+   "name": "Four panels",
+   "code": "Oak 3/4 4-Panel",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "oak-3-4-panel",
+   "material": "fiberglass",
+   "model": "oak-3-4-panel",
+   "look": "classic",
+   "name": "Panel under glass",
+   "code": "Oak 3/4 Panel",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "oak-4-panel-bt",
+   "material": "fiberglass",
+   "model": "oak-4-panel-bt",
+   "look": "classic",
+   "name": "Four panels at the bottom",
+   "code": "Oak 4-Panel BT",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "oak-6-lite-wg66",
+   "material": "fiberglass",
+   "model": "oak-6-lite-wg66",
+   "look": "classic",
+   "name": "Six panels, square top",
+   "code": "Oak 6-Lite (WG66)",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "oak-6-panel",
+   "material": "fiberglass",
+   "model": "oak-6-panel",
+   "look": "classic",
+   "name": "Six panels",
+   "code": "Oak 6-Panel",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "oak-wg34",
+   "material": "fiberglass",
+   "model": "oak-wg34",
+   "look": "classic",
+   "name": "Arched top",
+   "code": "Oak WG34",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "contemporary-grooved-og-8-gr:WC05",
+   "material": "fiberglass",
+   "model": "contemporary-grooved-og-8-gr",
+   "pattern": "WC05",
+   "look": "modern",
+   "name": "Thin lines across",
+   "code": "OG-8-GR WC05",
+   "tiers": {
+    "8'0\"": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "key": "contemporary-grooved-og-8-gr:WC07",
+   "material": "fiberglass",
+   "model": "contemporary-grooved-og-8-gr",
+   "pattern": "WC07",
+   "look": "modern",
+   "name": "Lines up and down",
+   "code": "OG-8-GR WC07",
+   "tiers": {
+    "8'0\"": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "key": "contemporary-grooved-og-8-gr:WC03",
+   "material": "fiberglass",
+   "model": "contemporary-grooved-og-8-gr",
+   "pattern": "WC03",
+   "look": "modern",
+   "name": "Four lines",
+   "code": "OG-8-GR WC03",
+   "tiers": {
+    "8'0\"": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "key": "contemporary-grooved-og-8-gr:WC01",
+   "material": "fiberglass",
+   "model": "contemporary-grooved-og-8-gr",
+   "pattern": "WC01",
+   "look": "modern",
+   "name": "Lines and a side groove",
+   "code": "OG-8-GR WC01",
+   "tiers": {
+    "8'0\"": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "key": "contemporary-grooved-og-8-gr:WC02",
+   "material": "fiberglass",
+   "model": "contemporary-grooved-og-8-gr",
+   "pattern": "WC02",
+   "look": "modern",
+   "name": "Framed lines",
+   "code": "OG-8-GR WC02",
+   "tiers": {
+    "8'0\"": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "key": "contemporary-grooved-og-8-gr:WC04",
+   "material": "fiberglass",
+   "model": "contemporary-grooved-og-8-gr",
+   "pattern": "WC04",
+   "look": "modern",
+   "name": "Short lines",
+   "code": "OG-8-GR WC04",
+   "tiers": {
+    "8'0\"": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "key": "contemporary-grooved-og-8-gr:WC06",
+   "material": "fiberglass",
+   "model": "contemporary-grooved-og-8-gr",
+   "pattern": "WC06",
+   "look": "modern",
+   "name": "Thin lines and a side groove",
+   "code": "OG-8-GR WC06",
+   "tiers": {
+    "8'0\"": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "key": "contemporary-grooved-og-gr:WC05",
+   "material": "fiberglass",
+   "model": "contemporary-grooved-og-gr",
+   "pattern": "WC05",
+   "look": "modern",
+   "name": "Thin lines across",
+   "code": "OG-GR WC05",
+   "tiers": {
+    "6'8\"": [
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "key": "contemporary-grooved-og-gr:WC07",
+   "material": "fiberglass",
+   "model": "contemporary-grooved-og-gr",
+   "pattern": "WC07",
+   "look": "modern",
+   "name": "Lines up and down",
+   "code": "OG-GR WC07",
+   "tiers": {
+    "6'8\"": [
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "key": "contemporary-grooved-og-gr:WC03",
+   "material": "fiberglass",
+   "model": "contemporary-grooved-og-gr",
+   "pattern": "WC03",
+   "look": "modern",
+   "name": "Four lines",
+   "code": "OG-GR WC03",
+   "tiers": {
+    "6'8\"": [
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "key": "contemporary-grooved-og-gr:WC01",
+   "material": "fiberglass",
+   "model": "contemporary-grooved-og-gr",
+   "pattern": "WC01",
+   "look": "modern",
+   "name": "Lines and a side groove",
+   "code": "OG-GR WC01",
+   "tiers": {
+    "6'8\"": [
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "key": "contemporary-grooved-og-gr:WC02",
+   "material": "fiberglass",
+   "model": "contemporary-grooved-og-gr",
+   "pattern": "WC02",
+   "look": "modern",
+   "name": "Framed lines",
+   "code": "OG-GR WC02",
+   "tiers": {
+    "6'8\"": [
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "key": "contemporary-grooved-og-gr:WC04",
+   "material": "fiberglass",
+   "model": "contemporary-grooved-og-gr",
+   "pattern": "WC04",
+   "look": "modern",
+   "name": "Short lines",
+   "code": "OG-GR WC04",
+   "tiers": {
+    "6'8\"": [
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "key": "contemporary-grooved-og-gr:WC06",
+   "material": "fiberglass",
+   "model": "contemporary-grooved-og-gr",
+   "pattern": "WC06",
+   "look": "modern",
+   "name": "Thin lines and a side groove",
+   "code": "OG-GR WC06",
+   "tiers": {
+    "6'8\"": [
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "key": "contemporary-stainless-steel-og-8-ss:WGSS03",
+   "material": "fiberglass",
+   "model": "contemporary-stainless-steel-og-8-ss",
+   "pattern": "WGSS03",
+   "look": "modern",
+   "name": "Steel strips",
+   "code": "OG-8-SS WGSS03",
+   "tiers": {
+    "8'0\"": [
+     3,
+     3
+    ]
+   }
+  },
+  {
+   "key": "contemporary-stainless-steel-og-8-ss:WGSS01",
+   "material": "fiberglass",
+   "model": "contemporary-stainless-steel-og-8-ss",
+   "pattern": "WGSS01",
+   "look": "modern",
+   "name": "Steel strips, offset",
+   "code": "OG-8-SS WGSS01",
+   "tiers": {
+    "8'0\"": [
+     3,
+     3
+    ]
+   }
+  },
+  {
+   "key": "contemporary-stainless-steel-og-8-ss:WGSS02",
+   "material": "fiberglass",
+   "model": "contemporary-stainless-steel-og-8-ss",
+   "pattern": "WGSS02",
+   "look": "modern",
+   "name": "Steel strips, staggered",
+   "code": "OG-8-SS WGSS02",
+   "tiers": {
+    "8'0\"": [
+     3,
+     3
+    ]
+   }
+  },
+  {
+   "key": "contemporary-stainless-steel-og-8-ss:WGSS04",
+   "material": "fiberglass",
+   "model": "contemporary-stainless-steel-og-8-ss",
+   "pattern": "WGSS04",
+   "look": "modern",
+   "name": "Steel strips and a bar",
+   "code": "OG-8-SS WGSS04",
+   "tiers": {
+    "8'0\"": [
+     3,
+     3
+    ]
+   }
+  },
+  {
+   "key": "contemporary-stainless-steel-og-ss:WGSS03",
+   "material": "fiberglass",
+   "model": "contemporary-stainless-steel-og-ss",
+   "pattern": "WGSS03",
+   "look": "modern",
+   "name": "Steel strips",
+   "code": "OG-SS WGSS03",
+   "tiers": {
+    "6'8\"": [
+     3,
+     3
+    ]
+   }
+  },
+  {
+   "key": "contemporary-stainless-steel-og-ss:WGSS01",
+   "material": "fiberglass",
+   "model": "contemporary-stainless-steel-og-ss",
+   "pattern": "WGSS01",
+   "look": "modern",
+   "name": "Steel strips, offset",
+   "code": "OG-SS WGSS01",
+   "tiers": {
+    "6'8\"": [
+     3,
+     3
+    ]
+   }
+  },
+  {
+   "key": "contemporary-stainless-steel-og-ss:WGSS02",
+   "material": "fiberglass",
+   "model": "contemporary-stainless-steel-og-ss",
+   "pattern": "WGSS02",
+   "look": "modern",
+   "name": "Steel strips, staggered",
+   "code": "OG-SS WGSS02",
+   "tiers": {
+    "6'8\"": [
+     3,
+     3
+    ]
+   }
+  },
+  {
+   "key": "contemporary-stainless-steel-og-ss:WGSS04",
+   "material": "fiberglass",
+   "model": "contemporary-stainless-steel-og-ss",
+   "pattern": "WGSS04",
+   "look": "modern",
+   "name": "Steel strips and a bar",
+   "code": "OG-SS WGSS04",
+   "tiers": {
+    "6'8\"": [
+     3,
+     3
+    ]
+   }
+  },
+  {
+   "key": "flush-tg07",
+   "material": "fiberglass",
+   "model": "flush-tg07",
+   "look": "modern",
+   "name": "Flat, teak grain",
+   "code": "TG07",
+   "tiers": {
+    "6'8\"": [
+     1,
+     2
+    ],
+    "8'0\"": [
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "key": "flush-wg00",
+   "material": "fiberglass",
+   "model": "flush-wg00",
+   "look": "modern",
+   "name": "Flat",
+   "code": "WG00",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ],
+    "7'0\"": [
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "key": "flush-wg01",
+   "material": "fiberglass",
+   "model": "flush-wg01",
+   "look": "modern",
+   "name": "Flat",
+   "code": "WG01",
+   "tiers": {
+    "8'0\"": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "key": "modern-teak-tg71",
+   "material": "fiberglass",
+   "model": "modern-teak-tg71",
+   "look": "modern",
+   "name": "Wide lines across",
+   "code": "TG71",
+   "tiers": {
+    "6'8\"": [
+     2,
+     2
+    ],
+    "7'0\"": [
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "key": "oak-flush",
+   "material": "fiberglass",
+   "model": "oak-flush",
+   "look": "modern",
+   "name": "Flat, oak grain",
+   "code": "Oak Flush",
+   "tiers": {
+    "6'8\"": [
+     1,
+     1
+    ],
+    "8'0\"": [
+     1,
+     2
+    ]
+   }
+  }
+ ],
+ "designs": [
+  {
+   "key": "riverton",
+   "name": "Riverton",
+   "group": "A",
+   "privacy": 8,
+   "sizes": [
+    "0764",
+    "0836",
+    "0848",
+    "2236",
+    "2248",
+    "2264",
+    "2064",
+    "2215"
+   ]
+  },
+  {
+   "key": "sullivan",
+   "name": "Sullivan",
+   "group": "A",
+   "privacy": 8,
+   "sizes": [
+    "0764",
+    "0836",
+    "0848",
+    "2236",
+    "2248",
+    "2264",
+    "2064"
+   ]
+  },
+  {
+   "key": "modena",
+   "name": "Modena",
+   "group": "A",
+   "privacy": 7,
+   "sizes": [
+    "0764",
+    "0836",
+    "0848",
+    "2236",
+    "2248",
+    "2264",
+    "2215"
+   ]
+  },
+  {
+   "key": "harlow",
+   "name": "Harlow",
+   "group": "A",
+   "privacy": 8,
+   "sizes": [
+    "0764",
+    "0836",
+    "0848",
+    "2236",
+    "2248",
+    "2264",
+    "2215"
+   ]
+  },
+  {
+   "key": "hollister",
+   "name": "Hollister",
+   "group": "A",
+   "privacy": 7,
+   "sizes": [
+    "0764",
+    "0836",
+    "0848",
+    "2236",
+    "2248",
+    "2264",
+    "2215"
+   ]
+  },
+  {
+   "key": "granville",
+   "name": "Granville",
+   "group": "A",
+   "privacy": 7,
+   "sizes": [
+    "0764",
+    "0836",
+    "0848",
+    "2236",
+    "2248",
+    "2264",
+    "2215"
+   ]
+  },
+  {
+   "key": "manhattan",
+   "name": "Manhattan",
+   "group": "B",
+   "privacy": 8,
+   "sizes": [
+    "0764",
+    "0836",
+    "0848",
+    "2236",
+    "2248",
+    "2264",
+    "2215"
+   ]
+  },
+  {
+   "key": "eastmount",
+   "name": "Eastmount",
+   "group": "B",
+   "privacy": 8,
+   "sizes": [
+    "0764",
+    "0836",
+    "0848",
+    "2236",
+    "2248",
+    "2264",
+    "2208",
+    "2215"
+   ]
+  },
+  {
+   "key": "winslow",
+   "name": "Winslow",
+   "group": "B",
+   "privacy": 7,
+   "sizes": [
+    "0764",
+    "0836",
+    "0848",
+    "2236",
+    "2248",
+    "2264",
+    "2215"
+   ]
+  },
+  {
+   "key": "artisan",
+   "name": "Artisan",
+   "group": "B",
+   "privacy": 7,
+   "sizes": [
+    "0764",
+    "0836",
+    "0848",
+    "2236",
+    "2248",
+    "2264",
+    "0880",
+    "2064",
+    "2215",
+    "2280"
+   ]
+  },
+  {
+   "key": "adelaide",
+   "name": "Adelaide",
+   "group": "B",
+   "privacy": 8,
+   "sizes": [
+    "0764",
+    "0836",
+    "0848",
+    "2236",
+    "2248",
+    "2264",
+    "2215"
+   ]
+  },
+  {
+   "key": "royston",
+   "name": "Royston",
+   "group": "B",
+   "privacy": 8,
+   "sizes": [
+    "0764",
+    "0836",
+    "0848",
+    "2236",
+    "2248",
+    "2264",
+    "2208",
+    "2215"
+   ]
+  },
+  {
+   "key": "lexington",
+   "name": "Lexington",
+   "group": "B",
+   "privacy": 5,
+   "sizes": [
+    "0764",
+    "0836",
+    "0848",
+    "2236",
+    "2248",
+    "2264",
+    "2208",
+    "2215"
+   ]
+  },
+  {
+   "key": "niagara",
+   "name": "Niagara",
+   "group": "B",
+   "privacy": 7,
+   "sizes": [
+    "0764",
+    "0836",
+    "0848",
+    "1842",
+    "2210",
+    "2236",
+    "2248"
+   ]
+  },
+  {
+   "key": "everton",
+   "name": "Everton",
+   "group": "B",
+   "privacy": 7,
+   "sizes": [
+    "0764",
+    "0836",
+    "0848",
+    "2236",
+    "2248",
+    "2264",
+    "1842"
+   ]
+  },
+  {
+   "key": "waterton",
+   "name": "Waterton",
+   "group": "B",
+   "privacy": 5,
+   "sizes": [
+    "0764",
+    "0836",
+    "0848",
+    "2236",
+    "2248",
+    "2264",
+    "2208"
+   ]
+  },
+  {
+   "key": "canterbury",
+   "name": "Canterbury",
+   "group": "C",
+   "privacy": 8,
+   "sizes": [
+    "0764",
+    "0836",
+    "0848",
+    "2236",
+    "2248",
+    "2264",
+    "1842"
+   ]
+  }
+ ]
+}

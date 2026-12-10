@@ -28,6 +28,17 @@ describe("door handle side and inside view", () => {
     expect(plateX(door({ hingeSide: "left" }))).toBeGreaterThan(30);
     expect(plateX(door({ hingeSide: "right" }))).toBeLessThan(10);
   });
+
+  it("mirrors the design and glass of a door hinged on the right and of a double's right-hand door", () => {
+    // Palma's faces are drawn with the handle on the right; Linea's slots sit on the hinge side (x 0.13-0.49).
+    const face = [{ t: "slot", x: 0.13, y: 0.5, w: 0.36 }];
+    const mirrors = (svg: string) => svg.match(/<g transform="translate\(([\d.]+) 0\) scale\(-1 1\)">/g) || [];
+    expect(mirrors(door({ face, hingeSide: "left" }))).toHaveLength(0);
+    // A single hinged right: its slab (x 2 to 38) mirrored about its middle.
+    expect(mirrors(door({ face, hingeSide: "right" }))).toEqual(['<g transform="translate(40 0) scale(-1 1)">']);
+    // A pair: the left door as drawn, the right one (x 38 to 74) mirrored, whichever is the everyday door.
+    for (const hingeSide of ["left", "right"]) expect(mirrors(door({ face, doors: 2, hingeSide }))).toEqual(['<g transform="translate(112 0) scale(-1 1)">']);
+  });
 });
 
 describe("door on a house", () => {

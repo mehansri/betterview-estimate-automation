@@ -444,7 +444,7 @@ def door_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, max
     """
     if not geometry or not geometry.get("doors"):
         return None
-    from reportlab.graphics.shapes import Circle, Drawing, Ellipse, Line, PolyLine, Polygon, Rect, Wedge
+    from reportlab.graphics.shapes import Circle, Drawing, Ellipse, Group, Line, PolyLine, Polygon, Rect, Wedge
     from reportlab.lib import colors
 
     if dimensions:
@@ -703,6 +703,12 @@ def door_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, max
             paint_grain(cursor, door_top, slab_w, slab_h)
         door_glass = geometry.get("door_glass") or {}
         face = geometry.get("face") if isinstance(geometry.get("face"), dict) else None
+        # The design and glass are drawn as Palma shows them, with the handle on the right; a door hinged on the
+        # right, and a double's right-hand door, are their mirror image (DoorDrawing.tsx `mirror`). The grain, light
+        # and handle stay as they are.
+        hinge_side = "right" if geometry.get("hinge_side") == "right" else "left"
+        hinge_left = index == 0 if doors == 2 else hinge_side == "left"
+        design_from = len(d.contents)
         if face is not None:
             # Glass already removed the elements it covers (pipeline.door_drawing).
             _draw_face(d, face.get("elements") or [], lambda x, y, ox=cursor: ((ox + x + 1.5) * scale, (total_h - door_top - y) * scale), scale, slab_w, slab_h, slab_hex,
@@ -713,11 +719,14 @@ def door_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, max
                 rx, ry = pt(cursor + px + inset, door_top + py + ph - inset)
                 d.add(Rect(rx, ry, (pw - 2 * inset) * scale, (ph - 2 * inset) * scale, fillColor=tone, fillOpacity=opacity, strokeColor=None, strokeWidth=0))
         lites(cursor, door_top, slab_w, slab_h, door_glass or None, layout=geometry.get("glass_layout"))
+        if not hinge_left and len(d.contents) > design_from:
+            design = d.contents[design_from:]
+            del d.contents[design_from:]
+            centre = (cursor + slab_w / 2 + 1.5) * scale
+            d.add(Group(*design, transform=(-1, 0, 0, 1, centre * 2, 0)))
         bands(cursor, door_top, slab_w, slab_h, SHADE_STOPS)
         # Handing seen from outside (DoorDrawing.tsx hingeSide): a single's hinges on that side; a double keeps a
         # leaf hinged at each jamb and puts the active (keyed) one on that side.
-        hinge_side = "right" if geometry.get("hinge_side") == "right" else "left"
-        hinge_left = index == 0 if doors == 2 else hinge_side == "left"
         handle_x = cursor + slab_w - 3.2 if hinge_left else cursor + 3.2
         # No hinges: our entry doors swing in, so the outside view never shows them (DoorDrawing.tsx).
         pull_bar = float(geometry.get("pull_bar_in") or 0) if lock == "pull_bar" else 0.0

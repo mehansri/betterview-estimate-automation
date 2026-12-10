@@ -410,7 +410,7 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
     } finally { setBusy(false); }
   }
 
-  async function openDoorWorkspace(mode: "add" | "edit" = "edit", doorId?: string) {
+  async function openDoorWorkspace(mode: "add" | "edit" | "design" = "edit", doorId?: string) {
     if (!estimate.id) return;
     const focus = doorId ? `&editDoorId=${encodeURIComponent(doorId)}` : "";
     if (!editable) {
@@ -422,7 +422,9 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
       const saved = await saveCurrent();
       window.location.href = mode === "edit"
         ? `/doors?projectId=${saved.id}&editDoors=1${focus}`
-        : `/doors?projectId=${saved.id}`;
+        : mode === "design"
+          ? `/doors/walkthrough?projectId=${saved.id}`
+          : `/doors?projectId=${saved.id}`;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save the project before opening the door quote.");
     } finally { setBusy(false); }
@@ -659,6 +661,7 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
                 <div className="product-hub-actions">
                   {estimate.doors.length ? <button type="button" className="button secondary" onClick={() => openDoorWorkspace("edit")} disabled={busy || autoPricing || !editable}>{busy ? "Saving project…" : "Edit existing"}</button> : null}
                   <button type="button" className="button primary" onClick={() => estimate.id ? openDoorWorkspace("add") : startQuote("/doors")} disabled={busy || autoPricing || !editable}>{busy ? "Saving project…" : estimate.doors.length ? "Add more doors" : "Save & add doors"}</button>
+                  {estimate.id ? <button type="button" className="button secondary" onClick={() => openDoorWorkspace("design")} disabled={busy || autoPricing || !editable} title="Design a door with the customer step by step, price it and save options">Design with the customer</button> : null}
                 </div>
               </div>
             </article>

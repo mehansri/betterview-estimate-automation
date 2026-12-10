@@ -142,3 +142,28 @@ def test_the_browser_parity_fixture_is_current():
     assert json.loads(path.read_text(encoding="utf-8")) == current, (
         "Regenerate doorFaces.expected.json: json.dump(current, open(path, 'w'), indent=0, sort_keys=True)"
     )
+
+
+def test_the_pdf_mirrors_a_right_hand_door_and_a_doubles_second_door():
+    """Faces are drawn with the handle on the right (as on the website): a door hinged on the right, and a double's
+    right-hand door, are their mirror image, so a pair is symmetric about where the doors meet."""
+    from reportlab.graphics.shapes import Group
+
+    from services.estimate_documents import door_drawing_flowable
+
+    linea = json.loads((Path(__file__).resolve().parents[1] / "frontend" / "lib" / "doorFaces.data.json").read_text(encoding="utf-8"))["faces"]["linea"]
+    base = {"sidelites": 0, "transom": False, "width": 36, "height": 80, "slab_colour": "#1b1d1f", "frame_colour": "#1b1d1f", "lock": "multipoint", "face": linea}
+
+    def mirrored(**extra):
+        drawing = door_drawing_flowable({**base, **extra}, 300, 300)
+        return [shape for shape in drawing.contents if isinstance(shape, Group) and shape.transform[0] == -1]
+
+    assert mirrored(doors=1, hinge_side="left") == []
+    assert len(mirrored(doors=1, hinge_side="right")) == 1
+    for side in ("left", "right"):
+        groups = mirrored(doors=2, hinge_side=side)
+        assert len(groups) == 1
+        # Mirrored about the right-hand slab's middle: frame 2" + slab 36" + 18", plus the 1.5" brickmould.
+        drawing = door_drawing_flowable({**base, "doors": 2, "hinge_side": side}, 300, 300)
+        scale = drawing.width / (2 + 36 * 2 + 2 + 3)
+        assert groups[0].transform[4] == pytest.approx((2 + 36 + 18 + 1.5) * scale * 2)
