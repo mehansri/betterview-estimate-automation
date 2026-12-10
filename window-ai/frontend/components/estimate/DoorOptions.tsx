@@ -46,6 +46,8 @@ export function DoorOptionsStrip({ doorOptions, tiers, taxLabel, money }: {
             <div className="door-option-drawing">
               {door?.drawing ? <DoorGeometryDrawing geometry={door.drawing} size={180} dimensions title={`${tier.name}, viewed from outside`} /> : null}
             </div>
+            {/* What the layout is, from the drawing itself, so the caption can't disagree with it. */}
+            {door?.drawing?.layout_caption ? <p className="door-option-layout">{door.drawing.layout_caption}</p> : null}
             {heading?.sub ? <p className="door-option-sub">{heading.sub.replace(/^To supply and install · /, "")}</p> : null}
             <p className="door-option-price"><strong>{money(tier.subtotal)}</strong> <span>+ {taxLabel}</span></p>
           </div>

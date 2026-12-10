@@ -346,6 +346,74 @@ function Grain({ ox, oy, w, h, slabColour }: { ox: number; oy: number; w: number
   return <g fill="none" stroke={stroke} strokeWidth={0.07}>{lines.map((points, i) => <polyline key={i} points={points} />)}</g>;
 }
 
+/** Oak grain under paint (PAINT_GRAIN_* in estimate_documents.py): lines every ~0.7", broken into streaks. */
+const PAINT_GRAIN_SPACING_IN = 0.7;
+const PAINT_GRAIN_STROKE_IN = 0.09;
+const PAINT_GRAIN_SHADE_LIGHT = -12;
+const PAINT_GRAIN_SHADE_DARK = 10;
+
+/**
+ * The streaks of a woodgrain fiberglass skin's oak grain, in part inches (paint_grain_lines() in
+ * estimate_documents.py): each line broken into 3-11" streaks with 1.5-5.5" gaps, wavy, so a painted
+ * slab reads as textured oak rather than flat or grooved.
+ */
+export function paintGrainLines(w: number, h: number): Array<Array<[number, number]>> {
+  const count = Math.floor(w / PAINT_GRAIN_SPACING_IN);
+  const out: Array<Array<[number, number]>> = [];
+  for (let i = 0; i < count; i += 1) {
+    const gx = ((i + 0.5) * w) / count + (hash01(i + 500) - 0.5) * 0.5;
+    if (gx <= 0.3 || gx >= w - 0.3) continue;
+    let y = hash01(i * 7 + 1) * 6;
+    for (let k = 0; y < h; k += 1) {
+      const seed = i * 31 + k * 2;
+      const end = Math.min(h, y + 3 + hash01(seed) * 8);
+      const points: Array<[number, number]> = [];
+      for (let gy = y; ; gy = Math.min(end, gy + 1)) {
+        points.push([gx + 0.2 * Math.sin(gy / 2.6 + i * 1.3) + 0.3 * Math.sin(gy / 11 + i), gy]);
+        if (gy >= end) break;
+      }
+      out.push(points);
+      y = end + 1.5 + hash01(seed + 1) * 4;
+    }
+  }
+  return out;
+}
+
+/** A painted woodgrain fiberglass part: its oak grain showing through the paint. */
+function PaintGrain({ ox, oy, w, h, slabColour }: { ox: number; oy: number; w: number; h: number; slabColour: string }) {
+  const stroke = shade(slabColour, brightness(slabColour) < 0.35 ? PAINT_GRAIN_SHADE_DARK : PAINT_GRAIN_SHADE_LIGHT);
+  return (
+    <g fill="none" stroke={stroke} strokeWidth={PAINT_GRAIN_STROKE_IN} strokeLinecap="round">
+      {paintGrainLines(w, h).map((points, i) => <polyline key={i} points={points.map(([x, y]) => `${ox + x},${oy + y}`).join(" ")} />)}
+    </g>
+  );
+}
+
+/**
+ * A brushed stainless inlay strip set into the slab (stainless() in estimate_documents.py's _draw_face):
+ * a soft shadow under it, a darker edge, the brushed body, a bright line toward the light (top or left)
+ * and a duller one on the far side, ends rounded.
+ */
+export const INLAY_LAYERS: Array<{ colour: string; opacity: number; width: number; offset: number }> = [
+  { colour: "#000000", opacity: 0.2, width: INLAY_IN + 0.1, offset: 0.14 },
+  { colour: "#6b7280", opacity: 1, width: INLAY_IN + 0.12, offset: 0 },
+  { colour: "#c3c8ce", opacity: 1, width: INLAY_IN, offset: 0 },
+  { colour: "#8b929a", opacity: 1, width: INLAY_IN * 0.18, offset: INLAY_IN * 0.3 },
+  { colour: "#f8fafc", opacity: 1, width: INLAY_IN * 0.38, offset: -INLAY_IN * 0.16 },
+];
+
+function StainlessInlay({ x1, y1, x2, y2 }: { x1: number; y1: number; x2: number; y2: number }) {
+  const across = Math.abs(y2 - y1) < Math.abs(x2 - x1);
+  return (
+    <g strokeLinecap="round">
+      {INLAY_LAYERS.map(({ colour, opacity, width, offset }, i) => {
+        const [dx, dy] = across ? [0, offset] : [offset, 0];
+        return <line key={i} x1={x1 + dx} y1={y1 + dy} x2={x2 + dx} y2={y2 + dy} stroke={colour} strokeOpacity={opacity} strokeWidth={width} />;
+      })}
+    </g>
+  );
+}
+
 export type DoorDrawingProps = {
   doors: number;
   sidelites: number;
@@ -377,6 +445,8 @@ export type DoorDrawingProps = {
   sideliteFaces?: Array<FaceElement[] | null>;
   /** Stained finishes: draw a wood grain. */
   grain?: boolean;
+  /** A painted (or white) woodgrain fiberglass skin: its oak grain drawn showing through the paint. */
+  paintGrain?: boolean;
   /** A Palma standard stain on the slab (and sidelites), drawn with its swatch photo instead of grain lines. */
   stain?: string | null;
   /** The frame's Palma stain when it is stained. */
@@ -403,7 +473,7 @@ function inchLabel(value: number): string {
   return `${fmtInches(value).replace(" ", "-")}"`;
 }
 
-export default function DoorDrawing({ doors, sidelites, transom, width, heightIn, model = "", face, doorGlass, sideliteGlass = [], transomGlass, slabColour, frameColour, lock, pullBarIn, sideliteWidth, transomHeight, size = 360, showDimensions = true, heightLabel, sideliteLabelIn, transomLabelIn, sideliteFaces, grain = false, stain, frameStain, hingeSide = "left", inside = false, fit = false, glassLayout: savedLayout }: DoorDrawingProps) {
+export default function DoorDrawing({ doors, sidelites, transom, width, heightIn, model = "", face, doorGlass, sideliteGlass = [], transomGlass, slabColour, frameColour, lock, pullBarIn, sideliteWidth, transomHeight, size = 360, showDimensions = true, heightLabel, sideliteLabelIn, transomLabelIn, sideliteFaces, grain = false, paintGrain = false, stain, frameStain, hingeSide = "left", inside = false, fit = false, glassLayout: savedLayout }: DoorDrawingProps) {
   const frame = 2;
   const mull = 1.5;
   const sideW = sideliteWidth && sideliteWidth > 0 ? sideliteWidth : 14;
@@ -495,6 +565,7 @@ export default function DoorDrawing({ doors, sidelites, transom, width, heightIn
             <g key={`s${part.index}`}>
               <rect x={part.x} y={doorTop} width={part.w} height={heightIn} fill={direct ? frameFill : slabFill} {...soft} />
               {grain && !(direct ? frameWood : slabWood) ? <Grain ox={part.x} oy={doorTop} w={part.w} h={heightIn} slabColour={direct ? frameColour : slabColour} /> : null}
+              {paintGrain && !grain && !direct && !slabWood ? <PaintGrain ox={part.x} oy={doorTop} w={part.w} h={heightIn} slabColour={slabColour} /> : null}
               {sideliteFaces?.[part.index] ? <FaceShapes elements={withoutGlass(sideliteFaces[part.index]!, lites, part.w, heightIn)} ox={part.x} oy={doorTop} slabW={part.w} slabH={heightIn} slabColour={slabColour} wood={!direct && Boolean(slabWood)} /> : null}
               {lites.map((lite, i) => <LiteShape key={i} lite={lite} id={`${id}-s`} family={glass?.family} design={glass?.design} ox={part.x} oy={doorTop} slabColour={slabColour} framed={!direct} wood={Boolean(slabWood)} />)}
               {!lites.length && !sideliteFaces ? <rect x={part.x + 3} y={doorTop + 6} width={part.w - 6} height={heightIn - 12} fill="none" stroke={shade(slabColour, -30)} strokeWidth={0.5} /> : null}
@@ -510,6 +581,7 @@ export default function DoorDrawing({ doors, sidelites, transom, width, heightIn
           <g key={`d${part.index}`}>
             <rect x={part.x} y={doorTop} width={part.w} height={heightIn} fill={slabFill} {...soft} />
             {grain && !slabWood ? <Grain ox={part.x} oy={doorTop} w={part.w} h={heightIn} slabColour={slabColour} /> : null}
+            {paintGrain && !grain && !slabWood ? <PaintGrain ox={part.x} oy={doorTop} w={part.w} h={heightIn} slabColour={slabColour} /> : null}
             {panels.map((panel, i) => (
               <g key={i}>
                 <rect x={part.x + panel.x} y={doorTop + panel.y} width={panel.w} height={panel.h} {...tint(slabColour, -12, Boolean(slabWood))} rx={0.5} />
@@ -693,14 +765,7 @@ export function FaceShapes({ elements, ox, oy, slabW, slabH, slabColour, wood = 
         }
         const x1 = ox + element.x1 * slabW, x2 = ox + element.x2 * slabW;
         const y1 = oy + element.y1 * slabH, y2 = oy + element.y2 * slabH;
-        if (element.t === "i") {
-          return (
-            <g key={i}>
-              <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#64748b" strokeWidth={INLAY_IN + 0.15} />
-              <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#e2e8f0" strokeWidth={INLAY_IN} />
-            </g>
-          );
-        }
+        if (element.t === "i") return <StainlessInlay key={i} x1={x1} y1={y1} x2={x2} y2={y2} />;
         if (element.taper) {
           const [thick, thin] = TAPER_IN;
           return <polygon key={i} points={`${x1},${y1 - thick / 2} ${x2},${y2 - thin / 2} ${x2},${y2 + thin / 2} ${x1},${y1 + thick / 2}`} {...ink} />;
@@ -828,6 +893,7 @@ export function DoorGeometryDrawing({ geometry, size = 110, title, dimensions = 
         transomLabelIn={geometry.transom_height_in}
         sideliteFaces={geometry.sidelite_faces ? geometry.sidelite_faces.map((face) => face?.elements ?? null) : undefined}
         grain={Boolean(geometry.grain)}
+        paintGrain={Boolean(geometry.paint_grain)}
         stain={geometry.stain}
         frameStain={geometry.frame_stain}
         hingeSide={geometry.hinge_side === "right" ? "right" : "left"}

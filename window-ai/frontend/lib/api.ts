@@ -568,6 +568,12 @@ export type DoorDrawingGeometry = {
   sidelite_faces?: Array<import("@/lib/doorFaces").DoorFace | null> | null;
   /** Stained finish: drawn with a wood grain. */
   grain?: boolean;
+  /** A painted (or white) woodgrain fiberglass skin: drawn with its oak grain showing through the paint. */
+  paint_grain?: boolean;
+  /** Painted outside: the estimate notes the paint colour on screen or paper is approximate. */
+  painted?: boolean;
+  /** '42" door + two 7" sidelites', from the layout (absent on older drawings). */
+  layout_caption?: string;
   /** A Palma standard stain on the slab / the frame ("dark-walnut"): drawn with its swatch photo (public/door-stains). */
   stain?: string | null;
   frame_stain?: string | null;

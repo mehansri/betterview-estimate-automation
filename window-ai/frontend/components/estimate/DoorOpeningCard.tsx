@@ -34,6 +34,9 @@ export function doorParts(opening: Pick<DoorSectionOpening, "items">): string[] 
 }
 
 /** Item number and location, the door type, and "To supply and install · material · finish" (as door_card() in the PDF). */
+/** Under a painted door's drawing (PAINT_COLOUR_NOTE in estimate_documents.py). */
+export const PAINT_COLOUR_NOTE = "Paint colour on screen or paper is approximate; Palma's colour chip is the reference.";
+
 export function doorCardHeading(opening: Pick<DoorSectionOpening, "scope" | "label" | "location" | "material" | "finish_label">, index: number) {
   const scope = opening.scope || "";
   const supply = scope.startsWith(SCOPE_PREFIX);
@@ -99,7 +102,7 @@ export default function DoorOpeningCard({ opening, index, price, taxLabel = "HST
                 <span>Configure</span>
               </button>
             ) : drawing}
-            <figcaption>Exterior view, for illustration</figcaption>
+            <figcaption>Exterior view, for illustration{opening.drawing?.painted ? <span className="door-card-colour-note">{PAINT_COLOUR_NOTE}</span> : null}</figcaption>
           </figure>
         ) : null}
         <div className="min-w-0">

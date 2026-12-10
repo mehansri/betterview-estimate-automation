@@ -2417,6 +2417,28 @@ def _sidelite_faces(pipe: dict[str, Any], count: int, height: float) -> list[dic
     return out
 
 
+def layout_caption(doors: int, sidelites: int, transom: bool, slab_width: float,
+                   sidelite_width: float | None = None, transom_height: float | None = None) -> str:
+    """'42" door + one 15-1/2" sidelite', 'Two 32" doors + 14" transom': what an opening is, from its layout.
+
+    Only sizes the rep set are written (an assumed sidelite width or transom height is left out, as the
+    drawing's dimensions leave it unlabelled)."""
+    from services.descriptions import _fraction
+
+    def inches(value: float) -> str:
+        return f'{_fraction(float(value)).replace(" ", "-")}"'
+
+    words = {1: "one", 2: "two"}
+    parts = [f"{inches(slab_width)} door" if doors == 1 else f"{words.get(doors, doors)} {inches(slab_width)} doors"]
+    if sidelites:
+        size = f"{inches(sidelite_width)} " if sidelite_width else ""
+        parts.append(f"{words.get(sidelites, sidelites)} {size}sidelite{'s' if sidelites > 1 else ''}")
+    if transom:
+        parts.append(f"{inches(transom_height)} transom" if transom_height else "transom")
+    text = " + ".join(parts)
+    return text[:1].upper() + text[1:]
+
+
 def sidelite_draw_width(pipe: dict[str, Any]) -> float:
     """The sidelite width drawn: the one set, else a direct-set range's top, else 14"."""
     try:
@@ -2661,6 +2683,12 @@ def door_drawing(spec: dict[str, Any] | None) -> dict[str, Any] | None:
             face["elements"] = faces.without_glass(
                 face["elements"], door_lites(door_glass["size"], width, height, layout=lite_layout) if door_glass else [], width, height
             )
+        woodgrain = False
+        if pipe["material"] == "fiberglass" and pipe.get("model"):
+            try:
+                woodgrain = not build_index("fiberglass")["doors"][pipe["model"]]["smooth"]
+            except (KeyError, catalog.DoorLookupError):
+                woodgrain = False
         if exterior.get("type") in (None, "white"):
             exterior_name = "White"
         else:
@@ -2688,6 +2716,15 @@ def door_drawing(spec: dict[str, Any] | None) -> dict[str, Any] | None:
             "sidelite_faces": _sidelite_faces(pipe, layout["sidelites"], height),
             # Stained finishes are drawn with a wood grain.
             "grain": exterior.get("type") == "stained",
+            # A painted (or white) woodgrain fiberglass skin: its oak grain shows through the paint.
+            # Smooth skins and steel stay flat.
+            "paint_grain": woodgrain and exterior.get("type") != "stained",
+            # Painted outside: the estimate says the colour on screen or paper is approximate.
+            "painted": exterior.get("type") == "painted",
+            # '42" door + two 7" sidelites', from the layout itself (option tiles caption each option with it).
+            "layout_caption": layout_caption(layout["doors"], layout["sidelites"], layout["transom"], width,
+                                             _set_inches(pipe.get("sidelite_width_in")),
+                                             _set_inches((glass.get("transom") or {}).get("height_in"))),
             # A Palma standard stain is drawn with its real swatch photo (config/door_stains/<stain>.jpg).
             "stain": stain_key(exterior),
             "frame_stain": stain_key(frame_side),

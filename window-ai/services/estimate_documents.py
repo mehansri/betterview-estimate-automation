@@ -642,6 +642,15 @@ def door_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, max
                 points += pt(ox + gx + GRAIN_WAVE_IN * math.sin(gy / GRAIN_WAVE_PERIOD + index * 1.7), oy + gy)
             d.add(PolyLine(points, strokeColor=stroke, strokeWidth=max(GRAIN_STROKE_IN * scale, 0.12)))
 
+    def paint_grain(ox: float, oy: float, w: float, h: float) -> None:
+        """Oak grain showing through the paint on a woodgrain fiberglass part (PaintGrain in DoorDrawing.tsx)."""
+        if not geometry.get("paint_grain") or geometry.get("grain"):
+            return
+        stroke = _hex_colour(slab_hex, PAINT_GRAIN_SHADE_DARK if dark_slab else PAINT_GRAIN_SHADE_LIGHT)
+        for streak in paint_grain_lines(w, h):
+            points = [v for x, y in streak for v in pt(ox + x, oy + y)]
+            d.add(PolyLine(points, strokeColor=stroke, strokeWidth=max(PAINT_GRAIN_STROKE_IN * scale, 0.1), strokeLineCap=1))
+
     # Brickmould, then the frame (in its stain photo when stained), lit from the left.
     d.add(Rect(0, 0, (total_w + 3) * scale, (total_h + 1.5) * scale, fillColor=_hex_colour(frame_hex, -25), strokeColor=None))
     if frame_stain is not None:
@@ -675,6 +684,8 @@ def door_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, max
             finish(cursor, door_top, side_w, slab_h, frame_colour if direct else slab_colour, frame_stain if direct else slab_stain)
             if (frame_stain if direct else slab_stain) is None:
                 grain(cursor, door_top, side_w, slab_h, frame_hex if direct else slab_hex)
+            if not direct and slab_stain is None:
+                paint_grain(cursor, door_top, side_w, slab_h)
             side_faces = geometry.get("sidelite_faces")
             side_face = side_faces[index] if isinstance(side_faces, list) and index < len(side_faces) else None
             if isinstance(side_face, dict):
@@ -689,6 +700,7 @@ def door_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, max
         finish(cursor, door_top, slab_w, slab_h, slab_colour, slab_stain)
         if slab_stain is None:
             grain(cursor, door_top, slab_w, slab_h)
+            paint_grain(cursor, door_top, slab_w, slab_h)
         door_glass = geometry.get("door_glass") or {}
         face = geometry.get("face") if isinstance(geometry.get("face"), dict) else None
         if face is not None:
@@ -793,6 +805,19 @@ GRAIN_SHADE_LIGHT = -7  # darker by this much on a light stain
 GRAIN_STROKE_IN = 0.07
 GRAIN_WAVE_IN = 0.5
 GRAIN_WAVE_PERIOD = 9
+# Oak grain under paint on a woodgrain fiberglass skin (same numbers as PaintGrain in DoorDrawing.tsx):
+# lines about every 0.7" broken into streaks, a little stronger than a stain's grain so it reads under paint.
+PAINT_GRAIN_SPACING_IN = 0.7
+PAINT_GRAIN_STROKE_IN = 0.09
+PAINT_GRAIN_SHADE_LIGHT = -12
+PAINT_GRAIN_SHADE_DARK = 10
+# A brushed stainless inlay strip, bottom layer first (INLAY_LAYERS in DoorDrawing.tsx): (hex, opacity,
+# width in inlay widths + extra inches, offset toward the far side in inlay widths + inches). Shadow,
+# edge, brushed body, a dull line on the far side, a bright one toward the light.
+INLAY_LAYERS = [("#000000", 0.2, 1.0, 0.1, 0.0, 0.14), ("#6b7280", 1.0, 1.0, 0.12, 0.0, 0.0), ("#c3c8ce", 1.0, 1.0, 0.0, 0.0, 0.0),
+                ("#8b929a", 1.0, 0.18, 0.0, 0.3, 0.0), ("#f8fafc", 1.0, 0.38, 0.0, -0.16, 0.0)]
+# Under a painted door's drawing (PAINT_COLOUR_NOTE in DoorOpeningCard.tsx).
+PAINT_COLOUR_NOTE = "Paint colour on screen or paper is approximate; Palma's colour chip is the reference."
 # The look learned from competitor renders (same numbers as DoorDrawing.tsx): (offset, hex, opacity).
 GLASS_STOPS = [(0.0, "#cdd3d8"), (0.2, "#eef1f3"), (0.5, "#ffffff"), (0.8, "#eef1f3"), (1.0, "#cdd3d8")]
 GLASS_FROSTED_STOPS = [(0.0, "#dfe3e7"), (0.5, "#f4f6f8"), (1.0, "#dfe3e7")]
@@ -964,6 +989,32 @@ def _grain_lines(width: float) -> list[float]:
         x = (index + 0.5) * width / max(count, 1) + (_hash01(index) - 0.5) * 0.8
         if 0.4 < x < width - 0.4:
             out.append(x)
+    return out
+
+
+def paint_grain_lines(width: float, height: float) -> list[list[tuple[float, float]]]:
+    """The streaks of a woodgrain skin's oak grain, in part inches (paintGrainLines() in DoorDrawing.tsx):
+    each line broken into 3-11" streaks with 1.5-5.5" gaps, wavy."""
+    count = int(width / PAINT_GRAIN_SPACING_IN)
+    out: list[list[tuple[float, float]]] = []
+    for index in range(count):
+        x = (index + 0.5) * width / count + (_hash01(index + 500) - 0.5) * 0.5
+        if not 0.3 < x < width - 0.3:
+            continue
+        y = _hash01(index * 7 + 1) * 6
+        k = 0
+        while y < height:
+            seed = index * 31 + k * 2
+            end = min(height, y + 3 + _hash01(seed) * 8)
+            points, gy = [], y
+            while True:
+                points.append((x + 0.2 * math.sin(gy / 2.6 + index * 1.3) + 0.3 * math.sin(gy / 11 + index), gy))
+                if gy >= end:
+                    break
+                gy = min(end, gy + 1)
+            out.append(points)
+            y = end + 1.5 + _hash01(seed + 1) * 4
+            k += 1
     return out
 
 
@@ -1287,10 +1338,19 @@ def _draw_face(d, elements: list[dict[str, Any]], to_pt, scale: float, slab_w: f
         d.add(Polygon(points, fillColor=colour, fillOpacity=opacity, strokeColor=line_colour, strokeOpacity=line_opacity,
                       strokeWidth=width * scale if line_colour is not None else 0))
 
-    def line(x1: float, y1: float, x2: float, y2: float, stroke, width: float) -> None:
+    def line(x1: float, y1: float, x2: float, y2: float, stroke, width: float, cap: int = 0) -> None:
         (ax, ay), (bx, by) = to_pt(x1, y1), to_pt(x2, y2)
         colour, opacity = stroke
-        d.add(Line(ax, ay, bx, by, strokeColor=colour, strokeOpacity=opacity, strokeWidth=width * scale))
+        d.add(Line(ax, ay, bx, by, strokeColor=colour, strokeOpacity=opacity, strokeWidth=width * scale, strokeLineCap=cap))
+
+    def stainless(x1: float, y1: float, x2: float, y2: float) -> None:
+        """A brushed stainless inlay strip set into the slab (StainlessInlay in DoorDrawing.tsx), ends rounded."""
+        across = abs(y2 - y1) < abs(x2 - x1)
+        size = door_faces.INLAY_IN
+        for hex_, opacity, width, extra, offset, shift in INLAY_LAYERS:
+            o = offset * size + shift
+            dx, dy = (0.0, o) if across else (o, 0.0)
+            line(x1 + dx, y1 + dy, x2 + dx, y2 + dy, (colors.HexColor(hex_), opacity), width * size + extra, cap=1)
 
     for element in elements:
         kind = element.get("t")
@@ -1346,8 +1406,7 @@ def _draw_face(d, elements: list[dict[str, Any]], to_pt, scale: float, slab_w: f
             line(x1 + dx, y1 + dy, x2 + dx, y2 + dy, shine, 0.15)
         elif kind == "i":
             x1, y1, x2, y2 = element["x1"] * slab_w, element["y1"] * slab_h, element["x2"] * slab_w, element["y2"] * slab_h
-            line(x1, y1, x2, y2, (colors.HexColor("#64748b"), 1.0), door_faces.INLAY_IN + 0.15)
-            line(x1, y1, x2, y2, (colors.HexColor("#e2e8f0"), 1.0), door_faces.INLAY_IN)
+            stainless(x1, y1, x2, y2)
         elif kind == "slot":
             x, y = to_pt(element["x"] * slab_w, element["y"] * slab_h + door_faces.SLOT_IN / 2)
             radius = door_faces.SLOT_IN / 2 * scale
@@ -1695,7 +1754,10 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
         body_row: list[Any] = []
         if sketch is not None:
             sketch.hAlign = "CENTER"
-            body_row.append([sketch, Spacer(1, 5), p("Exterior view, for illustration", door_caption)])
+            caption = "Exterior view, for illustration"
+            if (opening.get("drawing") or {}).get("painted"):
+                caption += f"\n{PAINT_COLOUR_NOTE}"
+            body_row.append([sketch, Spacer(1, 5), p(caption, door_caption)])
         body_row.append(detail)
         rows.append(body_row)
         if specs and parts:
@@ -1722,6 +1784,7 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
 
     strip_title = ParagraphStyle("strip_title", parent=h3, fontSize=10, leading=12.5, alignment=TA_CENTER)
     strip_kicker = ParagraphStyle("strip_kicker", parent=door_kicker, alignment=TA_CENTER)
+    strip_layout = ParagraphStyle("strip_layout", parent=small, fontName="Helvetica-Bold", fontSize=8, leading=10, textColor=navy, alignment=TA_CENTER)
     strip_sub = ParagraphStyle("strip_sub", parent=small, fontSize=7.5, leading=9.5, alignment=TA_CENTER)
     strip_price = ParagraphStyle("strip_price", parent=body, fontName="Helvetica-Bold", fontSize=11.5, leading=14, textColor=navy, alignment=TA_CENTER)
 
@@ -1760,15 +1823,17 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
             material = str(door.get("material") or "")
             sub = " · ".join(filter(None, [material[:1].upper() + material[1:], door.get("finish_label")]))
             price = Paragraph(f"{_money(tier.get('subtotal'))} <font size=8 color='{PDF_BRAND['muted']}'>+ {tax_label}</font>", strip_price)
+            # What the layout is, from the drawing itself, so the caption can't disagree with it.
+            layout = str((door.get("drawing") or {}).get("layout_caption") or "")
             box = Table([[label(str(tier.get("name") or "Option"), strip_kicker)], [p(title, strip_title)], [sketch or ""],
-                         [p(sub, strip_sub)], [price]],
-                        colWidths=[cell_w - 8], rowHeights=[14, 28, 2.4 * inch + 6, 22, 20])
+                         [p(layout, strip_layout)], [p(sub, strip_sub)], [price]],
+                        colWidths=[cell_w - 8], rowHeights=[14, 28, 2.4 * inch + 6, 24, 22, 20])
             box.setStyle(TableStyle([
                 ("BOX", (0, 0), (-1, -1), 0.75, line_colour), ("ALIGN", (0, 0), (-1, -1), "CENTER"),
                 ("VALIGN", (0, 0), (-1, -1), "TOP"), ("VALIGN", (0, 1), (0, 1), "MIDDLE"), ("VALIGN", (0, 2), (0, 2), "BOTTOM"),
                 ("LEFTPADDING", (0, 0), (-1, -1), 6), ("RIGHTPADDING", (0, 0), (-1, -1), 6),
                 ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
-                ("TOPPADDING", (0, 0), (0, 0), 8), ("TOPPADDING", (0, 3), (0, 3), 4),
+                ("TOPPADDING", (0, 0), (0, 0), 8), ("TOPPADDING", (0, 3), (0, 3), 4), ("VALIGN", (0, 3), (0, 3), "MIDDLE"),
             ]))
             boxes.append(box)
         rows = [boxes[i:i + columns] + [""] * (columns - len(boxes[i:i + columns])) for i in range(0, len(boxes), columns)]

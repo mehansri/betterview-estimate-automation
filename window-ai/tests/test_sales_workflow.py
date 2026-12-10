@@ -621,6 +621,9 @@ def test_doors_offered_as_options_are_priced_one_at_a_time_and_the_customer_pick
     text = " ".join(page.extract_text() for page in PdfReader(io.BytesIO(pdf.content)).pages)
     assert "Your door options" in text and "Pricing summary" in text
     assert "Option A" in text and "Option B" in text
+    # Each option captioned from its own layout, and the painted doors' colour note.
+    assert text.count('36" door') >= 2
+    assert "Palma's colour chip is the reference" in text
     refused = client.post(f"/api/public/estimates/{token}/accept", json={"name": "Ada", "signature": PNG_SIGNATURE, "accepted_terms": True})
     assert refused.status_code == 422  # must choose an option
     accepted = client.post(f"/api/public/estimates/{token}/accept",

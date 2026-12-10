@@ -375,6 +375,8 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
       transomHeight={value.glass.transom?.height_in ?? catalog.default_transom_height}
       sideliteFaces={(value.glass.sidelites || []).map((part) => (sideliteFace(value.material, part.model, sideliteDrawWidth(value)) ?? sideliteFace("fiberglass", part.model, sideliteDrawWidth(value)) ?? sideliteFace("steel", part.model, sideliteDrawWidth(value)))?.elements ?? null)}
       grain={seen.side?.type === "stained"}
+      // A woodgrain fiberglass skin painted (or white): its oak grain shows through (pipeline.door_drawing paint_grain).
+      paintGrain={value.material === "fiberglass" && Boolean(model) && !model?.smooth && Boolean(seen.side?.type) && seen.side?.type !== "stained"}
       stain={stainKey(seen.side?.type, seen.side?.colour)}
       frameStain={value.material === "steel" && value.colours.frame.mode === "match" ? null : stainKey(seen.frameSide?.type, seen.frameSide?.colour)}
       hingeSide={value.standard.hinge_side}

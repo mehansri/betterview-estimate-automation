@@ -180,7 +180,8 @@ button, input, select, textarea { max-width: 100%; }
 .door-card-body { display: grid; grid-template-columns: 17rem minmax(0, 1fr); break-inside: avoid; }
 .door-card-body-plain { grid-template-columns: minmax(0, 1fr); }
 .door-card-drawing { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.45rem; margin: 0; padding: 1rem 0.75rem 0.8rem; background: var(--estimate-soft, #f8fafc); border-right: 1px solid var(--estimate-line, #e2e8f0); }
-.door-card-drawing figcaption { color: var(--estimate-muted, #64748b); font-size: 0.66rem; }
+.door-card-drawing figcaption { color: var(--estimate-muted, #64748b); font-size: 0.66rem; text-align: center; }
+.door-card-colour-note { display: block; max-width: 14rem; margin-top: 0.2rem; line-height: 1.3; }
 .door-card-configure { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; border: 1px solid transparent; border-radius: 0.6rem; padding: 0.3rem; background: transparent; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s, background 0.15s; }
 .door-card-configure:hover { border-color: var(--estimate-blue, #2563eb); background: #fff; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12); }
 .door-card-configure span { color: var(--estimate-blue, #2563eb); font-size: 0.6rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
@@ -230,6 +231,7 @@ button, input, select, textarea { max-width: 100%; }
 .door-option-tile { display: flex; flex-direction: column; align-items: center; text-align: center; border: 1px solid var(--estimate-line, #e2e8f0); border-radius: 0.5rem; padding: 0.75rem 0.6rem 0.8rem; background: #fff; }
 .door-option-title { color: var(--estimate-navy, #0f172a); font-size: 0.86rem; font-weight: 800; line-height: 1.25; margin-top: 0.2rem; min-height: 2.2em; }
 .door-option-drawing { display: flex; align-items: flex-end; justify-content: center; width: 100%; min-height: 11.5rem; margin-top: 0.5rem; padding: 0.5rem 0; border-radius: 0.4rem; background: var(--estimate-soft, #f8fafc); }
+.door-option-layout { color: var(--estimate-navy, #0f172a); font-size: 0.74rem; font-weight: 600; line-height: 1.3; margin-top: 0.45rem; }
 .door-option-sub { color: var(--estimate-muted, #64748b); font-size: 0.7rem; margin-top: 0.45rem; }
 .door-option-price { margin-top: auto; padding-top: 0.5rem; color: var(--estimate-muted, #64748b); font-size: 0.7rem; }
 .door-option-price strong { color: var(--estimate-navy, #0f172a); font-size: 1rem; font-weight: 800; font-variant-numeric: tabular-nums; }
