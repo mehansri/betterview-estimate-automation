@@ -29,6 +29,8 @@ export type FinishOptions = {
   triple: boolean;
   tri_pane_lami: boolean;
   frost_tint: boolean;
+  /** Safety glass on the whole window: 0, 1 or 2 sides tempered. Windows and bays only; patio door glass already is. */
+  tempered?: number;
   brickmould: boolean;
   wood_jamb: boolean;
   /** A catalog depth name ('5 1/2"'), the patio door's '4 1/2"', or "custom". */
@@ -43,6 +45,19 @@ export type FinishOptions = {
   grille_across?: number;
   grille_down?: number;
 };
+
+/** Window City's book prices tempered glass by the side (p.19). */
+export const TEMPERED_CHOICES = [
+  { id: 0, label: "None" },
+  { id: 1, label: "One side" },
+  { id: 2, label: "Both sides" },
+];
+
+/** A saved `glazing.tempered` as 0, 1 or 2 sides. */
+export function temperedSides(value: unknown): number {
+  const sides = typeof value === "boolean" ? 0 : Number(value);
+  return sides === 1 || sides === 2 ? sides : 0;
+}
 
 /** Grille bars from Window City's price book (p.24), priced per grille square. */
 export const GRILLE_STYLES = [

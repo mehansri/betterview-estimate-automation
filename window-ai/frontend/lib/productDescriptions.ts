@@ -7,7 +7,7 @@ import type {
 } from "@/lib/api";
 import { PRIMED_MAX_IN, type JambProduct } from "@/lib/productOptions";
 import { lockSummary, selectionSummary } from "@/lib/doorPipeline";
-import { fmt, LayoutNode, layoutSummary, sectionLabel, SERIES_LABELS, tryResolveLayout } from "@/lib/windowLayout";
+import { fmt, LayoutNode, layoutSummary, ResolvedSection, sectionLabel, SERIES_LABELS, tryResolveLayout } from "@/lib/windowLayout";
 
 /** 5.5 -> "5 1/2", 4.75 -> "4 3/4" (sixteenths); mirrors descriptions.py _fraction. */
 function fraction(value: number) {
@@ -107,6 +107,9 @@ function windowOptions(spec: Record<string, unknown>) {
   ] as const) {
     if (glazing[key]) options.push(label);
   }
+  const tempered = temperedText(glazing.tempered);
+  // Patio door glass is tempered as standard and never carries the option.
+  if (tempered && !text(spec.type).startsWith("patio_")) options.push(tempered);
   if (glazing.gas) options.push(`${pretty(glazing.gas)} gas`);
   const product: JambProduct = spec.type === "patio_sliding" || spec.type === "patio_swing" ? "patio" : "window";
   for (const accessory of Array.isArray(spec.accessories) ? spec.accessories : []) {
@@ -119,6 +122,18 @@ function windowOptions(spec: Record<string, unknown>) {
   if (grille) options.push(grille);
   if (spec.kick_lock) options.push("Kick lock");
   return options;
+}
+
+/** "Tempered glass (both sides)" -- mirrors services/descriptions.py tempered_text. */
+export function temperedText(value: unknown): string {
+  return ({ "1": "Tempered glass (one side)", "2": "Tempered glass (both sides)" } as Record<string, string>)[text(value)] || "";
+}
+
+/** A section's own tempered glass, "" when it is the same as the whole unit's. */
+function sectionTempered(node: { glazing?: Record<string, unknown> }, spec: Record<string, unknown>): string {
+  const whole = (spec.glazing as Record<string, unknown> | undefined)?.tempered;
+  const own = node.glazing?.tempered;
+  return text(own) === text(whole) ? "" : temperedText(own);
 }
 
 const GRILLE_STYLE_LABELS: Record<string, string> = {
@@ -136,19 +151,27 @@ export function grilleText(grilles: unknown): string {
   return `${label} grilles ${grid}, ${String(value.colour || "white").toLowerCase()}`;
 }
 
+/** "Fixed 60 x 20 tempered glass (both sides), Casement 30 x 40" */
+function sectionList(sections: ResolvedSection[], spec: Record<string, unknown>): string {
+  return sections.map((section) => {
+    const tempered = sectionTempered(section.node, spec).toLocaleLowerCase();
+    return `${sectionLabel(section.node)} ${fmt(section.width)} x ${fmt(section.height)}${tempered ? ` ${tempered}` : ""}`;
+  }).join(", ");
+}
+
 /** Mirrors services/descriptions.py unit_description (the estimate compares both). */
 function unitParts(spec: Record<string, unknown>): string[] {
   const label = SERIES_LABELS[text(spec.series) || "classic"] || "Window";
   const { resolved } = tryResolveLayout(spec.layout as LayoutNode | undefined, spec.width, spec.height);
   if (!resolved) return [`${label} window`, size(spec)];
   if (resolved.sections.length === 1) {
-    return [`${label} ${sectionLabel(resolved.sections[0].node).toLocaleLowerCase()} window`, size(spec)];
+    return [`${label} ${sectionLabel(resolved.sections[0].node).toLocaleLowerCase()} window`, size(spec), sectionTempered(resolved.sections[0].node, spec)];
   }
   return [
     `${label} ${resolved.sections.length}-section window unit`,
     size(spec),
     layoutSummary(resolved),
-    `Sections: ${resolved.sections.map((section) => `${sectionLabel(section.node)} ${fmt(section.width)} x ${fmt(section.height)}`).join(", ")}`,
+    `Sections: ${sectionList(resolved.sections, spec)}`,
   ];
 }
 
@@ -165,7 +188,7 @@ function bayParts(spec: Record<string, unknown>): string[] {
   return [
     `${label} ${kind} window, ${resolved.sections.length} lites`,
     size(spec),
-    `Lites: ${resolved.sections.map((section) => `${sectionLabel(section.node)} ${fmt(section.width)} x ${fmt(section.height)}`).join(", ")}`,
+    `Lites: ${sectionList(resolved.sections, spec)}`,
     spec.head_seat ? `Head & seat: ${text(spec.head_seat)}` : "",
   ];
 }

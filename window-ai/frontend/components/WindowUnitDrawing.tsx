@@ -299,6 +299,9 @@ export default function WindowUnitDrawing({
                 <text x={box.x + u * 3.2} y={box.y + u * 3.2 + font * 0.32} fontSize={font * 0.85} textAnchor="middle" fill={selected ? "#ffffff" : INK} fontWeight={700}>{section.index}</text>
               </g>
             ) : null}
+            {Number(section.node.glazing?.tempered) > 0 && size > 120 ? (
+              <text x={glass.x + glass.w - u * 1.2} y={glass.y + font} fontSize={font * 0.7} fill={INK} textAnchor="end" fontWeight={600}>{glass.w > font * 3.4 + u * 6 ? "Tempered" : "T"}</text>
+            ) : null}
             {showSectionSizes && box.w > u * 14 ? (
               <text x={section.x + section.width / 2} y={box.y + box.h - u * 2} fontSize={font * 0.8} fill={INK} textAnchor="middle" fontWeight={500}>{fmtInches(section.width)} × {fmtInches(section.height)}</text>
             ) : null}

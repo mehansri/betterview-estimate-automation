@@ -168,6 +168,23 @@ def _glazing(text: str) -> dict[str, Any]:
     return glazing
 
 
+def _tempered(text: str, warnings: list[str], tag: str) -> int:
+    """Sides of a window tempered, from "Tempered interior pane" / "exterior pane".
+
+    That is how Window City words it on patio doors (order 125401043 item 11);
+    no window order with tempered glass has been seen yet, so anything else
+    that mentions it is left for the rep. Patio doors are always tempered and
+    never come through here.
+    """
+    lowered = text.lower()
+    if "tempered" not in lowered:
+        return 0
+    sides = len(set(re.findall(r"tempered\s+(interior|exterior)\s+pane", lowered)))
+    if not sides:
+        warnings.append(f"Item {tag}: the order mentions tempered glass; choose one or both sides by hand")
+    return sides
+
+
 def _accessories(text: str, *, patio: bool, warnings: list[str], tag: str) -> list[dict[str, Any]]:
     accessories: list[dict[str, Any]] = []
     if re.search(r"-brickmould\b", text):
@@ -312,7 +329,12 @@ def _window_line(item: Item, sections: list[Item], warnings: list[str]) -> dict[
 
     notes: list[str] = []
     if mulled:
-        children = [_leaf_from_section(s, warnings) for s in sorted(sections, key=lambda s: float(s.number))]
+        children = []
+        for section in sorted(sections, key=lambda s: float(s.number)):
+            leaf = _leaf_from_section(section, warnings)
+            if tempered := _tempered(section.text, warnings, section.number):
+                leaf["glazing"] = {"tempered": tempered}
+            children.append(leaf)
         if not children:
             children = _ops_from_config(item.config)
             if children:
@@ -358,6 +380,13 @@ def _window_line(item: Item, sections: list[Item], warnings: list[str]) -> dict[
     else:
         tree = _leaf_from_section(item, warnings)
 
+    glass_text = text if not mulled else "\n".join([text, *(s.text for s in sections)])
+    glazing = _glazing(glass_text)
+    # A mulled unit's sections carry their own tempered glass.
+    if not mulled and (tempered := _tempered(text, warnings, item.number)):
+        glazing["tempered"] = tempered
+    elif mulled and not sections and "tempered" in text.lower():
+        warnings.append(f"Item {item.number}: the order mentions tempered glass; choose the sections by hand")
     colour_ext, colour_int = _colours(text)
     spec = {
         "type": "unit",
@@ -367,7 +396,7 @@ def _window_line(item: Item, sections: list[Item], warnings: list[str]) -> dict[
         "qty": item.qty,
         "colour_ext": colour_ext,
         "colour_int": colour_int,
-        "glazing": _glazing(text if not mulled else "\n".join([text, *(s.text for s in sections)])),
+        "glazing": glazing,
         "accessories": _accessories(text, patio=False, warnings=warnings, tag=item.number),
         "layout": tree,
     }

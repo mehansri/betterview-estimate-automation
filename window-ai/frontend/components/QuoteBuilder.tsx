@@ -62,6 +62,8 @@ import {
   jambLabel,
   primedMaxIn,
   specExteriorColour,
+  TEMPERED_CHOICES,
+  temperedSides,
   withColourRules,
 } from "@/lib/productOptions";
 import { bayProblem, DEFAULT_BAY, headSeatFor } from "@/lib/bayLayout";
@@ -94,6 +96,7 @@ type Draft = {
   triple: boolean;
   tri_pane_lami: boolean;
   frost_tint: boolean;
+  tempered: number;
   brickmould: boolean;
   wood_jamb: boolean;
   jamb_depth: string;
@@ -159,6 +162,7 @@ function emptyDraft(style = "WC-100", type: QuoteLineType = "unit"): Draft {
     triple: false,
     tri_pane_lami: false,
     frost_tint: false,
+    tempered: 0,
     brickmould: false,
     // Every new line item starts with a primed wood jamb, 5 1/2" on windows and
     // 4 1/2" on patio doors; reps change the depth for non-standard walls, leave
@@ -334,6 +338,7 @@ function draftFromSpec(spec: QuoteLineInput, catalog: QuoteCatalog): Draft {
     triple: Boolean(glazing.triple),
     tri_pane_lami: Boolean(glazing.tri_pane_lami),
     frost_tint: Boolean(glazing.frost_tint),
+    tempered: temperedSides(glazing.tempered),
     brickmould: accessories.some((item) => String(item.kind || "") === "brickmould"),
     ...jamb,
     ...grilleFields(raw.grilles ?? source.grilles),
@@ -384,6 +389,7 @@ function glazingOf(draft: Draft) {
     triple: draft.triple,
     tri_pane_lami: draft.tri_pane_lami,
     frost_tint: draft.frost_tint,
+    ...(draft.tempered ? { tempered: draft.tempered } : {}),
   };
 }
 
@@ -558,7 +564,11 @@ const DRAFT_ACCESSORY_KINDS = new Set(["brickmould", "wood_jamb"]);
  */
 function applyDraftOptions(spec: QuoteLineInput, draft: Draft, catalog: QuoteCatalog | null): QuoteLineInput {
   const raw = recordValue(spec);
-  const glazing = glazingOf(draft);
+  // Safety glass belongs to the opening (beside a tub, a door), so each line keeps its own.
+  const glazingFor = (value: unknown) => {
+    const tempered = temperedSides(recordValue(recordValue(value).glazing).tempered);
+    return { ...glazingOf({ ...draft, tempered }) };
+  };
   const colours = { colour_ext: draft.colour_ext, colour_int: draft.colour_int || "white" };
   const accessories = draftAccessories(draft, catalog);
   const withoutDraftAccessories = (items: unknown) =>
@@ -567,7 +577,7 @@ function applyDraftOptions(spec: QuoteLineInput, draft: Draft, catalog: QuoteCat
     const lite = recordValue(value);
     const { grilles: _previousGrilles, ...rest } = lite;
     void _previousGrilles;
-    const next: Record<string, unknown> = { ...rest, ...colours, glazing: { ...glazing }, ...grillesOf(draft) };
+    const next: Record<string, unknown> = { ...rest, ...colours, glazing: glazingFor(lite), ...grillesOf(draft) };
     if (withAccessories) next.accessories = [...withoutDraftAccessories(lite.accessories), ...accessories.map((item) => ({ ...item }))];
     return next;
   };
@@ -591,7 +601,7 @@ function applyDraftOptions(spec: QuoteLineInput, draft: Draft, catalog: QuoteCat
       if (raw.layout) {
         const { grilles: _previousGrilles, ...bay } = raw;
         void _previousGrilles;
-        return { ...bay, type: "bay_bow", ...colours, glazing: { ...glazing }, ...grillesOf(draft), accessories: bayAccessories } as QuoteLineInput;
+        return { ...bay, type: "bay_bow", ...colours, glazing: glazingFor(raw), ...grillesOf(draft), accessories: bayAccessories } as QuoteLineInput;
       }
       return { ...spec, lites: Array.isArray(raw.lites) ? raw.lites.map((lite) => applyToWindow(lite, false)) : raw.lites };
     }
@@ -1016,7 +1026,7 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
     const confirmed = window.confirm(
       `Apply ${editMode ? "this window's" : "the current"} options to all ${lines.length} line${lines.length === 1 ? "" : "s"}?\n\n` +
         `Colour: ${draft.colour_ext}${draft.colour_int === "black" ? " in / black out" : ""}\nGlazing: ${glazingSummary}\nTrim: ${accessorySummary}\n\n` +
-        "Each line keeps its type, style, size, quantity and location. Patio doors take the colour and the glazing they support; bays take the wood jamb."
+        "Each line keeps its type, style, size, quantity, location and tempered glass. Patio doors take the colour and the glazing they support; bays take the wood jamb."
     );
     if (!confirmed) return;
     setLines((current) => current.map((line) => {
@@ -1521,6 +1531,7 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
                 <Toggle label="Triple pane" value={draft.triple} onChange={(value) => update("triple", value)} />
                 <Toggle label="Tri-pane laminated" value={draft.tri_pane_lami} onChange={(value) => update("tri_pane_lami", value)} />
                 <Toggle label="Frost / tint" value={draft.frost_tint} onChange={(value) => update("frost_tint", value)} />
+                <Field label="Tempered (safety) glass"><select className="input" value={draft.tempered} onChange={(e) => update("tempered", Number(e.target.value))}>{TEMPERED_CHOICES.map((choice) => <option key={choice.id} value={choice.id}>{choice.label}</option>)}</select></Field>
                 <Field label="Gas"><select className="input" value={draft.gas} onChange={(e) => update("gas", e.target.value)}>{GAS.map((gas) => <option key={gas} value={gas}>{gas}</option>)}</select></Field>
               </div>
             </div>

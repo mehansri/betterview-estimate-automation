@@ -164,6 +164,7 @@ export default function WindowConfigurator({ catalog, value, onChange, colours, 
           editor={editor}
           operations={seriesOps}
           colour={value.colour_ext}
+          wholeTempered={value.tempered}
           seriesNote={series ? `${series.label} offers ${Array.from(seriesOps).map((op) => OPERATION_LABELS[op].toLowerCase()).join(", ")}.` : ""}
           tools={(
             <div>
@@ -207,6 +208,9 @@ export default function WindowConfigurator({ catalog, value, onChange, colours, 
             { key: "tri_pane_lami", label: "Tri-pane laminated" },
             { key: "frost_tint", label: "Frost / tint (whole unit)" },
           ]}
+          tempered={leafCount(value.layout) > 1
+            ? "On every section, priced by the square foot. To temper only some sections, such as the one beside a tub, pick them under Sections instead."
+            : "Priced by the square foot. Needed where code asks for safety glass, such as beside a tub, a shower or a door."}
           interiorUnavailable={interiorUnavailable}
           lead={(
             <div>

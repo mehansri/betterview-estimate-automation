@@ -166,3 +166,23 @@ def test_import_route_returns_estimate_lines_that_price_like_the_order(tmp_path,
     refused = client.post("/api/order-checklist/import",
                           files={"file": ("order.pdf", b"not a pdf", "application/pdf")})
     assert refused.status_code == 422
+
+
+def test_tempered_panes_come_across_on_windows() -> None:
+    """Window City names each tempered pane, as on the patio door (item 11)."""
+    start = TEXT.index("1 1 Laundry")
+    pane = TEXT.index("-Low E 180 Glass  interior pane LOE", start)
+    inside = TEXT[:pane] + TEXT[pane:].replace("Glass  interior pane", "glass -, Tempered interior pane", 1)
+    line = _by_tag(lines_from_text(inside), "1")
+    assert line["spec"]["glazing"] == {**TRIPLE_90_5, "tempered": 1}
+    assert "glazing" not in line["spec"]["layout"]
+
+    both = inside[:pane] + inside[pane:].replace("Glass  exterior pane", "glass -, Tempered exterior pane", 1)
+    assert _by_tag(lines_from_text(both), "1")["spec"]["glazing"]["tempered"] == 2
+
+    # One section of a mulled unit.
+    section = TEXT.index("18.2 1 Master")
+    pane = TEXT.index("Glass  interior pane", section)
+    mulled = TEXT[:pane] + "glass -, Tempered interior pane" + TEXT[pane + len("Glass  interior pane"):]
+    children = _by_tag(lines_from_text(mulled), "18")["spec"]["layout"]["children"]
+    assert [child.get("glazing") for child in children] == [None, {"tempered": 1}]

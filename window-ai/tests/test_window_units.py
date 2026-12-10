@@ -463,3 +463,47 @@ def test_option_window_groups_save_price_and_bake_through_the_api(tmp_path, monk
     specs = {line["id"]: line["spec"] for line in body["estimate"]["windows"]}
     assert specs["w1"]["style"] == "WC-100" and specs["w1"]["colour_ext"] == "black"
     assert specs["w2"]["style"] == "HC-101" and specs["w2"]["colour_ext"] == "white"
+
+
+def test_tempered_glass_is_priced_per_square_foot_from_the_book() -> None:
+    """Book p.19: $12/sqft one side, $24 two sides, six square feet minimum."""
+    cfg = load_config()
+
+    def tempered(width, height, sides, tree=None):
+        glazing = {**DOUBLE, "tempered": sides}
+        comps = price_unit({**unit(width, height, tree or leaf("fixed"), glazing), "accessories": []}, cfg, [])
+        return [c for c in comps if "Tempered" in c.label]
+
+    assert tempered(30, 60, 0) == []
+    assert [(c.label, c.amount, c.dealer(cfg)) for c in tempered(30, 60, 1)] == [("Tempered glass (1 side)", 150.0, 115.5)]
+    assert [(c.label, c.amount, c.dealer(cfg)) for c in tempered(30, 60, "2")] == [("Tempered glass (2 sides)", 300.0, 231.0)]
+    assert tempered(20, 24, 1)[0].amount == 72.0  # under the 6 sqft minimum
+    assert tempered(30, 41, 1)[0].amount == 108.0  # 8.5 sqft bills as 9
+    # Nothing else on the window moves, and its energy rating stands.
+    assert energy_rating("WC-100", {**DOUBLE, "tempered": 2}) == energy_rating("WC-100", DOUBLE)
+    for wrong in (True, "yes", 3):
+        with pytest.raises(CatalogError, match="1 or 2 sides"):
+            tempered(30, 60, wrong)
+
+
+def test_tempered_glass_on_one_section_charges_that_section_only() -> None:
+    from services.customer_estimates import apply_tier
+    from services.descriptions import window_description
+
+    tree = {"split": "rows", "sizes": [40, 20], "children": [
+        leaf("casement", "left"), {"op": "fixed", "glazing": {"tempered": 2}}]}
+    spec = unit(60, 60, tree)
+    comps = [c for c in price_unit(spec, load_config(), []) if "Tempered" in c.label]
+    assert [c.label for c in comps] == ["S2 Fixed: Tempered glass (2 sides)"]
+    text = window_description(spec)
+    assert "Casement (left) 60 x 40, Fixed 60 x 20 tempered glass (both sides)" in text
+    # A glass upgrade across the estimate keeps the safety glass.
+    fits = {**spec, "layout": {**tree, "children": [leaf("fixed"), tree["children"][1]]}}
+    upgraded = apply_tier([{"spec": fits}], {"window_overrides": {"glazing": {"triple": True}}})[0]["spec"]
+    assert upgraded["layout"]["children"][1]["glazing"] == {"tempered": 2, "triple": True}
+    whole = window_description(unit(60, 60, tree, {**DOUBLE, "tempered": 2}))
+    assert whole.count("empered") == 1 and "Tempered glass (both sides)" in whole
+    alone = window_description(unit(30, 60, {"op": "fixed", "glazing": {"tempered": 1}}))
+    assert "Tempered glass (one side)" in alone
+    # Patio door glass is tempered already.
+    assert "Tempered" not in window_description({"type": "patio_sliding", "nominal_ft": 6, "glazing": {"tempered": 2}})

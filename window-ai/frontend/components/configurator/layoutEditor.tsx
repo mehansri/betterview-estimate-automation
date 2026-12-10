@@ -3,7 +3,8 @@
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import type { NumericInputValue } from "@/lib/numericInput";
 import WindowUnitDrawing from "@/components/WindowUnitDrawing";
-import { OptionCard, SectionTitle } from "@/components/configurator/parts";
+import { ChipGroup, OptionCard, SectionTitle } from "@/components/configurator/parts";
+import { TEMPERED_CHOICES, temperedSides } from "@/lib/productOptions";
 import {
   DivisionSize,
   dragJoint,
@@ -106,6 +107,18 @@ export function useLayoutEditor<V extends LayoutValue>(value: V, onChange: (patc
     setLayout(next, true);
   }
 
+  /** Tempered (safety) glass in the selected sections: 1 or 2 sides, 0 for the window's own setting. */
+  function setTempered(sides: number) {
+    let next = value.layout;
+    for (const section of selectedSections) {
+      const glazing = { ...(section.node.glazing || {}) };
+      if (sides) glazing.tempered = sides;
+      else delete glazing.tempered;
+      next = updateLeaf(next, section.path, { glazing: Object.keys(glazing).length ? glazing : undefined });
+    }
+    setLayout(next, true);
+  }
+
   // Inch divisions keep their proportions when the overall size changes.
   function resize(axis: "cols" | "rows", next: NumericInputValue) {
     const previous = Number(axis === "cols" ? value.width : value.height);
@@ -127,7 +140,7 @@ export function useLayoutEditor<V extends LayoutValue>(value: V, onChange: (patc
     }
   }
 
-  return { layout, resolved, error, selected, setSelected, selectedSections, primary, setLayout, select, applyLeaf, toggleFrost, resize, onJointDrag, dragLabel };
+  return { layout, resolved, error, selected, setSelected, selectedSections, primary, setLayout, select, applyLeaf, toggleFrost, setTempered, resize, onJointDrag, dragLabel };
 }
 
 export type LayoutEditor = ReturnType<typeof useLayoutEditor>;
@@ -156,8 +169,12 @@ export function PresetGrid({ groups, activeId, colour, onPick }: { groups: Array
 }
 
 /** Which section is selected, and the product palette for it. */
-export function SectionPalette({ editor, operations, colour, seriesNote, tools, frost = true, noun = "section" }: { editor: LayoutEditor; operations: Set<WindowOperation>; colour: string; seriesNote?: string; tools?: ReactNode; frost?: boolean; noun?: string }) {
+export function SectionPalette({ editor, operations, colour, seriesNote, tools, frost = true, wholeTempered = 0, noun = "section" }: { editor: LayoutEditor; operations: Set<WindowOperation>; colour: string; seriesNote?: string; tools?: ReactNode; frost?: boolean; /** Sides tempered on the whole window, from Glass & finish. */ wholeTempered?: number; noun?: string }) {
   const { resolved, selectedSections, primary } = editor;
+  const tempered = selectedSections.map((section) => temperedSides(section.node.glazing?.tempered));
+  const whole = TEMPERED_CHOICES.find((choice) => choice.id && choice.id === wholeTempered);
+  // A window of one section has its choice under Glass & finish.
+  const showTempered = (resolved?.sections.length || 0) > 1 || tempered.some(Boolean);
   return (
     <div className="space-y-5">
       <div className="rounded-xl bg-brand-50/70 px-4 py-3 text-sm text-brand-900">
@@ -192,6 +209,18 @@ export function SectionPalette({ editor, operations, colour, seriesNote, tools, 
           <input type="checkbox" className="h-4 w-4" checked={selectedSections.length > 0 && selectedSections.every((s) => s.node.glazing?.frost_tint)} onChange={(event) => editor.toggleFrost(event.target.checked)} />
           <span><b>Frosted / tinted glass</b> in the selected {noun}{selectedSections.length > 1 ? "s" : ""} only — for bathrooms and privacy.</span>
         </label>
+      ) : null}
+
+      {showTempered ? (
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+          <ChipGroup
+            label="Tempered (safety) glass"
+            options={whole ? [{ id: 0, label: `Like the whole window (${whole.label.toLowerCase()})` }, ...TEMPERED_CHOICES.slice(1)] : TEMPERED_CHOICES}
+            value={tempered.length && tempered.every((sides) => sides === tempered[0]) ? tempered[0] : -1}
+            onChange={editor.setTempered}
+          />
+          <p className="mt-2 text-[11px] text-slate-500">In the selected {noun}{selectedSections.length > 1 ? "s" : ""} only, priced by the square foot — for glass beside a tub, a shower or a door.</p>
+        </div>
       ) : null}
     </div>
   );

@@ -57,6 +57,10 @@ def _window_options(spec: dict[str, Any]) -> list[str]:
     )
     if isinstance(glazing, dict):
         options.extend(label for key, label in labels if glazing.get(key))
+        tempered = tempered_text(glazing.get("tempered"))
+        # Patio door glass is tempered as standard and never carries the option.
+        if tempered and not str(spec.get("type") or "").startswith("patio_"):
+            options.append(tempered)
         gas = _pretty(glazing.get("gas"))
         if gas:
             options.append(f"{gas.title()} gas")
@@ -72,6 +76,32 @@ def _window_options(spec: dict[str, Any]) -> list[str]:
     if spec.get("kick_lock"):
         options.append("Kick lock")
     return options
+
+
+def tempered_text(value: Any) -> str:
+    """'Tempered glass (both sides)' -- mirrors temperedText() in the frontend."""
+    return {"1": "Tempered glass (one side)", "2": "Tempered glass (both sides)"}.get(_text(value), "")
+
+
+def _section_tempered(node: dict[str, Any], whole: Any) -> str:
+    """A section's own tempered glass, '' when it is the same as the whole unit's."""
+    glazing = node.get("glazing")
+    own = glazing.get("tempered") if isinstance(glazing, dict) else None
+    return "" if _text(own) == _text(whole) else tempered_text(own)
+
+
+def _section_parts(sections: list[Any], spec: dict[str, Any]) -> str:
+    """'Fixed 60 x 20 tempered glass (both sides), Casement 30 x 40'."""
+    from services.windowcity import layout
+
+    glazing = spec.get("glazing")
+    whole = glazing.get("tempered") if isinstance(glazing, dict) else None
+    parts = []
+    for sec in sections:
+        tempered = _section_tempered(sec.node, whole).lower()
+        parts.append(f"{layout.section_label(sec)} {_num(sec.width)} x {_num(sec.height)}"
+                     + (f" {tempered}" if tempered else ""))
+    return ", ".join(parts)
 
 
 GRILLE_STYLE_LABELS = {"colonial": "Colonial", "georgian": "Georgian", "pencil": "Pencil", "sdl": "Simulated divided lite",
@@ -171,15 +201,15 @@ def unit_description(spec: dict[str, Any], common: list[str]) -> str:
     count = len(resolved.sections)
     if count == 1:
         head = f"{label} {layout.section_label(resolved.sections[0]).lower()} window"
-        parts = [head, _size(spec)]
+        glazing = spec.get("glazing")
+        whole = glazing.get("tempered") if isinstance(glazing, dict) else None
+        parts = [head, _size(spec), _section_tempered(resolved.sections[0].node, whole)]
     else:
         parts = [
             f"{label} {count}-section window unit",
             _size(spec),
             layout.summary(spec.get("layout"), resolved.width, resolved.height),
-            "Sections: " + ", ".join(
-                f"{layout.section_label(sec)} {_num(sec.width)} x {_num(sec.height)}"
-                for sec in resolved.sections),
+            "Sections: " + _section_parts(resolved.sections, spec),
         ]
     return _join([*parts, *common])
 
@@ -198,8 +228,7 @@ def bay_description(spec: dict[str, Any], common: list[str]) -> str:
     return _join([
         f"{series.get('label', 'Window')} {kind.lower()} window, {len(resolved.sections)} lites",
         _size(spec),
-        "Lites: " + ", ".join(
-            f"{layout.section_label(sec)} {_num(sec.width)} x {_num(sec.height)}" for sec in resolved.sections),
+        "Lites: " + _section_parts(resolved.sections, spec),
         _text(spec.get("head_seat")) and f"Head & seat: {_text(spec.get('head_seat'))}",
         *common,
     ])

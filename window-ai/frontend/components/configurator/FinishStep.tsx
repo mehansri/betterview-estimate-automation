@@ -20,6 +20,8 @@ import {
   jambLabel,
   JambProduct,
   primedMaxIn,
+  TEMPERED_CHOICES,
+  temperedSides,
   withColourRules,
 } from "@/lib/productOptions";
 import { fmtInches } from "@/lib/windowLayout";
@@ -48,6 +50,8 @@ type Props = {
   jambProduct?: JambProduct;
   /** Offer grilles (windows and bays); the grid applies to every section. */
   grilles?: boolean;
+  /** Offer tempered (safety) glass on the whole window; says what the choice covers. */
+  tempered?: ReactNode;
 };
 
 function Swatch({ colour, active, onClick, disabled, title }: { colour: string; active: boolean; onClick: () => void; disabled?: boolean; title?: string }) {
@@ -61,7 +65,7 @@ function Swatch({ colour, active, onClick, disabled, title }: { colour: string; 
 }
 
 /** Glass & finish: the same colours, glass and trim fields, in the same order, for every product. */
-export default function FinishStep({ catalog, value, onChange, colours, glass, unavailableGlass = {}, gases, flags, interiorUnavailable, lead, brickmould, extraTrim, glassNote, jambProduct = "window", grilles = false }: Props) {
+export default function FinishStep({ catalog, value, onChange, colours, glass, unavailableGlass = {}, gases, flags, interiorUnavailable, lead, brickmould, extraTrim, glassNote, jambProduct = "window", grilles = false, tempered }: Props) {
   const set = (patch: Partial<FinishOptions>) => onChange(withColourRules(value, patch));
   const current = activeGlass(glass, value);
   const depths = jambDepthOptions(catalog, jambProduct);
@@ -124,6 +128,12 @@ export default function FinishStep({ catalog, value, onChange, colours, glass, u
             <label key={flag.key} className="flex items-center gap-2"><input type="checkbox" checked={Boolean(value[flag.key])} onChange={(e) => set({ [flag.key]: e.target.checked } as Partial<FinishOptions>)} />{flag.label}</label>
           ))}
         </div>
+        {tempered ? (
+          <div className="mt-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <ChipGroup label="Tempered (safety) glass" options={TEMPERED_CHOICES} value={temperedSides(value.tempered)} onChange={(sides) => set({ tempered: sides })} />
+            <p className="mt-2 text-[11px] text-slate-500">{tempered}</p>
+          </div>
+        ) : null}
         {glassNote}
       </div>
 

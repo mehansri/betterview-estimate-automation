@@ -98,6 +98,32 @@ GRILLE_STYLES = {
 }
 
 
+TEMPERED_ROWS = {1: "Tempered 1 side", 2: "Tempered 2 sides"}
+
+
+def tempered_sides(value) -> int:
+    """How many sides of a window's glass are tempered: 0, 1 or 2.
+
+    The book prices one side and two sides differently, so a bare yes is
+    refused rather than guessed at.
+    """
+    if value is None or value is False or value in ("", 0, "0"):
+        return 0
+    if value is not True and str(value).strip() in ("1", "2"):
+        return int(str(value).strip())
+    raise CatalogError(f"tempered glass must be 1 or 2 sides, not {value!r}")
+
+
+def tempered_rate(sides: int) -> float:
+    """List price per sqft of tempered glass (book p.19); the book's minimum
+    charge is exactly six square feet of it, like every other glass option."""
+    row = next((r for r in load("options")["glass_options"]
+                if r["name"] == TEMPERED_ROWS[sides]), None)
+    if row is None:
+        raise CatalogError(f"no price for {TEMPERED_ROWS[sides].lower()}")
+    return float(row["per_sqft_over_6"])
+
+
 def grille_rate(style: str, colour: str = "white", size: str | None = None) -> tuple[float, str]:
     """List price per grille square (one pane of the grid), book p.24.
 

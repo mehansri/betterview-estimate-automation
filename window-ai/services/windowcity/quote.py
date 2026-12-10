@@ -9,7 +9,8 @@ Spec shape (JSON):
     {"type": "window", "style": "WC-100", "width": 30, "height": 60, "qty": 2,
      "colour_ext": "white", "colour_int": "white",
      "glazing": {"loe180": true, "i89": false, "gas": "argon",
-                  "triple": false, "tri_pane_lami": false, "frost_tint": false},
+                  "triple": false, "tri_pane_lami": false, "frost_tint": false,
+                  "tempered": 0},                # safety glass: 0, 1 or 2 sides
      "adders": ["egress"],                       # per-style $ notes
      "accessories": [{"kind": "brickmould", "name": "1\" brickmould (classic)"},
                       {"kind": "pvc_jamb", "name": "3 3/8\""}],
@@ -194,6 +195,14 @@ def price_window(line: dict, cfg: dict, warnings: list[str],
         comps.append(Component("Tri-pane (1 side laminated)", cell("tri_pane_lami")))
     if gl.get("frost_tint"):
         comps.append(Component("Frost or tint", cell("frost_or_tint")))
+    sides = catalog.tempered_sides(gl.get("tempered"))
+    if sides:
+        # Book p.19 prices it per sqft with a 6 sqft minimum, stepping a whole
+        # foot at a time up to 12 sqft like the other glass columns.
+        area = billed if over12 is not None else tier["max_sqft"]
+        comps.append(Component(
+            f"Tempered glass ({'1 side' if sides == 1 else '2 sides'})",
+            catalog.tempered_rate(sides) * area))
 
     # Past ~35 sqft the sealed unit needs 6mm glass; Cantor bills it at
     # $8.00/sqft list (calibrated from order 125401135: 72x72 = 36 sqft ->

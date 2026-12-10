@@ -137,6 +137,7 @@ export default function BayConfigurator({ catalog, value, onChange, colours, pri
           editor={editor}
           operations={seriesOps}
           colour={value.colour_ext}
+          wholeTempered={value.tempered}
           noun="lite"
           seriesNote={series ? `${series.label} offers ${Array.from(seriesOps).map((op) => OPERATION_LABELS[op].toLowerCase()).join(", ")}.` : ""}
           tools={(
@@ -179,6 +180,7 @@ export default function BayConfigurator({ catalog, value, onChange, colours, pri
             { key: "tri_pane_lami", label: "Tri-pane laminated" },
             { key: "frost_tint", label: "Frost / tint (all lites)" },
           ]}
+          tempered="On every lite, priced by the square foot. To temper only some lites, pick them under Lites instead."
           interiorUnavailable={interiorUnavailable}
           grilles
           lead={(
