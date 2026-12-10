@@ -310,6 +310,20 @@ PULL_BAR_LOCK_BLOCKS = (
 )
 PULL_BAR_DUMMY_BLOCK = "with_dummy_handle_for_inactive_panel"
 
+
+def takes_astragal_lock(spec: dict[str, Any]) -> bool:
+    """A double door with a multipoint lock (on a handle set or a pull bar): its second,
+    everyday-closed door is held by the FERCO astragal mortise lock. Mirrors
+    astragalLockApplies() in frontend/lib/doorPipeline.ts."""
+    layout = CONFIG_BY_KEY.get(spec.get("configuration") or "", {})
+    standard = spec.get("standard") or {}
+    if layout.get("doors") != 2:
+        return False
+    if standard.get("lock") == "pull_bar":
+        return (standard.get("pull_bar") or {}).get("block") in PULL_BAR_LOCK_BLOCKS[:2]
+    return standard.get("lock") == "multipoint"
+
+
 SCREENS = {
     "none": None,
     "white": "White RETRACTABLE Screen*",
@@ -1861,15 +1875,22 @@ def quote_pipeline(spec: dict[str, Any], config: dict[str, Any]) -> dict[str, An
             quote.items[-1]["lock_upgrade"] = True
             if chosen:
                 quote.items[-1]["customer_description"] = f"{chosen} dummy handle — inactive leaf"
+        elif doors == 2:
+            quote.notes.append(
+                f"{standard['handle_row']['label']}: Palma's book has no dummy price for the second door. "
+                "Confirm its handle with Palma and add it."
+            )
     elif lock == "pull_bar":
         pull = standard["pull"]
         record = pull["record"]
         choice = {key: record[key] for key in ("style", "length_in", "finish", "shape")}
         quote.add_pull_bar({**choice, "block": record["block"]})
+        bar_name = f"{record['style'].title()} {record['length_in']}\" {record['finish_label']} {record['shape']}"
         _suffix_last(quote, "active leaf")
         if doors == 2:
             quote.add_pull_bar({**choice, "block": PULL_BAR_DUMMY_BLOCK})
             _suffix_last(quote, "inactive leaf")
+            quote.items[-1]["customer_description"] = f"{bar_name} dummy pull bar — inactive leaf"
     else:
         quote.add("Multipoint", "Double-bore lock prep (hardware by others)", 0, 1, None)
     if lock == "double_bore" or (lock == "pull_bar" and standard["pull"]["block"] == "with_roller_latches_and_deadbolt_bore"):
@@ -1914,6 +1935,12 @@ def quote_pipeline(spec: dict[str, Any], config: dict[str, Any]) -> dict[str, An
         quote.add_option({"category": "screens", "item": item, "qty": qty, "row": "Extras 1"})
     if extras.get("astragal_lock"):
         quote.add_option({"category": "ferco_multi_point_locks_handles", "item": "Ferco Mortise Astragal Lock", "column": "active", "row": "Multipoint"})
+        quote.items[-1]["customer_description"] = "Astragal mortise lock — inactive leaf"
+    elif takes_astragal_lock(pipe):
+        quote.notes.append(
+            "Double door priced without the astragal mortise lock, which locks the second door. "
+            "Tick it under Extras unless Palma says otherwise."
+        )
     if plan.get("fire_rating"):
         try:
             quote.add_option({"category": "fire_rating", "item": "20 min. Fire Rating", "qty": doors, "row": "Upcharge Option"})
@@ -2149,6 +2176,26 @@ def _glass_choice(part: dict[str, Any]) -> str:
     return f"{text}, design: {part['design']}" if part.get("design") else text
 
 
+def second_door_wording(pipe: dict[str, Any]) -> str:
+    """"Second door: Matching dummy handle - Astragal with mortise lock" on a double door, else ''.
+
+    Every pair has an astragal, the strip that closes the gap where the two doors meet."""
+    if CONFIG_BY_KEY.get(pipe.get("configuration") or "", {}).get("doors") != 2:
+        return ""
+    standard = pipe.get("standard") or {}
+    lock = standard.get("lock")
+    dummy = ""
+    if lock == "pull_bar":
+        dummy = "Matching dummy pull bar"
+    elif lock == "multipoint":
+        # A handle with no dummy in the book ("Prep for EMTEK") isn't priced with one.
+        row = next((row for row in handle_options(str(pipe.get("material"))) if row["item"] == standard.get("handle")), None)
+        dummy = "Matching dummy handle" if row is None or row["has_dummy"] else ""
+    locked = (pipe.get("extras") or {}).get("astragal_lock")
+    parts = [dummy, "Astragal with mortise lock" if locked else "Astragal"]
+    return f"Second door: {' - '.join(part for part in parts if part)}"
+
+
 def pipeline_spec_lines(pipe: dict[str, Any]) -> list[str]:
     """The labelled spec lines of a door, as on the QuickBooks door estimates
     ("Frame system: ...", "Sill: ...", ...). Blank choices are left out."""
@@ -2212,6 +2259,9 @@ def pipeline_spec_lines(pipe: dict[str, Any]) -> list[str]:
         lines.append(f'Locking system: Pull bar - {str(pull.get("style") or "straight").title()} {pull.get("length_in") or 36}"')
     elif lock == "double_bore":
         lines.append("Locking system: Double bore prep - Customer supplied hardware")
+    second = second_door_wording(pipe)
+    if second:
+        lines.append(second)
     if handing_wording(pipe):
         lines.append(handing_wording(pipe))
 

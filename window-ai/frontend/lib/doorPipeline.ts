@@ -234,13 +234,21 @@ export function configurationOf(catalog: PipelineCatalog, sel: PipelineSelection
 }
 
 /**
- * A double door's inactive leaf takes the FERCO astragal mortise lock, so it is ticked
- * when a change first makes the door a double with a multipoint lock. The rep can untick it;
- * later changes that keep it a multipoint double leave their choice alone.
+ * A double door with a multipoint lock, on a handle set or a pull bar: its second door is held by
+ * the FERCO astragal mortise lock. Mirrors takes_astragal_lock() in services/doors/pipeline.py.
+ */
+export function astragalLockApplies(catalog: PipelineCatalog, sel: PipelineSelection) {
+  if (configurationOf(catalog, sel)?.doors !== 2) return false;
+  if (sel.standard.lock === "pull_bar") return /^with_multipoint_lock/.test(sel.standard.pull_bar?.block || "");
+  return sel.standard.lock === "multipoint";
+}
+
+/**
+ * The astragal mortise lock is ticked when a change first makes a door take one. The rep can
+ * untick it; later changes that still take one leave their choice alone.
  */
 export function applyAstragalDefault(catalog: PipelineCatalog, before: PipelineSelection, after: PipelineSelection) {
-  const isMultipointDouble = (sel: PipelineSelection) => configurationOf(catalog, sel)?.doors === 2 && sel.standard.lock === "multipoint";
-  if (isMultipointDouble(after) && !isMultipointDouble(before)) after.extras.astragal_lock = true;
+  if (astragalLockApplies(catalog, after) && !astragalLockApplies(catalog, before)) after.extras.astragal_lock = true;
 }
 
 export function heightInches(catalog: PipelineCatalog, height?: string) {

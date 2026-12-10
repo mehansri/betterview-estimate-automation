@@ -564,7 +564,7 @@ export default function DoorConfigurator({ catalog, value, onChange, price, loca
               Frame about <b>{layout.doors * ((value.custom_size.enabled && value.custom_size.width_in) || value.width) + frameAllowanceIn(layout.doors, 0)}&quot;</b> wide × <b>{frameHeightIn(value)}&quot;</b> high, in-swing{layout.transom ? ", before the transom" : ""}. Palma confirms the frame size.
             </p>
           ) : null}
-          {layout ? <Note>{layout.sidelites ? `Glass is chosen for ${layout.sidelites === 1 ? "the sidelite" : "each sidelite"}` : "No sidelites"}{layout.transom ? " and the transom" : ""} in step 6.{layout.doors === 2 ? " With a multipoint lock, double doors include the astragal mortise lock for the inactive leaf (step 8)." : ""}</Note> : null}
+          {layout ? <Note>{layout.sidelites ? `Glass is chosen for ${layout.sidelites === 1 ? "the sidelite" : "each sidelite"}` : "No sidelites"}{layout.transom ? " and the transom" : ""} in step 6.{layout.doors === 2 ? " The second door gets the dummy handle, and with a multipoint lock the astragal mortise lock too (step 8)." : ""}</Note> : null}
         </div>
       ) : null}
 

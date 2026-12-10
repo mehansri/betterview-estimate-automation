@@ -655,7 +655,13 @@ export default function DoorDrawing({ doors, sidelites, transom, width, heightIn
                 ))}
               </g>
             )}
-            {doors === 2 && part.index === 1 ? <rect x={part.x - 0.6} y={doorTop} width={1.2} height={heightIn} fill={shade(slabColour, -35)} /> : null}
+            {doors === 2 && part.index === 1 ? (
+              // The astragal: a strip in the door's own colour or stain over the gap where the two doors meet.
+              <g>
+                <rect x={part.x - ASTRAGAL_IN / 2} y={doorTop} width={ASTRAGAL_IN} height={heightIn} fill={slabFill} stroke="#000" strokeOpacity={0.45} strokeWidth={0.15} />
+                <rect x={part.x - ASTRAGAL_IN / 2} y={doorTop} width={ASTRAGAL_IN} height={heightIn} fill={`url(#${id}-bar)`} />
+              </g>
+            ) : null}
           </g>
         );
       })}
@@ -833,6 +839,8 @@ export function pullBarTop(length: number, slabHeight: number) {
 }
 
 /** Pull bar width, inches: drawn a little wider than the real 1-1/4" bar so it reads on a dark stain (PULL_BAR_IN in estimate_documents.py). */
+/** The astragal between a double's doors, a little wider than the real strip so it reads (estimate_documents.py). */
+const ASTRAGAL_IN = 1.4;
 const PULL_BAR_IN = 1.6;
 
 /** A metal pull bar with a soft shadow on the slab, its two stand-offs and a light edge (as the PDF). */

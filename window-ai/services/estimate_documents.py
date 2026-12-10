@@ -777,7 +777,10 @@ def door_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, max
                 d.add(Circle(*pt(handle_x, floor - above), max(radius * scale, 0.6), fillColor=colors.HexColor("#8a8f94"),
                              strokeColor=colors.HexColor("#d9d9d9"), strokeOpacity=0.55, strokeWidth=max(0.12 * scale, 0.2)))
         if doors == 2 and index == 1:
-            rect(cursor - 0.6, door_top, 1.2, slab_h, _hex_colour(slab_hex, -35), stroke=None)  # astragal, where the leaves meet
+            # The astragal, a strip in the door's colour over the gap where the leaves meet (DoorDrawing.tsx).
+            rect(cursor - ASTRAGAL_IN / 2, door_top, ASTRAGAL_IN, slab_h, None if slab_stain else _hex_colour(slab_hex),
+                 stroke=_hex_colour(slab_hex, -60), width=max(0.15 * scale, 0.25))
+            bands(cursor - ASTRAGAL_IN / 2, door_top, ASTRAGAL_IN, slab_h, BAR_STOPS, steps=5)
         cursor += slab_w
     # Jambs, head and mullions shaded like rounded posts (DoorDrawing.tsx).
     bands(0, 0, frame, door_top + slab_h, BAR_STOPS, steps=5)
@@ -835,6 +838,7 @@ SHADE_STOPS = [(0.0, "#ffffff", 0.16), (0.45, "#ffffff", 0.0), (0.45, "#000000",
 BAR_STOPS = [(0.0, "#000000", 0.4), (0.3, "#000000", 0.0), (0.31, "#ffffff", 0.0), (0.45, "#ffffff", 0.25), (0.6, "#ffffff", 0.0),
              (0.61, "#000000", 0.0), (1.0, "#000000", 0.45)]  # frame bars rounded like posts
 METAL_STOPS = [(0.0, "#000000"), (0.35, "#2e2e2e"), (0.55, "#121212"), (1.0, "#000000")]
+ASTRAGAL_IN = 1.4  # a little wider than the real strip so it reads
 SILL_STOPS = [(0.0, "#3a3a3a"), (1.0, "#050505")]
 PULL_BAR_IN = 1.6  # a little wider than the real bar so it reads on a dark stain
 HANDLE_PHOTO_IN = 1.0  # the chosen multipoint handle's photo on a door card (DoorOpeningCard.tsx: 6rem)

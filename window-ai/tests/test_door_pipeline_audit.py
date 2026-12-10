@@ -283,6 +283,7 @@ def test_c7_pull_bars_replace_the_handle():
     bars = _lines(double, "pull bar")
     assert [item["qty"] for item in bars] == [1, 1]
     assert "inactive leaf" in bars[1]["description"] and "DUMMY" in bars[1]["description"]
+    assert bars[1]["customer_description"] == 'Offset 48" Black square dummy pull bar — inactive leaf'
     with pytest.raises(DoorValidationError):  # offset bars are fiberglass only
         _quote(_sel("steel", standard={"lock": "pull_bar", "pull_bar": pull}))
     with pytest.raises(DoorValidationError):  # 84" bars are for 8' doors

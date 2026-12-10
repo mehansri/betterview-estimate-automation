@@ -516,7 +516,7 @@ export function walkAssumptions(catalog: PipelineCatalog, choices: WalkChoices, 
   } else if (sel.standard.lock === "pull_bar") {
     out.push(`Pull bar: straight, round, ${sel.standard.pull_bar?.length_in}" ${sel.standard.pull_bar?.finish}, with a multipoint lock and T-bar handle.`);
   }
-  if (layout?.doors === 2) out.push(`Double door: the second door gets a matching ${sel.standard.lock === "pull_bar" ? "pull bar" : "handle"} that doesn't work the lock, priced as its own line.`);
+  if (layout?.doors === 2) out.push(`Double door: the second door gets a matching ${sel.standard.lock === "pull_bar" ? "pull bar" : "handle"} that doesn't work the lock (a dummy)${sel.extras.astragal_lock ? ", and an astragal with a mortise lock" : ""}, each priced as its own line.`);
   if (!sel.standard.hinge_side) out.push("Handing isn't set: the drawing shows hinges on the left.");
   if (layout?.sidelites === 1) out.push("Which side the side glass goes on isn't recorded: put it on the order.");
   return out;

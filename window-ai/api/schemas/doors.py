@@ -6,6 +6,7 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 from api.schemas.quote import CommercialSettings, CostContext, SalesPricingSummary
+from services.doors.pipeline import takes_astragal_lock
 
 
 OpeningType = Literal[
@@ -189,6 +190,13 @@ class DoorPipelineSpec(BaseModel):
     sidelite_width_in: Optional[float] = Field(default=None, gt=0)
     # Grooved / Stainless Steel Oak pattern code (config/door_faces.json), e.g. "WC07".
     slab_design: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _astragal_lock_on_doubles(self) -> "DoorPipelineSpec":
+        """A multipoint double gets its astragal mortise lock unless the request says either way."""
+        if "astragal_lock" not in self.extras.model_fields_set and takes_astragal_lock(self.model_dump()):
+            self.extras = self.extras.model_copy(update={"astragal_lock": True})
+        return self
 
 
 class DoorOpeningSpec(BaseModel):

@@ -250,6 +250,7 @@ const GOOD_TO_KNOW = {
     "Most front doors are 36\" wide and 6 ft 8 tall. A 7 ft or 8 ft door suits a high ceiling or a tall entrance.",
     "Glass beside the door (sidelites) or above it brings daylight into the hall. They need a wider or taller opening.",
     "A double door opens to its full width for furniture. One door is used every day; the other stays bolted until it's needed.",
+    "The second door gets a matching handle that doesn't turn. A strip called an astragal closes the gap where the two doors meet.",
     "The opening is measured before anything is ordered, so a size here is a starting point.",
   ],
   style: [

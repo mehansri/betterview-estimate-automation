@@ -313,6 +313,45 @@ def test_standard_options_and_conditional_extras():
             quote(_spec(bad), CFG)
 
 
+def test_a_double_door_names_its_dummy_handle_and_astragal():
+    from api.schemas.doors import DoorPipelineSpec
+    from services.doors.pipeline import pipeline_spec_lines
+
+    berkeley = {"lock": "multipoint", "handle": "Berkeley Gripset (Black, Satin Nickel, Dark Bronze, Pewter)"}
+    bar = {"style": "straight", "length_in": 48, "finish": "black", "shape": "round"}
+
+    def second_door(standard, configuration="double", **extras):
+        selection = _fiberglass_selection(configuration=configuration, standard=standard, extras=extras)
+        return [line for line in pipeline_spec_lines(selection) if line.startswith("Second door")]
+
+    assert second_door(berkeley, astragal_lock=True) == ["Second door: Matching dummy handle - Astragal with mortise lock"]
+    assert second_door({"lock": "pull_bar", "pull_bar": bar}) == ["Second door: Matching dummy pull bar - Astragal"]
+    assert second_door({"lock": "double_bore"}) == ["Second door: Astragal"]
+    assert second_door({"lock": "multipoint", "handle": "Prep for EMTEK Multi Point Lock Trim"}, astragal_lock=True) == ["Second door: Astragal with mortise lock"]
+    assert second_door(berkeley, configuration="single") == []
+
+    # A request that doesn't say (the CRM's price check) gets the lock on a multipoint double; one that says no keeps it.
+    def lock(standard, configuration="double", **extras):
+        return DoorPipelineSpec(**_fiberglass_selection(configuration=configuration, standard=standard, extras=extras)).extras.astragal_lock
+
+    assert lock(berkeley) is True
+    assert lock({"lock": "pull_bar", "pull_bar": {**bar, "block": "with_multipoint_lock_and_t_bar_handle"}}) is True
+    assert lock({"lock": "pull_bar", "pull_bar": {**bar, "block": "with_roller_latches_and_deadbolt_bore"}}) is False
+    assert lock({"lock": "double_bore"}) is False
+    assert lock(berkeley, configuration="single") is False
+    assert lock(berkeley, astragal_lock=False) is False
+
+    # Left off, the rep is told.
+    missing = quote(_spec(_fiberglass_selection(configuration="double", standard=berkeley)), CFG)
+    assert any("without the astragal mortise lock" in note for note in missing["notes"])
+    emtek = quote(_spec(_fiberglass_selection(configuration="double", standard={"lock": "multipoint", "handle": "Prep for EMTEK Multi Point Lock Trim"},
+                                              extras={"astragal_lock": True})), CFG)
+    assert any("no dummy price" in note for note in emtek["notes"])
+    priced = quote(_spec(_fiberglass_selection(configuration="double", standard=berkeley, extras={"astragal_lock": True})), CFG)
+    assert not any("astragal" in note for note in priced["notes"])
+    assert "Astragal mortise lock — inactive leaf" in [item["customer_description"] for item in priced["line_items"]]
+
+
 def test_custom_cut_down_and_tall_system_upcharges():
     selection = {
         "material": "steel",

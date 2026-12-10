@@ -266,6 +266,15 @@ describe("cascade re-validation", () => {
     const bore: PipelineSelection = JSON.parse(JSON.stringify({ ...before, configuration: "double", standard: { ...before.standard, lock: "double_bore" } }));
     applyAstragalDefault(catalog, before, bore);
     expect(bore.extras.astragal_lock).toBe(false);
+
+    // A pull bar with the multipoint lock takes it too; one on roller latches doesn't.
+    const bar = (block: string): PipelineSelection => ({ ...JSON.parse(JSON.stringify(before)), configuration: "double", standard: { ...before.standard, lock: "pull_bar", pull_bar: { style: "straight", block, length_in: 48, finish: "black", shape: "round" } } });
+    const pull = bar("with_multipoint_lock_and_t_bar_handle");
+    applyAstragalDefault(catalog, before, pull);
+    expect(pull.extras.astragal_lock).toBe(true);
+    const roller = bar("with_roller_latches_and_deadbolt_bore");
+    applyAstragalDefault(catalog, before, roller);
+    expect(roller.extras.astragal_lock).toBe(false);
   });
 
   it("resets a sill the new frame depth cannot take", () => {
