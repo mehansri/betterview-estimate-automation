@@ -64,6 +64,9 @@ type GlassSpec = { size?: string; family?: string; design?: string } | null;
 /** Glass you see through (clear, and clear glass with grilles, SDL bars or a vent): a hint of sky and garden behind it. */
 const SEE_THROUGH = new Set(["clear", "grills", "sdl", "vented"]);
 
+/** Laid into a photo of a house: `glass` is the picture of what that photo's own glass reflects. */
+type DoorPhoto = { glass?: string };
+
 type Lite = { x: number; y: number; w: number; h: number; shape: "rect" | "half" | "oval" | "camber" };
 
 /** Palma's "22x10 half moon"; a camber top's rise; a short lite across the top (pipeline.py HALF_MOON_RATIO etc.). */
@@ -254,13 +257,13 @@ function latticeLines(x0: number, y0: number, w: number, h: number, spacing: num
   return out;
 }
 
-function LiteShape({ lite, id, family, design, ox, oy, slabColour, framed = true, wood = false }: { lite: Lite; id: string; family?: string; design?: string; ox: number; oy: number; slabColour: string; framed?: boolean; wood?: boolean }) {
+function LiteShape({ lite, id, family, design, ox, oy, slabColour, framed = true, wood = false, photo }: { lite: Lite; id: string; family?: string; design?: string; ox: number; oy: number; slabColour: string; framed?: boolean; wood?: boolean; photo?: DoorPhoto }) {
   const picture = (family === "decorative" || family === "specialty") ? glassDesignSrc(design) : null;
   const seeThrough = SEE_THROUGH.has(family || "");
   const fill = family === "blinds" ? `url(#${id}-blinds)` : seeThrough ? `url(#${id}-view)` : `url(#${id}-g)`;
   const x = ox + lite.x;
   const y = oy + lite.y;
-  const common = { fill, stroke: "#9aa3ab", strokeWidth: 0.3 };
+  const common = photo ? { fill } : { fill, stroke: "#9aa3ab", strokeWidth: 0.3 };
   const grid = family === "grills" || family === "sdl";
   const dark = brightness(slabColour) < 0.35;
   const clip = `${id}-clip-${Math.round(x * 10)}-${Math.round(y * 10)}`;
@@ -280,6 +283,10 @@ function LiteShape({ lite, id, family, design, ox, oy, slabColour, framed = true
       <defs><clipPath id={clip}>{shape(0, {})}</clipPath></defs>
       {shape(0, common)}
       <g clipPath={`url(#${clip})`}>
+        {photo?.glass && seeThrough ? (
+          // Clear glass on a house shows what the photo's own glass reflects; glass above the door shows its sky.
+          <image href={photo.glass} x={x} y={y} width={lite.w} height={lite.h} preserveAspectRatio={`xMidY${lite.w > lite.h ? "Min" : "Mid"} slice`} />
+        ) : null}
         {picture ? (
           // Trimlite's own picture of the design, fitted to the glass (Trimlite redraws a design for each size);
           // a narrow strip shows the middle of it, as the website's door builder does.
@@ -295,7 +302,7 @@ function LiteShape({ lite, id, family, design, ox, oy, slabColour, framed = true
           // A soft grey fade at the top and bottom (not on see-through glass), and a light bead inside the edge (as the PDF's pane()).
           <>
             {seeThrough || picture ? null : <rect x={x} y={y} width={lite.w} height={lite.h} fill={`url(#${id}-satin)`} />}
-            <rect x={x + 0.25} y={y + 0.25} width={Math.max(lite.w - 0.5, 0)} height={Math.max(lite.h - 0.5, 0)} fill="none" stroke="#ffffff" strokeOpacity={0.7} strokeWidth={0.15} />
+            {photo ? null : <rect x={x + 0.25} y={y + 0.25} width={Math.max(lite.w - 0.5, 0)} height={Math.max(lite.h - 0.5, 0)} fill="none" stroke="#ffffff" strokeOpacity={0.7} strokeWidth={0.15} />}
           </>
         ) : null}
         {(family === "decorative" || family === "specialty") && !picture && lite.shape !== "half" ? (
@@ -317,6 +324,13 @@ function LiteShape({ lite, id, family, design, ox, oy, slabColour, framed = true
         </g>
       ) : null}
       {family === "vented" && lite.shape === "rect" ? <line x1={x} y1={y + lite.h / 2} x2={x + lite.w} y2={y + lite.h / 2} stroke="#334155" strokeWidth={0.9} /> : null}
+      {photo ? (
+        // A real pane sits back in its frame: the frame's shadow along its top, and a dark line round it.
+        <>
+          <rect x={x} y={y} width={lite.w} height={Math.min(1.6, lite.h / 4)} fill="#000" fillOpacity={0.16} clipPath={`url(#${clip})`} />
+          {shape(0, { fill: "none", stroke: "#000", strokeOpacity: 0.6, strokeWidth: 0.3 })}
+        </>
+      ) : null}
     </g>
   );
 }
@@ -464,6 +478,11 @@ export type DoorDrawingProps = {
    * opening, where it must cover the door that is there (the website builder's `fit`). No brickmould or labels.
    */
   fit?: boolean;
+  /**
+   * Draw the door as part of a photo (the website builder's `inPhoto`): clear glass reflects the photo's own street
+   * instead of a drawn sky, panes sit back in shadow, grooves are shadows and a pull bar's shadow falls beside it.
+   */
+  photo?: DoorPhoto;
   /** The glass layout saved with a drawing (geometry.glass_layout); without it, worked out from `face`. */
   glassLayout?: GlassLayout;
 };
@@ -485,7 +504,7 @@ export function drawingFrameSize({ doors, sidelites, transom, width, heightIn, s
   };
 }
 
-export default function DoorDrawing({ doors, sidelites, transom, width, heightIn, model = "", face, doorGlass, sideliteGlass = [], transomGlass, slabColour, frameColour, lock, pullBarIn, sideliteWidth, transomHeight, size = 360, showDimensions = true, heightLabel, sideliteLabelIn, transomLabelIn, sideliteFaces, grain = false, paintGrain = false, stain, frameStain, hingeSide = "left", inside = false, fit = false, glassLayout: savedLayout }: DoorDrawingProps) {
+export default function DoorDrawing({ doors, sidelites, transom, width, heightIn, model = "", face, doorGlass, sideliteGlass = [], transomGlass, slabColour, frameColour, lock, pullBarIn, sideliteWidth, transomHeight, size = 360, showDimensions = true, heightLabel, sideliteLabelIn, transomLabelIn, sideliteFaces, grain = false, paintGrain = false, stain, frameStain, hingeSide = "left", inside = false, fit = false, photo, glassLayout: savedLayout }: DoorDrawingProps) {
   const frame = 2;
   const mull = 1.5;
   const sideW = sideliteWidth && sideliteWidth > 0 ? sideliteWidth : 14;
@@ -564,7 +583,7 @@ export default function DoorDrawing({ doors, sidelites, transom, width, heightIn
       {transom ? (
         <g>
           <rect x={frame} y={frame} width={innerW} height={transomH} fill={shade(frameColour, -10)} />
-          <LiteShape lite={{ x: frame + 2, y: frame + 2, w: innerW - 4, h: transomH - 4, shape: "rect" }} id={`${id}-t`} family={!transomGlass || transomGlass.includes("sandblast") ? "sandblast" : transomGlass.includes("decorative") || transomGlass.includes("wrought") ? "decorative" : transomGlass.includes("grill") || transomGlass.includes("sdl") ? "grills" : "clear"} ox={0} oy={0} slabColour={frameColour} framed={false} />
+          <LiteShape lite={{ x: frame + 2, y: frame + 2, w: innerW - 4, h: transomH - 4, shape: "rect" }} id={`${id}-t`} family={!transomGlass || transomGlass.includes("sandblast") ? "sandblast" : transomGlass.includes("decorative") || transomGlass.includes("wrought") ? "decorative" : transomGlass.includes("grill") || transomGlass.includes("sdl") ? "grills" : "clear"} ox={0} oy={0} slabColour={frameColour} framed={false} photo={photo} />
         </g>
       ) : null}
       {parts.map((part) => {
@@ -578,8 +597,8 @@ export default function DoorDrawing({ doors, sidelites, transom, width, heightIn
               <rect x={part.x} y={doorTop} width={part.w} height={heightIn} fill={direct ? frameFill : slabFill} {...soft} />
               {grain && !(direct ? frameWood : slabWood) ? <Grain ox={part.x} oy={doorTop} w={part.w} h={heightIn} slabColour={direct ? frameColour : slabColour} /> : null}
               {paintGrain && !grain && !direct && !slabWood ? <PaintGrain ox={part.x} oy={doorTop} w={part.w} h={heightIn} slabColour={slabColour} /> : null}
-              {sideliteFaces?.[part.index] ? <FaceShapes elements={withoutGlass(sideliteFaces[part.index]!, lites, part.w, heightIn)} ox={part.x} oy={doorTop} slabW={part.w} slabH={heightIn} slabColour={slabColour} wood={!direct && Boolean(slabWood)} /> : null}
-              {lites.map((lite, i) => <LiteShape key={i} lite={lite} id={`${id}-s`} family={glass?.family} design={glass?.design} ox={part.x} oy={doorTop} slabColour={slabColour} framed={!direct} wood={Boolean(slabWood)} />)}
+              {sideliteFaces?.[part.index] ? <FaceShapes elements={withoutGlass(sideliteFaces[part.index]!, lites, part.w, heightIn)} ox={part.x} oy={doorTop} slabW={part.w} slabH={heightIn} slabColour={slabColour} wood={!direct && Boolean(slabWood)} inPhoto={Boolean(photo)} /> : null}
+              {lites.map((lite, i) => <LiteShape key={i} lite={lite} id={`${id}-s`} family={glass?.family} design={glass?.design} ox={part.x} oy={doorTop} slabColour={slabColour} framed={!direct} wood={Boolean(slabWood)} photo={photo} />)}
               {!lites.length && !sideliteFaces ? <rect x={part.x + 3} y={doorTop + 6} width={part.w - 6} height={heightIn - 12} fill="none" stroke={shade(slabColour, -30)} strokeWidth={0.5} /> : null}
             </g>
           );
@@ -605,8 +624,8 @@ export default function DoorDrawing({ doors, sidelites, transom, width, heightIn
                   <rect x={part.x + panel.x + 1.2} y={doorTop + panel.y + 1.2} width={panel.w - 2.4} height={panel.h - 2.4} {...tint(slabColour, 8, Boolean(slabWood))} rx={0.4} />
                 </g>
               ))}
-              {face ? <FaceShapes elements={withoutGlass(face, lites, part.w, heightIn)} ox={part.x} oy={doorTop} slabW={part.w} slabH={heightIn} slabColour={slabColour} wood={Boolean(slabWood)} /> : null}
-              {lites.map((lite, i) => <LiteShape key={i} lite={lite} id={id} family={doorGlass?.family} design={doorGlass?.design} ox={part.x} oy={doorTop} slabColour={slabColour} wood={Boolean(slabWood)} />)}
+              {face ? <FaceShapes elements={withoutGlass(face, lites, part.w, heightIn)} ox={part.x} oy={doorTop} slabW={part.w} slabH={heightIn} slabColour={slabColour} wood={Boolean(slabWood)} inPhoto={Boolean(photo)} /> : null}
+              {lites.map((lite, i) => <LiteShape key={i} lite={lite} id={id} family={doorGlass?.family} design={doorGlass?.design} ox={part.x} oy={doorTop} slabColour={slabColour} wood={Boolean(slabWood)} photo={photo} />)}
             </g>
             <rect x={part.x} y={doorTop} width={part.w} height={heightIn} fill={`url(#${id}-shade)`} />
             {/* Hinges only from inside: our entry doors swing in, so the outside view never shows them. */}
@@ -617,7 +636,7 @@ export default function DoorDrawing({ doors, sidelites, transom, width, heightIn
               // To scale on the latch side, centred near handle height; a double's inactive leaf carries the dummy bar.
               // Palma's pull bars are "H" type, a bar on both sides; from inside the lock adds a thumb turn beside it.
               <g>
-                <PullBar x={handleX} top={doorTop + pullBarTop(pullBarIn, heightIn)} length={Math.min(pullBarIn, heightIn - 8)} id={id} />
+                <PullBar x={handleX} top={doorTop + pullBarTop(pullBarIn, heightIn)} length={Math.min(pullBarIn, heightIn - 8)} id={id} inPhoto={Boolean(photo)} />
                 {inside && !dummy ? <ThumbTurn x={hingeLeft ? handleX - 3 : handleX + 3} y={doorTop + heightIn - HANDLE_PLATE[2] + 2} id={id} /> : null}
               </g>
             ) : lock === "multipoint" || lock === "pull_bar" ? (
@@ -707,7 +726,7 @@ export function tint(slabColour: string, amount: number, wood: boolean): { fill:
   return { fill: amount > 0 ? "#fff" : "#000", fillOpacity: Math.round(Math.min(opacity, 0.85) * 1000) / 1000 };
 }
 
-export function FaceShapes({ elements, ox, oy, slabW, slabH, slabColour, wood = false }: { elements: FaceElement[]; ox: number; oy: number; slabW: number; slabH: number; slabColour: string; wood?: boolean }) {
+export function FaceShapes({ elements, ox, oy, slabW, slabH, slabColour, wood = false, inPhoto = false }: { elements: FaceElement[]; ox: number; oy: number; slabW: number; slabH: number; slabColour: string; wood?: boolean; inPhoto?: boolean }) {
   const dark = brightness(slabColour) < 0.35;
   const edge = shade(slabColour, dark ? 45 : -45);
   const bevel = tint(slabColour, dark ? 18 : -14, wood);
@@ -721,6 +740,11 @@ export function FaceShapes({ elements, ox, oy, slabW, slabH, slabColour, wood = 
   const line = (solid: string, light: number, deep: number) => (wood ? { stroke: dark ? "#fff" : "#000", strokeOpacity: dark ? light : deep } : { stroke: solid });
   const edgeLine = line(edge, 0.32, 0.45);
   const shineLine = wood ? { stroke: "#fff", strokeOpacity: 0.18 } : { stroke: shine };
+  // On a photo a groove is a shadow with a faint lit edge whatever the colour, as on a real door. A shadow hardly
+  // shows on black: its lit edge does.
+  const grooveLine = inPhoto ? { stroke: "#000", strokeOpacity: 0.55 } : line(inkLine, 0.32, 0.45);
+  const plankLine = inPhoto ? grooveLine : edgeLine;
+  const grooveShine = inPhoto ? { stroke: "#fff", strokeOpacity: brightness(slabColour) < 0.25 ? 0.42 : 0.2 } : shineLine;
   const points = (outline: Array<[number, number]>) => outline.map(([x, y]) => `${ox + x},${oy + y}`).join(" ");
   return (
     <g>
@@ -770,8 +794,8 @@ export function FaceShapes({ elements, ox, oy, slabW, slabH, slabColour, wood = 
                 const top = oy + panelTop(inner, x) * slabH;
                 return (
                   <g key={x}>
-                    <line x1={ox + x * slabW} y1={top} x2={ox + x * slabW} y2={bottom} {...edgeLine} strokeWidth={0.25} />
-                    <line x1={ox + x * slabW + 0.3} y1={top} x2={ox + x * slabW + 0.3} y2={bottom} {...shineLine} strokeWidth={0.12} />
+                    <line x1={ox + x * slabW} y1={top} x2={ox + x * slabW} y2={bottom} {...plankLine} strokeWidth={0.25} />
+                    <line x1={ox + x * slabW + 0.3} y1={top} x2={ox + x * slabW + 0.3} y2={bottom} {...grooveShine} strokeWidth={0.12} />
                   </g>
                 );
               })}
@@ -791,8 +815,8 @@ export function FaceShapes({ elements, ox, oy, slabW, slabH, slabColour, wood = 
         const across = Math.abs(y2 - y1) < Math.abs(x2 - x1);
         return (
           <g key={i}>
-            <line x1={x1} y1={y1} x2={x2} y2={y2} {...line(inkLine, 0.32, 0.45)} strokeWidth={GROOVE_IN} />
-            <line x1={x1 + (across ? 0 : 0.45)} y1={y1 + (across ? 0.45 : 0)} x2={x2 + (across ? 0 : 0.45)} y2={y2 + (across ? 0.45 : 0)} {...shineLine} strokeWidth={0.15} />
+            <line x1={x1} y1={y1} x2={x2} y2={y2} {...grooveLine} strokeWidth={GROOVE_IN} />
+            <line x1={x1 + (across ? 0 : 0.45)} y1={y1 + (across ? 0.45 : 0)} x2={x2 + (across ? 0 : 0.45)} y2={y2 + (across ? 0.45 : 0)} {...grooveShine} strokeWidth={0.15} />
           </g>
         );
       })}
@@ -812,7 +836,20 @@ export function pullBarTop(length: number, slabHeight: number) {
 const PULL_BAR_IN = 1.6;
 
 /** A metal pull bar with a soft shadow on the slab, its two stand-offs and a light edge (as the PDF). */
-function PullBar({ x, top, length, id }: { x: number; top: number; length: number; id: string }) {
+function PullBar({ x, top, length, id, inPhoto = false }: { x: number; top: number; length: number; id: string; inPhoto?: boolean }) {
+  if (inPhoto) {
+    // On a photo, as the website: a square bar standing off the door on two posts, its shadow falling beside it.
+    const bar = 1.5, off = 1.1;
+    return (
+      <g>
+        <rect x={x - bar / 2 - off} y={top + off} width={bar} height={length} rx={bar / 5} fill="#000" fillOpacity={0.16} />
+        <rect x={x - bar * 0.35 - off} y={top + off} width={bar * 0.7} height={length} rx={bar / 5} fill="#000" fillOpacity={0.22} />
+        {[top + 4, top + length - 5].map((y) => <rect key={y} x={x - bar / 2 - off * 0.8} y={y} width={bar} height={1} fill="#0c0c0d" />)}
+        <rect x={x - bar / 2} y={top} width={bar} height={length} rx={bar / 8} fill={`url(#${id}-metal)`} />
+        <rect x={x + bar * 0.28} y={top} width={bar * 0.16} height={length} fill="#fff" fillOpacity={0.2} />
+      </g>
+    );
+  }
   const w = PULL_BAR_IN;
   return (
     <g>

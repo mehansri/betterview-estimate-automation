@@ -200,3 +200,19 @@ describe("door walkthrough", () => {
     }
   });
 });
+
+describe("houses for the door", () => {
+  it("has every house's pictures, and its door opening inside its photo", async () => {
+    const { existsSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const houses = (await import("../doorOpenings.json")).default as Array<{ key: string; src: string; wall: string; glass: string; w: number; h: number; opening: number[]; view: number[]; lights?: { src: string }; front?: { src: string } }>;
+    expect(houses.map((house) => house.key)).toEqual(["stone", "wood", "brick", "siding", "modern", "stucco"]);
+    for (const house of houses) {
+      for (const src of [house.src, house.wall, house.glass, house.lights?.src, house.front?.src].filter(Boolean) as string[]) expect(existsSync(join(__dirname, "../../public", src)), src).toBe(true);
+      const [x, y, w, h] = house.opening;
+      expect(x > 0 && y >= 0 && x + w < house.w && y + h <= house.h, house.key).toBe(true);
+      // The rows shown always hold the whole door.
+      expect(house.view[0] <= y && house.view[1] >= y + h, house.key).toBe(true);
+    }
+  });
+});

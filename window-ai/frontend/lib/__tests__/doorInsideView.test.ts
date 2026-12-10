@@ -100,3 +100,22 @@ describe("every model's glass, screen and PDF alike", () => {
     }
   });
 });
+
+describe("a door on a photo of a house", () => {
+  const lit = { sidelites: 2, sideliteGlass: [{ size: 'up to 27.5"', family: "clear" }, { size: 'up to 27.5"', family: "clear" }] };
+
+  it("shows the photo's own reflection in clear glass, and no reflection in frosted glass", () => {
+    const onHouse = door({ ...lit, fit: true, photo: { glass: "/door-openings/stone-glass.webp" } });
+    expect((onHouse.match(/stone-glass\.webp/g) || []).length).toBe(2);
+    const frosted = lit.sideliteGlass.map((part) => ({ ...part, family: "sandblast" }));
+    expect(door({ ...lit, sideliteGlass: frosted, fit: true, photo: { glass: "/door-openings/stone-glass.webp" } })).not.toContain("stone-glass.webp");
+  });
+
+  it("leaves the plain drawing, which the estimate uses, as it was", () => {
+    const plain = door(lit);
+    expect(plain).not.toContain("<image");
+    // The white line inside the edge of the glass belongs to the drawing only.
+    expect(plain).toContain('stroke="#ffffff"');
+    expect(door({ ...lit, fit: true, photo: {} })).not.toContain('stroke="#ffffff"');
+  });
+});

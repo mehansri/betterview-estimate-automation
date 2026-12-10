@@ -32,6 +32,8 @@ export type House = {
   front?: { src: string; x: number; y: number; w: number; h: number };
   light: Array<{ from: "top" | "right"; stops: Stop[] }>;
   multiply?: string;
+  /** What clear glass in the door shows: a street reflected, in this photo's light. */
+  glass: string;
   credit?: string;
 };
 
@@ -85,7 +87,26 @@ function Piece({ house, sx, sw, x, w }: { house: House; sx: number; sw: number; 
  */
 export type SceneLabel = { key: string; text: string; at: [number, number]; side?: "left" | "right"; below?: boolean; onClick?: () => void };
 
-export default function HouseScene({ house, drawing, labels = [], className = "" }: { house: House; drawing: Omit<DoorDrawingProps, "size">; labels?: SceneLabel[]; className?: string }) {
+/**
+ * Every house's photos, fetched once in the background: an SVG image keeps showing its old picture until a new one
+ * has loaded, so switching houses on a slow connection showed the last house behind the new door opening.
+ */
+let preloaded = false;
+function usePreloadHouses() {
+  useEffect(() => {
+    if (preloaded || typeof window === "undefined") return;
+    preloaded = true;
+    for (const item of HOUSES) for (const src of [item.src, item.glass, item.lights?.src, item.front?.src]) if (src) new window.Image().src = src;
+  }, []);
+}
+
+/** The door on `house`; a new house is a new picture (keyed), so the last house's photo never shows under it. */
+export default function HouseScene(props: { house: House; drawing: Omit<DoorDrawingProps, "size">; labels?: SceneLabel[]; className?: string }) {
+  usePreloadHouses();
+  return <Scene key={props.house.key} {...props} />;
+}
+
+function Scene({ house, drawing, labels = [], className = "" }: { house: House; drawing: Omit<DoorDrawingProps, "size">; labels?: SceneLabel[]; className?: string }) {
   const [ref, shape] = useBoxShape(1.2);
   const frame = drawingFrameSize(drawing);
   const layout = sceneLayout(house, frame.width / frame.height, shape);
@@ -109,7 +130,7 @@ export default function HouseScene({ house, drawing, labels = [], className = ""
         )) : null}
       </svg>
       <div className="absolute" style={{ left: `${((ox - vx) / vw) * 100}%`, top: `${((oy - vy) / vh) * 100}%`, width: `${(width / vw) * 100}%`, height: `${(oh / vh) * 100}%` }}>
-        <DoorDrawing {...drawing} fit showDimensions={false} />
+        <DoorDrawing {...drawing} fit photo={{ glass: house.glass }} showDimensions={false} />
       </div>
       <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={viewBox} preserveAspectRatio="xMidYMid slice" role="img" aria-label={`The door on ${house.about}`}>
         <defs>

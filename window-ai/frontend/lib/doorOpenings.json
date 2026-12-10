@@ -19,6 +19,7 @@
   ],
   "lean": 0.5,
   "behind": "#2b2d2f",
+  "glass": "/door-openings/stone-glass.webp",
   "lights": {
    "src": "/door-openings/stone-light.webp",
    "w": 68,
@@ -92,6 +93,7 @@
   ],
   "lean": 0.42,
   "behind": "#2a1c14",
+  "glass": "/door-openings/wood-glass.webp",
   "light": [
    {
     "from": "top",
@@ -171,6 +173,7 @@
   ],
   "lean": 0.15,
   "behind": "#1d1614",
+  "glass": "/door-openings/brick-glass.webp",
   "lights": {
    "src": "/door-openings/brick-light.webp",
    "w": 140,
@@ -207,5 +210,184 @@
    }
   ],
   "credit": "Novatech brochure (novatech-prism-stained-glass)"
+ },
+ {
+  "key": "siding",
+  "label": "Siding",
+  "about": "a white siding porch",
+  "src": "/door-openings/siding.webp",
+  "wall": "/door-openings/siding-wall.webp",
+  "w": 1707,
+  "h": 1212,
+  "opening": [
+   716,
+   159,
+   283,
+   743
+  ],
+  "view": [
+   0,
+   1212
+  ],
+  "lean": 0.5,
+  "behind": "#d8d6d4",
+  "glass": "/door-openings/siding-glass.webp",
+  "lights": {
+   "src": "/door-openings/siding-light.webp",
+   "w": 64,
+   "h": 36,
+   "y": 14,
+   "every": 283
+  },
+  "light": [
+   {
+    "from": "top",
+    "stops": [
+     [
+      0,
+      "#000",
+      0.28
+     ],
+     [
+      0.1,
+      "#000",
+      0.08
+     ],
+     [
+      0.25,
+      "#000",
+      0
+     ]
+    ]
+   }
+  ],
+  "credit": "Novatech brochure (novatech-altitude-collection)"
+ },
+ {
+  "key": "modern",
+  "label": "Wood & stone",
+  "about": "a modern wood and stone entrance",
+  "src": "/door-openings/modern.webp",
+  "wall": "/door-openings/modern-wall.webp",
+  "w": 1706,
+  "h": 1184,
+  "opening": [
+   690,
+   201,
+   331,
+   759
+  ],
+  "view": [
+   0,
+   1184
+  ],
+  "lean": 0.5,
+  "behind": "#2b2622",
+  "glass": "/door-openings/modern-glass.webp",
+  "lights": {
+   "src": "/door-openings/modern-light.webp",
+   "w": 56,
+   "h": 54,
+   "y": 46,
+   "every": 331
+  },
+  "light": [
+   {
+    "from": "top",
+    "stops": [
+     [
+      0,
+      "#000",
+      0.36
+     ],
+     [
+      0.1,
+      "#000",
+      0.1
+     ],
+     [
+      0.28,
+      "#000",
+      0
+     ]
+    ]
+   },
+   {
+    "from": "right",
+    "stops": [
+     [
+      0,
+      "#000",
+      0.12
+     ],
+     [
+      0.08,
+      "#000",
+      0
+     ]
+    ]
+   }
+  ],
+  "credit": "Novatech brochure (novatech-solstice-tinted-glass)"
+ },
+ {
+  "key": "stucco",
+  "label": "Stucco",
+  "about": "a white stucco house",
+  "src": "/door-openings/stucco.webp",
+  "wall": "/door-openings/stucco-wall.webp",
+  "w": 1707,
+  "h": 1184,
+  "opening": [
+   573,
+   452,
+   344,
+   465
+  ],
+  "view": [
+   335,
+   1184
+  ],
+  "lean": 0.44,
+  "behind": "#e4e0da",
+  "glass": "/door-openings/stucco-glass.webp",
+  "light": [
+   {
+    "from": "top",
+    "stops": [
+     [
+      0,
+      "#000",
+      0.2
+     ],
+     [
+      0.08,
+      "#000",
+      0.04
+     ],
+     [
+      0.2,
+      "#000",
+      0
+     ]
+    ]
+   },
+   {
+    "from": "right",
+    "stops": [
+     [
+      0,
+      "#000",
+      0.14
+     ],
+     [
+      0.1,
+      "#000",
+      0
+     ]
+    ]
+   }
+  ],
+  "credit": "Novatech brochure (novatech-infinite-black-v-groove)"
  }
 ]

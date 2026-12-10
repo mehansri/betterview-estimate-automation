@@ -207,17 +207,75 @@ function Swatch({ on, onClick, name, style }: { on: boolean; onClick: () => void
   );
 }
 
-function Step({ id, n, title, now, children }: { id: string; n: number; title: string; now?: ReactNode; children: ReactNode }) {
+function Step({ id, n, title, now, tips, children }: { id: string; n: number; title: string; now?: ReactNode; tips?: readonly string[]; children: ReactNode }) {
   return (
     <fieldset id={id} className="min-w-0 scroll-mt-4">
       <legend className="float-left mb-2.5 flex w-full items-baseline justify-between gap-3">
         <span className="shrink-0 text-[1.02rem] font-bold text-[#08243a]">{n}. {title}</span>
         {now ? <span className="truncate text-[0.8rem] text-[#4d6577]">{now}</span> : null}
       </legend>
-      <div className="clear-both space-y-2.5">{children}</div>
+      <div className="clear-both space-y-2.5">
+        {children}
+        {tips?.length ? <GoodToKnow tips={tips} /> : null}
+      </div>
     </fieldset>
   );
 }
+
+/** A step's "Good to know": a few plain points the rep opens when the customer asks. Closed until then. */
+function GoodToKnow({ tips }: { tips: readonly string[] }) {
+  return (
+    <details className="group rounded-lg bg-[#eef5fb] text-[0.82rem] leading-snug text-[#08243a] open:pb-2.5">
+      <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 px-3 font-bold text-[#0a5f96] [&::-webkit-details-marker]:hidden">
+        Good to know
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+      </summary>
+      <ul className="space-y-1.5 px-3">
+        {tips.map((tip) => <li key={tip} className="relative pl-3.5 before:absolute before:left-0 before:top-[0.5em] before:h-1.5 before:w-1.5 before:rounded-full before:bg-[#248fd0]">{tip}</li>)}
+      </ul>
+    </details>
+  );
+}
+
+/**
+ * What a customer usually asks at each step, in plain words. Only what holds for every door here: anything that
+ * depends on the door is in the step's own notes.
+ */
+const GOOD_TO_KNOW = {
+  house: [
+    "The houses are examples. The door fills the doorway in the picture whatever its size; the Drawing tab shows it with its measurements.",
+    "The Inside tab shows the inside colour, the hinges and the inside of the lock.",
+  ],
+  layout: [
+    "Most front doors are 36\" wide and 6 ft 8 tall. A 7 ft or 8 ft door suits a high ceiling or a tall entrance.",
+    "Glass beside the door (sidelites) or above it brings daylight into the hall. They need a wider or taller opening.",
+    "A double door opens to its full width for furniture. One door is used every day; the other stays bolted until it's needed.",
+    "The opening is measured before anything is ordered, so a size here is a starting point.",
+  ],
+  style: [
+    "Fiberglass looks like wood, can be stained or painted, and won't dent or rust. Steel is strong and the best value, and is painted.",
+    "$ signs compare the styles at this size. The exact price, installed, is under the builder.",
+    "Only styles Palma makes in the size picked are shown: change the size and the list changes.",
+  ],
+  colour: [
+    "Stain shows the wood grain through the colour; paint gives one solid colour. Paint costs a little less than stain.",
+    "The inside can be a different colour from the outside. White inside goes with most interior trim.",
+    "The frame can match the door or contrast with it: a black frame is popular on modern homes.",
+    "Colours on screen are approximate, so check the final choice against Palma's samples.",
+  ],
+  glass: [
+    "More glass means a brighter hall; less glass, more privacy.",
+    "Clear glass shows the view. Textured and frosted glass still let the light in but blur what's behind them.",
+    "Decorative designs are rated for privacy out of 10: the higher the number, the more it hides.",
+    "The glass beside the door can be plainer than the door's, for privacy where people walk past.",
+  ],
+  handle: [
+    "Every door here locks at several points along its edge (a multipoint lock), so it closes tighter and is harder to force.",
+    "A handle set has a lever to open and a key to lock. A pull bar is a long bar to pull the door open, with its own lock.",
+    "The handle side is as seen from outside; the hinges are on the other edge, and the door opens inward.",
+    "A keypad or smart lock is added in the full door builder afterwards.",
+  ],
+} as const;
 
 const Note = ({ children }: { children: ReactNode }) => <p className="text-[0.8rem] leading-snug text-[#4d6577]">{children}</p>;
 
@@ -692,7 +750,7 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
                   const on = view === key;
                   return (
                     <button key={key} type="button" aria-pressed={on} onClick={() => setView(key)}
-                      className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 text-[0.76rem] font-semibold transition-colors lg:min-h-9 lg:px-3.5 lg:text-[0.8rem] ${on ? "bg-[#08243a] text-white" : "text-[#08243a] hover:bg-white"}`}>
+                      className={`inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[0.76rem] font-semibold transition-colors lg:min-h-9 lg:px-3.5 lg:text-[0.8rem] ${on ? "bg-[#08243a] text-white" : "text-[#08243a] hover:bg-white"}`}>
                       <Icon name={icon} className="max-sm:hidden" />{text}
                     </button>
                   );
@@ -723,7 +781,7 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
               </div>
             ) : null}
 
-            <Step id="build-house" n={1} title="House">
+            <Step id="build-house" n={1} title="House" tips={GOOD_TO_KNOW.house}>
               <div className="grid grid-cols-3 gap-2">
                 {HOUSES.map((item) => {
                   const on = view === "home" && house?.key === item.key;
@@ -736,10 +794,10 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
                   );
                 })}
               </div>
-              <Note>The website&apos;s houses. The door on the customer&apos;s own house comes later.</Note>
+              <Note>Pick the house most like the customer&apos;s, so they see the door against a similar wall.</Note>
             </Step>
 
-            <Step id="build-layout" n={2} title="Size and layout" now={caption}>
+            <Step id="build-layout" n={2} title="Size and layout" tips={GOOD_TO_KNOW.layout} now={caption}>
               <div className="grid grid-cols-5 gap-1.5">
                 {baseLayouts(pipe).map((item) => (
                   <button key={item.key} type="button" aria-pressed={shown.layout === item.key} aria-label={item.label} onClick={() => change({ layout: item.key, sideliteWidth: undefined, openingWidth: undefined })}
@@ -795,7 +853,7 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
               ) : null}
             </Step>
 
-            <Step id="build-style" n={3} title="Door style" now={`${styles.length} styles at this size`}>
+            <Step id="build-style" n={3} title="Door style" tips={GOOD_TO_KNOW.style} now={`${styles.length} styles at this size`}>
               {materials.length > 1 ? (
                 <Segments label="Door material" options={materials.map((key) => [key, key === "steel" ? "Steel" : "Fiberglass"] as [typeof key, string])} value={material}
                   onChange={(key) => pickStyle(styles.filter((item) => item.material === key && item.look === shownLook).length ? styles.filter((item) => item.material === key && item.look === shownLook) : styles.filter((item) => item.material === key))} />
@@ -828,7 +886,7 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
               {shownStyles.length < inLook.length || lists.styles ? <More open={lists.styles} onClick={() => setLists((open) => ({ ...open, styles: !open.styles }))} all={`Show all ${inLook.length}`} fewer="Show fewer" /> : null}
             </Step>
 
-            <Step id="build-colour" n={4} title="Colour" now={colourText}>
+            <Step id="build-colour" n={4} title="Colour" tips={GOOD_TO_KNOW.colour} now={colourText}>
               {types.length > 1 ? (
                 <Segments label="Finish" options={(["stained", "painted", "white"] as const).filter((key) => types.includes(key)).map((key) => [key, FINISH_TYPE[key]] as [typeof key, string])} value={type}
                   onChange={(next) => { if (next === type) return; setLists((open) => ({ ...open, colours: false })); change({ outside: next === "white" ? { type: "white" } : { type: next, colour: next === "stained" ? "Teak" : "Black" } }); seeOutside(); }} />
@@ -851,7 +909,7 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
               </div>
             </Step>
 
-            <Step id="build-glass" n={5} title="Glass">
+            <Step id="build-glass" n={5} title="Glass" tips={GOOD_TO_KNOW.glass}>
               {kinds.length > 1 || anyGlass ? (
                 <div className="grid grid-cols-2 gap-2">
                   {kinds.length > 1 ? (
@@ -906,7 +964,7 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
               {(doorLit || sides > 0) && !designList.length ? <Note>Decorative glass designs aren&apos;t made for {doorLit ? "this glass size" : "the side glass at this height"}.</Note> : null}
             </Step>
 
-            <Step id="build-handle" n={6} title="Handle" now={handleText}>
+            <Step id="build-handle" n={6} title="Handle" tips={GOOD_TO_KNOW.handle} now={handleText}>
               {pullBars ? (
                 <Segments label="Handle set or pull bar" options={[["handleset", "Handle set"], ["pull_bar", "Pull bar"]]} value={handleKind}
                   onChange={(key) => { change({ hardware: key === "pull_bar" ? { type: "pull_bar", length: lengths.includes(48) ? 48 : lengths[0] ?? 36, finish: "black" } : undefined }); seeOutside(); }} />
@@ -960,7 +1018,7 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
                 <Pick label={pair ? "Everyday door" : "Handle side"} value={shown.hinge || "left"} onChange={(key) => change({ hinge: key as "left" | "right" })}
                   options={pair ? [["left", "Left door"], ["right", "Right door"]] : [["left", "On the right"], ["right", "On the left"]]} />
               </div>
-              <Note>Sides are as seen from outside. Every door here locks at several points along the edge (a multipoint lock). A keypad or smart lock is added in the full door builder afterwards.</Note>
+              <Note>Sides are as seen from outside.</Note>
             </Step>
           </div>
 
