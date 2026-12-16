@@ -117,7 +117,7 @@ def home_model_from_estimate(estimate_id: str, body: HomeModelFromEstimate) -> d
         if estimate.is_preliminary:
             raise HTTPException(
                 status_code=409,
-                detail="This estimate's openings were copied from another home. Confirm them with a site measure (untick Preliminary) before saving them as the model.",
+                detail="This estimate's sizes are preliminary. Confirm them with a site measure (untick Preliminary) before saving them as the model.",
             )
         if not (estimate.windows or estimate.doors):
             raise HTTPException(status_code=422, detail="Add the home's windows and doors before saving it as a model.")

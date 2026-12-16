@@ -25,7 +25,12 @@ export function sharedWindowSpecs(descriptions: string[]): { shared: string[]; o
   return { shared: [...(usePrefix ? [prefix] : []), ...common], own };
 }
 
-/** The shared parts as label / value rows: "Exterior colour: black" as is, the collection first, glass and the rest together. */
+const SIZE = /^\d+(?:\.\d+)?(?:[ -]\d+\/\d+)?"? x \d+(?:\.\d+)?(?:[ -]\d+\/\d+)?"? ?(?:in)?$/;
+
+/**
+ * The shared parts as label / value rows: "Exterior colour: black" as is, the collection first, the size and the
+ * sections' order on their own rows, glass and the rest together. Mirrors shared_spec_rows() in the PDF.
+ */
 export function sharedSpecRows(shared: string[]): Array<[string, string]> {
   const rows: Array<[string, string]> = [];
   const loose: string[] = [];
@@ -34,10 +39,20 @@ export function sharedSpecRows(shared: string[]): Array<[string, string]> {
     if (at > 0 && at <= 24) rows.push([part.slice(0, at), part.slice(at + 2)]);
     else if (index === 0 && part.includes("(")) rows.push(["Collection", part]);
     else if (/^WC-\d+/i.test(part)) rows.push(["Style", part]);
+    else if (SIZE.test(part)) rows.push(["Size", part]);
+    else if (part.includes(" | ")) rows.push(["Layout", part]);
     else loose.push(part);
   });
   if (loose.length) rows.push(["Glass & options", loose.join(" · ")]);
   return rows;
+}
+
+/**
+ * Whether the windows (their own text) are shown as cards on the estimate document, or listed one a row:
+ * cards for a few with little to say each. Mirrors window_cards() in services/estimate_documents.py.
+ */
+export function windowCards(own: string[]): boolean {
+  return own.length >= 2 && own.length <= 12 && own.every((text) => text.length <= 90);
 }
 
 const GROUP_MIN_LINES = 6;

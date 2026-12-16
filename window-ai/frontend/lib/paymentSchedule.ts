@@ -53,3 +53,19 @@ export function scheduleTermsLines(schedule: PaymentMilestone[]): string[] {
     return `${percent} due upon project completion.`;
   });
 }
+
+/**
+ * "35% at signing, 65% at completion", with what each comes to for this total. The last one takes the rounding,
+ * and a set deposit stands in for the first one's share. Mirrors amounts() in services/payment_schedule.py.
+ */
+export function paymentAmounts(schedule: PaymentMilestone[] | null | undefined, total: number, deposit: number) {
+  const rows = sortSchedule(schedule ?? []);
+  if (!rows.length || !(total > 0)) return [];
+  let left = total;
+  return rows.map((row, index) => {
+    const share = row.trigger === "deposit" && deposit > 0 ? deposit : Math.round(total * row.percentage) / 100;
+    const amount = index === rows.length - 1 ? Math.round(left * 100) / 100 : share;
+    left -= amount;
+    return { label: PAYMENT_DUE_LABELS[row.trigger].toLowerCase(), percent: `${Number(row.percentage)}%`, amount };
+  });
+}

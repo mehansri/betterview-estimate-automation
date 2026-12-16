@@ -20,12 +20,13 @@ from services.doors.pricing import (
     project_lock_cost,
     quote_project,
 )
-from services.descriptions import line_energy, window_description
+from services.descriptions import line_energy, refresh_window_description, window_description
 from services.windowcity.layout import drawing as window_drawing
 from services.job_adders import JobAdderError, price_adders
 from services.windowcity import catalog as window_catalog
 from services.windowcity.catalog import CatalogError
 from services.windowcity.engine import BOOK_VERSION, catalog_cost, check_line, price_quote as price_windowcity_quote
+from services.windowcity.grilles import with_grilles
 from services.windowcity.layout import OPERATIONS, SERIES, STYLE_OPERATIONS
 from services.windowcity.quote import CONFIG_PATH as WINDOW_CONFIG_PATH, load_config as load_window_config
 from services.windowcity.sales import (
@@ -193,7 +194,7 @@ def _agreed_total_discount(
 TIER_WINDOW_KEYS = ("colour_ext", "colour_int")
 # Applied in this order, each kept only if the window can take it, so a
 # slider that isn't made in Heritage still gets the option's colour and glass.
-TIER_CHANGES = ("collection", "colour", "glazing")
+TIER_CHANGES = ("collection", "colour", "glazing", "grilles")
 
 
 def _series_of(code: str) -> str | None:
@@ -306,6 +307,13 @@ def _apply_glazing(spec: dict[str, Any], glazing: dict[str, Any]) -> dict[str, A
     return out
 
 
+def _apply_grilles(spec: dict[str, Any], grilles: dict[str, Any]) -> dict[str, Any]:
+    """An option's own grilles (see windowcity/grilles.py with_grilles); ``{}`` takes them off. Patio doors have none."""
+    if spec.get("type") in ("patio_sliding", "patio_swing"):
+        return spec
+    return with_grilles(spec, grilles)
+
+
 def _requested_changes(overrides: dict[str, Any]) -> list[str]:
     changes = []
     if overrides.get("series"):
@@ -314,6 +322,8 @@ def _requested_changes(overrides: dict[str, Any]) -> list[str]:
         changes.append("colour")
     if isinstance(overrides.get("glazing"), dict) and overrides["glazing"]:
         changes.append("glazing")
+    if isinstance(overrides.get("grilles"), dict):
+        changes.append("grilles")
     return changes
 
 
@@ -324,6 +334,8 @@ def _apply_change(spec: dict[str, Any], change: str, overrides: dict[str, Any]) 
         return _apply_collection(spec, str(overrides["series"]))
     if change == "colour":
         return _apply_colour(spec, overrides)
+    if change == "grilles":
+        return _apply_grilles(spec, overrides["grilles"])
     return _apply_glazing(spec, overrides["glazing"])
 
 
@@ -415,6 +427,7 @@ _KEPT_PHRASES = {
     "collection": ("stays in the original collection", "stay in the original collection"),
     "colour": ("keeps its original colour", "keep their original colour"),
     "glazing": ("keeps its original glass", "keep their original glass"),
+    "grilles": ("keeps its original grilles", "keep their original grilles"),
 }
 
 
@@ -454,18 +467,29 @@ def tier_line_overrides(tier: dict[str, Any] | None) -> dict[str, dict[str, Any]
     return picked
 
 
+def _apply_all(spec: dict[str, Any], changes: list[str], overrides: dict[str, Any]) -> dict[str, Any] | None:
+    """The line with every change made, or None when one can't be made at all (no such collection or style)."""
+    try:
+        for change in changes:
+            spec = _apply_change(spec, change, overrides)
+    except CatalogError:
+        return None
+    return spec
+
+
 def apply_tier_checked(
     windows: list[dict[str, Any]],
     tier: dict[str, Any] | None,
     checker: _LineChecker | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Apply an option (collection, colour, glass) to every window it fits.
+    """Apply an option (collection, colour, glass, grilles) to every window it fits.
 
     ``window_overrides`` go to every window except those picked into one of
     the option's ``line_groups``, which take their group's overrides instead
     (say Heritage for the front of the house, Classic for the rest).
 
-    Each change is tried on each line in turn. One the price book rejects for
+    A window that can take everything asked of it at once does. Otherwise each
+    change is tried on the line in turn. One the price book rejects for
     that line -- a slider in a casement-only collection, a colour the style
     isn't made in, triple glass past its size range -- is left off that line
     and reported, instead of failing the whole option. A black in / black out
@@ -501,6 +525,12 @@ def apply_tier_checked(
             error, review = check(candidate)
             new_review = sorted(review - base_review)
             return error or (new_review[0] if new_review else None)
+
+        # All together first: a Classic window in sandalwood can become a Heritage one in sandstone, though
+        # neither change fits on its own.
+        together = _apply_all(spec, changes, overrides)
+        if together is not None and fits(together) is None:
+            current, changed, changes = together, together != spec, []
 
         for change in changes:
             try:
@@ -539,8 +569,16 @@ def apply_tier_checked(
         if changed:
             report["changed"].append(line.get("id"))
         report["already_lines"] += int(not changed and len(report["kept"]) == kept_before)
-        out.append({**line, "spec": current} if changed else line)
+        out.append(_with_spec(line, current) if changed else line)
     return out, report
+
+
+def _with_spec(line: dict[str, Any], spec: dict[str, Any]) -> dict[str, Any]:
+    """The line as another product. A description generated for the old one would keep naming it, so it's rewritten too."""
+    changed = {**line, "spec": spec}
+    if line.get("description"):
+        changed["description"] = refresh_window_description(line["description"], line.get("spec") or {}, spec)
+    return changed
 
 
 def _find_tier(tiers: list[dict[str, Any]], tier_id: str | None) -> dict[str, Any] | None:
@@ -557,9 +595,26 @@ def is_door_option(tier: dict[str, Any] | None) -> bool:
     return isinstance((tier or {}).get("door_ids"), list)
 
 
-def tier_doors(doors: list[dict[str, Any]], tier: dict[str, Any] | None) -> list[dict[str, Any]]:
-    """The door openings an option includes: the ones it names, else every door."""
+def main_door_option(tiers: list[dict[str, Any]] | None, selected_tier: str | None = None) -> dict[str, Any] | None:
+    """The door option behind the main price: the one picked, else the first. None when no doors are offered as options."""
+    offered = [tier for tier in tiers or [] if is_door_option(tier)]
+    return next((tier for tier in offered if selected_tier and str(tier.get("id")) == str(selected_tier)), offered[0] if offered else None)
+
+
+def tier_doors(
+    doors: list[dict[str, Any]],
+    tier: dict[str, Any] | None,
+    tiers: list[dict[str, Any]] | None = None,
+    selected_tier: str | None = None,
+) -> list[dict[str, Any]]:
+    """The door openings an option includes: the ones it names, else every door.
+
+    When the estimate offers doors as options (`tiers`), an option that names none (a look for the windows) has
+    the main price's door: the others are alternatives to it, never bought with it.
+    """
     if not is_door_option(tier):
+        tier = main_door_option(tiers, selected_tier)
+    if tier is None:
         return doors
     wanted = {str(door_id) for door_id in tier["door_ids"]}
     return [opening for opening in doors if str(opening.get("id")) in wanted]
@@ -648,7 +703,7 @@ def product_cost(
 ) -> float:
     """Project product cost of the quoted option (quoted_tier)."""
     quoted = quoted_tier(tiers or [], selected_tier)
-    return _product_cost(apply_tier(windows, quoted), tier_doors(doors, quoted))
+    return _product_cost(apply_tier(windows, quoted), tier_doors(doors, quoted, tiers, selected_tier))
 
 
 def product_lock_cost(
@@ -660,7 +715,7 @@ def product_lock_cost(
     """Multipoint lock cost of the quoted option's doors: it raises the project
     profit floor by its markup (services/doors/pricing.py:lock_floor_extra)."""
     quoted = quoted_tier(tiers or [], selected_tier)
-    specs = [opening.get("spec") or {} for opening in tier_doors(doors, quoted)]
+    specs = [opening.get("spec") or {} for opening in tier_doors(doors, quoted, tiers, selected_tier)]
     if not specs:
         return 0.0
     try:
@@ -902,7 +957,7 @@ def price_customer_estimate(
     checker = _LineChecker()
     scope = _price_scope(
         windows=apply_tier_checked(windows, quoted, checker)[0],
-        doors=tier_doors(doors, quoted),
+        doors=tier_doors(doors, quoted, tiers, selected_tier),
         commercial=commercial,
         adders=adders,
         province=province,
@@ -913,6 +968,7 @@ def price_customer_estimate(
     # the same effective discount, so the customer compares like with like.
     tier_commercial = {**scope["effective_commercial"], "agreed_customer_total": None}
     tier_summaries: list[dict[str, Any]] = []
+    main_doors = main_door_option(tiers, selected_tier)
     for tier in tiers:
         summary: dict[str, Any] = {
             "id": tier.get("id"),
@@ -929,6 +985,9 @@ def price_customer_estimate(
         summary["adjusted"] = report["adjusted"]
         summary["changed_line_ids"] = report["changed"]
         summary["customer_note"] = kept_note(report["kept"], report["adjusted"])
+        if main_doors and not is_door_option(tier):
+            with_door = f"Priced with the {main_doors.get('name') or 'first option'} door."
+            summary["customer_note"] = " ".join(part for part in (summary["customer_note"], with_door) if part)
         if not report["applied_lines"] and (report["kept"] or report["already_lines"]):
             summary["error"] = nothing_applied_reason(report)
             tier_summaries.append(summary)
@@ -936,7 +995,7 @@ def price_customer_estimate(
         try:
             priced = _price_scope(
                 windows=tier_windows,
-                doors=tier_doors(doors, tier),
+                doors=tier_doors(doors, tier, tiers, selected_tier),
                 commercial=tier_commercial,
                 adders=adders,
                 province=province,
@@ -962,9 +1021,9 @@ def price_customer_estimate(
                     "sections": priced["sections"],
                     "totals": priced["totals"],
                     "profitability": priced["profitability"],
-                    # A door option's own priced lines, so the accepted estimate (and the CRM, which
-                    # reads them) carries the doors bought, not the first option's.
-                    **({key: priced.get(key) for key in ("window_quote", "door_quote", "adder_quote")} if is_door_option(tier) else {}),
+                    # With doors offered as options, the option's own priced lines, so the accepted estimate
+                    # (and the CRM, which reads them) carries the doors bought, not the first option's.
+                    **({key: priced.get(key) for key in ("window_quote", "door_quote", "adder_quote")} if main_doors else {}),
                 },
             })
         tier_summaries.append(summary)

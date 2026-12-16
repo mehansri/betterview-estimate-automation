@@ -619,7 +619,7 @@ def test_doors_offered_as_options_are_priced_one_at_a_time_and_the_customer_pick
     import io
     pdf = client.get(f"/api/public/estimates/{token}/pdf")
     text = " ".join(page.extract_text() for page in PdfReader(io.BytesIO(pdf.content)).pages)
-    assert "Your door options" in text and "Pricing summary" in text
+    assert "Your door options" in text and "Choose your option" in text
     assert "Option A" in text and "Option B" in text
     # Each option captioned from its own layout, and the painted doors' colour note.
     assert text.count('36" door') >= 2
@@ -636,6 +636,34 @@ def test_doors_offered_as_options_are_priced_one_at_a_time_and_the_customer_pick
     saved = client.get(f"/api/customer-estimates/{estimate['id']}").json()
     assert [door["id"] for door in saved["doors"]] == ["glass"]
     assert len(saved["pricing"]["door_quote"]["openings"]) == 1  # the CRM pairs doors with these
+
+
+def test_a_window_option_beside_door_options_has_one_door_not_all_of_them(client):
+    """A look for the windows on an estimate that also offers two doors: one door is bought, so its price has one."""
+    draft = _draft(mixed=False)
+    steel, glass = _pipeline_door("steel", "steel", "orleans"), _pipeline_door("glass", "fiberglass", "oak-6-panel")
+    triple = {"id": "triple", "name": "Triple glass", "window_overrides": {"glazing": {"triple": True}}}
+    with_steel = _price(client, _create(client, {**draft, "doors": [steel], "tiers": [triple]})["id"])["pricing"]["tiers"][0]
+    with_glass = _price(client, _create(client, {**draft, "doors": [glass], "tiers": [triple]})["id"])["pricing"]["tiers"][0]
+
+    draft["doors"] = [steel, glass]
+    draft["tiers"] = [triple, {"id": "a", "name": "Option A", "door_ids": ["steel"]}, {"id": "b", "name": "Option B", "door_ids": ["glass"]}]
+    estimate = _create(client, draft)
+    first = _price(client, estimate["id"])["pricing"]["tiers"][0]
+    assert first["total"] == with_steel["total"]
+    assert first["customer_note"] == "Priced with the Option A door."
+    # The main price picked is the other door: the window look is priced with that one.
+    other = _create(client, {**draft, "selected_tier": "b"})
+    assert _price(client, other["id"])["pricing"]["tiers"][0]["total"] == with_glass["total"]
+
+    token = client.post(f"/api/customer-estimates/{estimate['id']}/finalize").json()["public_token"]
+    accepted = client.post(f"/api/public/estimates/{token}/accept",
+                           json={"name": "Ada", "signature": PNG_SIGNATURE, "accepted_terms": True, "tier_id": "triple"})
+    assert accepted.status_code == 200, accepted.text
+    assert [opening["id"] for opening in accepted.json()["sections"]["doors"]["openings"]] == ["steel"]
+    saved = client.get(f"/api/customer-estimates/{estimate['id']}").json()
+    assert [door["id"] for door in saved["doors"]] == ["steel"]
+    assert len(saved["pricing"]["door_quote"]["openings"]) == 1
 
 
 def test_making_a_door_option_the_quote_keeps_only_its_doors(client):

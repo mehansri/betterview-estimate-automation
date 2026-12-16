@@ -51,6 +51,8 @@ import {
   defaultJamb,
   EXTERIOR_COLOURS,
   fmtJambLimit,
+  GLASS_TINTS,
+  glassRecord,
   grilleFields,
   grillesSpec,
   INTERIOR_COLOURS,
@@ -96,6 +98,8 @@ type Draft = {
   triple: boolean;
   tri_pane_lami: boolean;
   frost_tint: boolean;
+  coating: string;
+  tint: string;
   tempered: number;
   brickmould: boolean;
   wood_jamb: boolean;
@@ -162,6 +166,8 @@ function emptyDraft(style = "WC-100", type: QuoteLineType = "unit"): Draft {
     triple: false,
     tri_pane_lami: false,
     frost_tint: false,
+    coating: "",
+    tint: "",
     tempered: 0,
     brickmould: false,
     // Every new line item starts with a primed wood jamb, 5 1/2" on windows and
@@ -338,6 +344,8 @@ function draftFromSpec(spec: QuoteLineInput, catalog: QuoteCatalog): Draft {
     triple: Boolean(glazing.triple),
     tri_pane_lami: Boolean(glazing.tri_pane_lami),
     frost_tint: Boolean(glazing.frost_tint),
+    coating: String(glazing.coating || ""),
+    tint: String(glazing.tint || ""),
     tempered: temperedSides(glazing.tempered),
     brickmould: accessories.some((item) => String(item.kind || "") === "brickmould"),
     ...jamb,
@@ -389,6 +397,7 @@ function glazingOf(draft: Draft) {
     triple: draft.triple,
     tri_pane_lami: draft.tri_pane_lami,
     frost_tint: draft.frost_tint,
+    ...glassRecord(draft),
     ...(draft.tempered ? { tempered: draft.tempered } : {}),
   };
 }
@@ -488,6 +497,7 @@ function toQuoteLine(draft: Draft, catalog: QuoteCatalog | null): QuoteLineInput
         gas: draft.gas,
         triple: draft.triple,
         frost_tint: draft.frost_tint,
+        ...glassRecord(draft),
       },
       assembled: true,
       kick_lock: draft.kick_lock,
@@ -609,7 +619,7 @@ function applyDraftOptions(spec: QuoteLineInput, draft: Draft, catalog: QuoteCat
       return {
         ...spec,
         ...colours,
-        glazing: { loe180: draft.loe180, i89: draft.i89, gas: draft.gas, triple: draft.triple, frost_tint: draft.frost_tint },
+        glazing: { loe180: draft.loe180, i89: draft.i89, gas: draft.gas, triple: draft.triple, frost_tint: draft.frost_tint, ...glassRecord(draft) },
         accessories: [...withoutDraftAccessories(raw.accessories), ...doorAccessories(draft, catalog)],
       };
     case "patio_swing":
@@ -723,14 +733,16 @@ function LineThumbnail({ spec }: { spec: QuoteLineInput }) {
   const raw = spec as Record<string, unknown>;
   let drawable = layoutFromLegacySpec(raw);
   if (!drawable && spec.type === "bay_bow") {
+    const lites = (Array.isArray(raw.lites) ? raw.lites : []).map(recordValue);
+    const bay = raw.layout ? null : bayFromLites(lites);
     drawable = raw.layout
-      ? { layout: raw.layout as LayoutNode, width: finiteNumber(raw.width, 96), height: finiteNumber(raw.height, 60) }
-      : bayFromLites((Array.isArray(raw.lites) ? raw.lites : []).map(recordValue));
+      ? { layout: raw.layout as LayoutNode, width: finiteNumber(raw.width, 96), height: finiteNumber(raw.height, 60), grilles: raw.grilles }
+      : bay && { ...bay, grilles: lites[0].grilles };
   }
   if (!drawable && spec.type === "patio_sliding") drawable = { layout: slidingPanels(String(raw.operation || (finiteNumber(raw.nominal_ft, 6) >= 10 ? "OXXO" : "XO"))), width: 72, height: 80 };
   if (!drawable && spec.type === "patio_swing") drawable = { layout: swingPanels(String(raw.kind || "single"), String(raw.hinge || "left")), width: finiteNumber(raw.width, 34), height: finiteNumber(raw.height, 80) };
   if (!drawable) return null;
-  return <div className="shrink-0"><WindowUnitDrawing layout={drawable.layout} width={drawable.width} height={drawable.height} colour={specExteriorColour(raw)} size={52} showDimensions={false} showIndexes={false} /></div>;
+  return <div className="shrink-0"><WindowUnitDrawing layout={drawable.layout} width={drawable.width} height={drawable.height} grilles={drawable.grilles} colour={specExteriorColour(raw)} size={52} showDimensions={false} showIndexes={false} /></div>;
 }
 
 function starLabel(star: string | null | undefined) {
@@ -1019,7 +1031,7 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
       draft.i89 ? "i89" : "",
       draft.triple ? "triple pane" : "",
       draft.tri_pane_lami ? "tri-pane laminated" : "",
-      draft.frost_tint ? "frost / tint" : "",
+      draft.frost_tint ? (GLASS_TINTS[draft.tint] || "frost / tint").toLowerCase() : "",
       `${draft.gas} gas`,
     ].filter(Boolean).join(", ");
     const accessorySummary = [draft.brickmould ? "brickmould" : "", draft.wood_jamb ? jambLabel(draft, catalog, isPatio(draft.type) ? "patio" : "window") : ""].filter(Boolean).join(" + ") || "no brickmould / wood jamb";

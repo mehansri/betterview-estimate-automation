@@ -23,7 +23,9 @@ import {
   sectionSizeProblem,
   splitSection,
   WindowOperation,
+  withoutSectionGrilles,
 } from "@/lib/windowLayout";
+import { sectionGrilles, unitGrilleText } from "@/lib/productDescriptions";
 
 export type { ConfiguratorPrice } from "@/components/configurator/ConfiguratorShell";
 
@@ -96,6 +98,7 @@ export default function WindowConfigurator({ catalog, value, onChange, colours, 
   const presetGroups = PANEL_GROUPS.map((group) => ({ ...group, presets: (layoutCatalog?.presets || []).filter((preset) => group.test(leafCount(preset.layout))) }));
   const activePreset = layoutCatalog?.presets.find((preset) => preset.id === value.preset);
   const drawing = layoutDrawing(editor, value);
+  const fittedGrilles = sectionGrilles(value.layout).length ? unitGrilleText({ layout: value.layout }) : "";
 
   function applyPreset(preset: LayoutPreset) {
     editor.setSelected([[]]);
@@ -197,7 +200,8 @@ export default function WindowConfigurator({ catalog, value, onChange, colours, 
         <FinishStep
           catalog={catalog}
           value={value}
-          onChange={onChange}
+          // Choosing grilles here puts one grid in every section, so sections that had their own lose them.
+          onChange={(patch) => onChange(fittedGrilles && Object.keys(patch).some((key) => key.startsWith("grille_")) ? { ...patch, layout: withoutSectionGrilles(value.layout) } : patch)}
           colours={colours}
           glass={WINDOW_GLASS}
           gases={WINDOW_GASES}
@@ -227,6 +231,12 @@ export default function WindowConfigurator({ catalog, value, onChange, colours, 
           )}
           brickmould={{ title: "Brickmould", detail: `${catalog.accessories.brickmould?.[0]?.name || "Exterior brickmould"}${leafCount(value.layout) > 1 ? " — wraps the whole unit" : ""}` }}
           grilles
+          grilleNote={fittedGrilles ? (
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
+              <span className="min-w-0 flex-1">Fitted to each section: {fittedGrilles}. Choosing grilles above puts one grid in every section instead.</span>
+              <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => onChange({ layout: withoutSectionGrilles(value.layout) })}>Remove them</button>
+            </div>
+          ) : null}
         />
       ) : null}
     </ConfiguratorShell>

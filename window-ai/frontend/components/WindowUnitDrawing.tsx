@@ -2,6 +2,7 @@
 
 import { PointerEvent as ReactPointerEvent, useId, useRef, useState } from "react";
 import type { WindowDrawingGeometry } from "@/lib/api";
+import { drawnGrilles, grilleBarPositions, grilleBarWidth, type SectionGrilles } from "@/lib/grilleBars";
 import {
   chainDimensions,
   fmtInches,
@@ -33,6 +34,18 @@ export function frameColourFor(name: string | null | undefined) {
   return FRAME_COLOURS[key] || FRAME_COLOURS[COLOUR_NAMES.find((known) => key.includes(known)) || "white"];
 }
 
+/** Bar tones for the colours a frame doesn't come in. */
+const GRILLE_COLOURS: Record<string, { fill: string; edge: string }> = {
+  brass: { fill: "#c9a43c", edge: "#7d6420" },
+  pewter: { fill: "#8b9096", edge: "#565b60" },
+};
+
+/** A grille bar's tones seen from outside, where two-tone bars are the frame's exterior colour. */
+export function grilleColourFor(name: string, exterior: string | null | undefined): { fill: string; edge: string } {
+  if (name.includes("two")) return frameColourFor(exterior);
+  return GRILLE_COLOURS[Object.keys(GRILLE_COLOURS).find((known) => name.includes(known)) || ""] || frameColourFor(name);
+}
+
 const INK = "#334155";
 const SELECT = "#2563eb";
 
@@ -42,6 +55,8 @@ type Props = {
   height?: number | string;
   /** Pre-resolved geometry (estimate snapshots) instead of layout + size. */
   geometry?: WindowDrawingGeometry | null;
+  /** The line's `grilles` (as saved on its spec), drawn in every section of `layout` without its own. */
+  grilles?: unknown;
   /** Exterior colour name; the frame is drawn in it. Defaults to the geometry's colour, else white. */
   colour?: string;
   /** Selected sections (by tree path). */
@@ -80,7 +95,11 @@ function fromGeometry(geometry: WindowDrawingGeometry): ResolvedLayout {
       y: section.y,
       width: section.width,
       height: section.height,
-      node: { op: section.op, ...(section.hinge ? { hinge: section.hinge } : {}) },
+      node: {
+        op: section.op,
+        ...(section.hinge ? { hinge: section.hinge } : {}),
+        ...(section.grilles ? { grilles: { ...section.grilles, squares: section.grilles.across * section.grilles.down } } : {}),
+      },
     })),
   };
 }
@@ -129,6 +148,25 @@ function OperationMarks({ section, box, u }: { section: ResolvedSection; box: { 
   return null;
 }
 
+/** Grille bars across a section's glass: every edge first, then every bar, so they run through where they cross. */
+function GrilleBars({ grilles, op, glass, exterior, u }: { grilles: SectionGrilles; op: string; glass: { x: number; y: number; w: number; h: number }; exterior: string | null | undefined; u: number }) {
+  const across = grilleBarPositions(grilles.across, glass.x, glass.w, op === "single_slider" || op === "double_slider");
+  const down = grilleBarPositions(grilles.down, glass.y, glass.h, op === "single_hung" || op === "double_hung");
+  const path = [
+    ...across.map((x) => `M${x} ${glass.y}V${glass.y + glass.h}`),
+    ...down.map((y) => `M${glass.x} ${y}H${glass.x + glass.w}`),
+  ].join("");
+  if (!path) return null;
+  const colour = grilleColourFor(grilles.colour, exterior);
+  const width = Math.max(grilleBarWidth(grilles.style), u * 0.9);
+  return (
+    <g data-grilles={`${grilles.across}x${grilles.down}`} fill="none">
+      <path d={path} stroke={colour.edge} strokeWidth={width + u * 0.5} />
+      <path d={path} stroke={colour.fill} strokeWidth={width} />
+    </g>
+  );
+}
+
 function Dimension({ x1, y1, x2, y2, label, u, vertical, font }: { x1: number; y1: number; x2: number; y2: number; label: string; u: number; vertical?: boolean; font: number }) {
   const tick = u * 1.2;
   const midX = (x1 + x2) / 2;
@@ -161,6 +199,7 @@ export default function WindowUnitDrawing({
   width,
   height,
   geometry,
+  grilles,
   colour,
   selectedPaths = [],
   onSelect,
@@ -186,7 +225,8 @@ export default function WindowUnitDrawing({
   const W = resolved.width;
   const H = resolved.height;
   const u = Math.max(W, H) / 100;
-  const frameColour = frameColourFor(colour || geometry?.exterior_colour);
+  const exterior = colour || geometry?.exterior_colour;
+  const frameColour = frameColourFor(exterior);
   const frame = Math.min(Math.max(Math.min(W, H) * 0.045, 1.4), 2.6);
   const mullion = frame * 0.8;
   const sash = frame * 0.75;
@@ -264,6 +304,7 @@ export default function WindowUnitDrawing({
         const operable = OPERABLE.has(section.node.op);
         const glass = operable ? { x: box.x + sash, y: box.y + sash, w: Math.max(box.w - 2 * sash, 0), h: Math.max(box.h - 2 * sash, 0) } : box;
         const frosted = Boolean(section.node.glazing?.frost_tint);
+        const bars = drawnGrilles(section.node.grilles || grilles);
         const slider = section.node.op === "single_slider" || section.node.op === "double_slider";
         const hung = section.node.op === "single_hung" || section.node.op === "double_hung";
         return (
@@ -287,6 +328,7 @@ export default function WindowUnitDrawing({
                 <line x1={glass.x + glass.w * 0.14} y1={glass.y + glass.h * 0.44} x2={glass.x + glass.w * 0.44} y2={glass.y + glass.h * 0.14} strokeWidth={u * 0.3} />
               </g>
             ) : null}
+            {bars ? <GrilleBars grilles={bars} op={section.node.op} glass={glass} exterior={exterior} u={u} /> : null}
             {slider ? <rect x={box.x + box.w / 2 - sash / 2} y={box.y} width={sash} height={box.h} fill={frameColour.light} stroke={frameColour.edge} strokeWidth={u * 0.2} /> : null}
             {hung ? <rect x={box.x} y={box.y + box.h / 2 - sash / 2} width={box.w} height={sash} fill={frameColour.light} stroke={frameColour.edge} strokeWidth={u * 0.2} /> : null}
             <OperationMarks section={section} box={glass} u={u} />

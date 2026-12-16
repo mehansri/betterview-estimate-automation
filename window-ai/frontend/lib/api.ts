@@ -1,3 +1,4 @@
+import type { SectionGrilles } from "@/lib/grilleBars";
 import type { Hinge, LayoutPreset, LayoutSeries, WindowOperation } from "@/lib/windowLayout";
 import type { PipelineCatalog, PipelineSelection } from "@/lib/doorPipeline";
 import type { PaymentMilestone } from "@/lib/paymentSchedule";
@@ -203,7 +204,8 @@ export type WindowDrawingGeometry = {
   height: number;
   /** Exterior colour name (older snapshots have none). */
   exterior_colour?: string | null;
-  sections: Array<{ index: number; x: number; y: number; width: number; height: number; op: WindowOperation; hinge?: Hinge | null }>;
+  /** `grilles` only on a section that has them (older snapshots and the CRM know nothing of it). */
+  sections: Array<{ index: number; x: number; y: number; width: number; height: number; op: WindowOperation; hinge?: Hinge | null; grilles?: SectionGrilles | null }>;
 };
 
 export type UnitDetails = {
@@ -722,6 +724,8 @@ export type TierOverrides = {
   glazing?: Record<string, unknown>;
   colour_ext?: string | null;
   colour_int?: string | null;
+  /** Grilles on every section (the engine's grilles field); {} takes them off, unset leaves them as quoted. */
+  grilles?: Record<string, unknown> | null;
 };
 
 export type EstimateTier = {
@@ -731,7 +735,7 @@ export type EstimateTier = {
   window_overrides: TierOverrides;
   /** Picked windows that take their group's choices instead of window_overrides. */
   line_groups?: TierLineGroup[];
-  /** Doors offered as options (the customer picks one): the door openings this option includes. null / absent = every door. */
+  /** Doors offered as options (the customer picks one): the door openings this option includes. null / absent = every door, or the main price's when other options name theirs. */
   door_ids?: string[] | null;
 };
 
@@ -784,7 +788,7 @@ export type CustomerEstimateDraft = {
   tiers: EstimateTier[];
   selected_tier: string | null;
   follow_up_on: string | null;
-  /** Openings copied from a same-model home, not yet confirmed by a site measure. */
+  /** Sizes not confirmed by a site measure yet: copied from a same-model home, or talked through in the window designer. */
   is_preliminary?: boolean;
   home_model_id?: string | null;
 };
@@ -1354,6 +1358,67 @@ export async function priceDeterministicQuote(
       "Content-Type": "application/json",
       ...(pricingAdminToken ? { "X-Pricing-Admin-Token": pricingAdminToken } : {}),
     },
+    body: JSON.stringify(request),
+  });
+  if (!res.ok) {
+    const detail = await res.text();
+    throw new Error(formatApiError(res.status, detail));
+  }
+  return res.json();
+}
+
+/** `project_total`: the whole estimate's total with these windows on it, when the project already has other products. */
+export type ComparePrice = { subtotal: number | null; hst: number | null; total: number | null; project_total: number | null; error: string | null };
+
+export type WindowComparison = ComparePrice & {
+  lines: Array<{ id: string; error: string | null; review: string[]; advice: string[]; energy: string }>;
+  options: Array<ComparePrice & {
+    id: string;
+    kept: Array<{ line_id: string; location: string; change: string; reason: string }>;
+    adjusted: Array<{ line_id: string; location: string; change: string; reason: string }>;
+    changed_line_ids: string[];
+    energy: Record<string, string>;
+  }>;
+};
+
+/** The windows being designed, priced for the project, and what each other look would cost (services/window_compare.py). */
+export async function compareWindows(request: {
+  windows: Array<{ id: string; location: string; spec: QuoteLineInput }>;
+  options: EstimateTier[];
+  /** One window made another way: another style or size, which an option can't say. */
+  swaps?: Array<{ id: string; line_id: string; spec: QuoteLineInput }>;
+  commercial?: CommercialSettings;
+  cost_context?: CostContext;
+}, signal?: AbortSignal): Promise<WindowComparison> {
+  const res = await apiFetch("/api/quotes/compare-windows", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+    signal,
+  });
+  if (!res.ok) {
+    const detail = await res.text();
+    throw new Error(formatApiError(res.status, detail));
+  }
+  return res.json();
+}
+
+/** A door's price to the customer: `project_total` is the whole estimate with this door on it. */
+export type DoorPrice = ComparePrice;
+export type DoorComparison = DoorPrice & { options: Array<DoorPrice & { id: string }> };
+
+/** The door being designed, priced for the project, and what each other choice would cost (services/door_compare.py). */
+export async function compareDoors(request: {
+  door: DoorOpeningSpec;
+  options: Array<{ id: string; spec: DoorOpeningSpec }>;
+  commercial?: CommercialSettings;
+  project_id?: string;
+  /** Designs that will be door options: the saved doors every option keeps. */
+  with_door_ids?: string[] | null;
+}): Promise<DoorComparison> {
+  const res = await apiFetch("/api/doors/compare", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
   });
   if (!res.ok) {

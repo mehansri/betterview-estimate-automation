@@ -4,7 +4,8 @@ import { fmtInches } from "@/lib/windowLayout";
 
 /** Options every product line shares: colours, glass, and trim. */
 
-export const EXTERIOR_COLOURS = ["white", "black", "dark bronze", "charcoal", "sandstone"];
+/** Sandalwood is made in the Classic series only (the price book refuses it elsewhere). */
+export const EXTERIOR_COLOURS = ["white", "black", "dark bronze", "charcoal", "sandstone", "sandalwood"];
 export const INTERIOR_COLOURS = ["white", "black"];
 
 /** New window lines start with a 5 1/2" primed wood jamb (user rule 2026-09-28). */
@@ -29,6 +30,9 @@ export type FinishOptions = {
   triple: boolean;
   tri_pane_lami: boolean;
   frost_tint: boolean;
+  /** Which low-e coating and which tint to order (GLASS_COATINGS, GLASS_TINTS); "" or unset when nobody said. */
+  coating?: string;
+  tint?: string;
   /** Safety glass on the whole window: 0, 1 or 2 sides tempered. Windows and bays only; patio door glass already is. */
   tempered?: number;
   brickmould: boolean;
@@ -45,6 +49,21 @@ export type FinishOptions = {
   grille_across?: number;
   grille_down?: number;
 };
+
+/**
+ * Which low-e coating and which tint to order, kept on a line's glazing. The book has one price for both coatings and
+ * one for every tint, so they never change the price (services/windowcity/catalog.py GLASS_COATINGS, GLASS_TINTS).
+ */
+export const GLASS_COATINGS: Record<string, string> = { loe180: "LoE 180", loe272: "LoE 272 (sun control)" };
+export const GLASS_TINTS: Record<string, string> = { grey: "Grey tint", bronze: "Bronze tint", frosted: "Frosted glass" };
+
+/** The coating and tint a glazing selection records, left out where they say nothing (LoE 180, or no tint). */
+export function glassRecord(options: Partial<Pick<FinishOptions, "loe180" | "i89" | "frost_tint" | "coating" | "tint">>): { coating?: string; tint?: string } {
+  return {
+    ...(options.loe180 && !options.i89 && options.coating === "loe272" ? { coating: options.coating } : {}),
+    ...(options.frost_tint && options.tint && options.tint in GLASS_TINTS ? { tint: options.tint } : {}),
+  };
+}
 
 /** Window City's book prices tempered glass by the side (p.19). */
 export const TEMPERED_CHOICES = [

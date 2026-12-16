@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Header, HTTPException
 
-from api.schemas.doors import DoorProjectQuote, DoorQuoteRequest
-from api.security import manager_authorized
+from api.schemas.doors import CompareDoorsRequest, CompareDoorsResponse, DoorProjectQuote, DoorQuoteRequest
+from api.security import manager_authorized, manager_token_configured
 from services.doors.catalog import catalog_payload
 from services.doors.presentation import customer_door_presentation
 from services.doors.pricing import DoorLookupError, DoorValidationError, load_config, project_cost, quote_project
@@ -63,3 +63,33 @@ def door_quote(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     result["customer_presentation"] = customer_door_presentation(result, specs)
     return DoorProjectQuote(**result)
+
+
+@router.post("/compare", response_model=CompareDoorsResponse)
+def compare_door_choices(
+    body: CompareDoorsRequest,
+    pricing_admin_token: str | None = Header(default=None, alias="X-Pricing-Admin-Token"),
+) -> CompareDoorsResponse:
+    """Price the door being designed and what each other choice would cost: the door designer's live prices.
+
+    Never recorded, and never any cost or margin: the customer is looking at this screen.
+    """
+    from services.door_compare import compare_doors
+
+    commercial = body.commercial.model_dump()
+    reason = str(commercial.get("manager_override_reason") or "").strip()
+    project = None
+    if body.project_id:
+        from api.routes.quote import _context_products
+        from api.schemas.quote import CostContext
+
+        project = _context_products(CostContext(project_id=body.project_id))
+    return CompareDoorsResponse(**compare_doors(
+        body.door.model_dump(),
+        [{"id": option.id, "spec": option.spec.model_dump()} for option in body.options],
+        commercial=commercial,
+        project=project,
+        with_door_ids=body.with_door_ids,
+        # As the estimate allows it (customer_estimates._require_manager_override), but never asking for a token here.
+        allow_manager_override=not manager_token_configured() or (bool(reason) and manager_authorized(pricing_admin_token)),
+    ))

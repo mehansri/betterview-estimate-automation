@@ -98,6 +98,33 @@ GRILLE_STYLES = {
 }
 
 
+# What a glazing selection records beyond its price. The book has one price for
+# LoE 180 and LoE 272 (p.19 item 3) and one for every tint and the frosted glass
+# (items 14-16), so these say which one to order and never change the amount.
+GLASS_COATINGS = {"loe180": "LoE 180", "loe272": "LoE 272 (sun control)"}
+GLASS_TINTS = {"grey": "Grey tint", "bronze": "Bronze tint", "frosted": "Frosted glass"}
+
+
+def glass_coating(glazing: dict | None) -> str:
+    """The low-e coating ordered: "loe180" unless the glazing names another."""
+    value = str((glazing or {}).get("coating") or "loe180").strip().lower()
+    if value not in GLASS_COATINGS:
+        raise CatalogError(f"unknown low-e coating {value!r}; use one of {sorted(GLASS_COATINGS)}")
+    if value != "loe180" and (glazing or {}).get("i89"):
+        raise CatalogError("i89 is only made with the LoE 180 coating")
+    return value
+
+
+def glass_tint(glazing: dict | None) -> str:
+    """Which tint (or frosted glass) ``frost_tint`` is, "" when it isn't recorded."""
+    value = str((glazing or {}).get("tint") or "").strip().lower()
+    if not value or not (glazing or {}).get("frost_tint"):
+        return ""
+    if value not in GLASS_TINTS:
+        raise CatalogError(f"unknown glass tint {value!r}; use one of {sorted(GLASS_TINTS)}")
+    return value
+
+
 TEMPERED_ROWS = {1: "Tempered 1 side", 2: "Tempered 2 sides"}
 
 
@@ -331,6 +358,8 @@ def energy_package(glazing: dict | None) -> str | None:
     gl = glazing or {}
     if not gl.get("loe180") or gl.get("i89") or gl.get("tri_pane_lami") or gl.get("frost_tint"):
         return None
+    if str(gl.get("coating") or "loe180").lower() != "loe180":
+        return None  # rated with LoE 180 only
     gas = str(gl.get("gas") or "").lower()
     if gl.get("triple"):
         if gas == "argon":

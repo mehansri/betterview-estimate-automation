@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { ApplyVariationResult, CustomerDoorOpening, CustomerEstimate, CustomerWindowLine, EstimateTier, TierLineGroup, TierOverrides, TierSummary } from "@/lib/api";
-import { EXTERIOR_COLOURS, WINDOW_GASES, WINDOW_GLASS, activeGlass } from "@/lib/productOptions";
+import { EXTERIOR_COLOURS, GRILLE_STYLES, WINDOW_GASES, WINDOW_GLASS, activeGlass } from "@/lib/productOptions";
+import { grilleText } from "@/lib/productDescriptions";
 import { newEstimateLineId } from "@/lib/quoteHandoff";
 import VariationWindows from "@/components/estimate/VariationWindows";
 import { SERIES_SHORT_LABELS, seriesOfStyle } from "@/lib/windowLayout";
@@ -14,7 +15,7 @@ const GLAZING_TOGGLES: Array<{ key: string; label: string }> = [
   { key: "triple", label: "Triple pane" },
   { key: "tri_pane_lami", label: "Laminated tri-pane" },
 ];
-const CHANGE_LABELS: Record<string, string> = { collection: "Collection", colour: "Colour", glazing: "Glass" };
+const CHANGE_LABELS: Record<string, string> = { collection: "Collection", colour: "Colour", glazing: "Glass", grilles: "Grilles" };
 
 type Choice = { series: string; colour_ext: string; colour_int: string; glass: string };
 type Change = NonNullable<TierSummary["kept_as_quoted"]>[number];
@@ -111,7 +112,7 @@ function choiceOf(overrides: TierOverrides): Choice {
 }
 
 function isAsQuoted(overrides: TierOverrides) {
-  return !overrides.series && !overrides.colour_ext && !overrides.colour_int && !Object.keys(overrides.glazing || {}).length;
+  return !overrides.series && !overrides.colour_ext && !overrides.colour_int && !overrides.grilles && !Object.keys(overrides.glazing || {}).length;
 }
 
 /** Groups that actually pick windows and change something. */
@@ -124,12 +125,13 @@ export function isDoorOption(tier: Pick<EstimateTier, "door_ids">): boolean {
   return Array.isArray(tier.door_ids);
 }
 
-function tierIsAsQuoted(tier: Pick<EstimateTier, "window_overrides" | "line_groups" | "door_ids">) {
+/** An option that changes nothing: the estimate as quoted. */
+export function tierIsAsQuoted(tier: Pick<EstimateTier, "window_overrides" | "line_groups" | "door_ids">) {
   return isAsQuoted(tier.window_overrides) && !liveGroups(tier).length && !isDoorOption(tier);
 }
 
 function sameTier(a: Pick<EstimateTier, "window_overrides" | "line_groups" | "door_ids">, b: Pick<EstimateTier, "window_overrides" | "line_groups" | "door_ids">) {
-  const norm = (o: TierOverrides) => ({ s: o.series || "", e: o.colour_ext || "", i: o.colour_int || "", g: Object.entries(o.glazing || {}).sort() });
+  const norm = (o: TierOverrides) => ({ s: o.series || "", e: o.colour_ext || "", i: o.colour_int || "", g: Object.entries(o.glazing || {}).sort(), b: o.grilles ? Object.entries(o.grilles).sort() : null });
   const key = (tier: Pick<EstimateTier, "window_overrides" | "line_groups" | "door_ids">) => JSON.stringify({
     main: norm(tier.window_overrides),
     groups: liveGroups(tier).map((group) => ({ lines: [...group.line_ids].sort(), o: norm(group.overrides) })),
@@ -192,7 +194,14 @@ export function variationName(overrides: TierOverrides): string {
     overrides.series ? SERIES_SHORT_LABELS[overrides.series] || overrides.series : "",
     overrides.colour_int === "black" ? "Black in & out" : overrides.colour_ext ? capitalize(overrides.colour_ext) : "",
     glass === "custom" ? "Custom glass" : WINDOW_GLASS.find((pkg) => pkg.id === glass)?.title || "",
+    overrides.grilles ? grilleChoice(overrides.grilles) : "",
   ].filter(Boolean).join(" · ");
+}
+
+/** An option's grilles in words: "Colonial grilles, white" when they're fitted to each window, or "No grilles". */
+function grilleChoice(grilles: Record<string, unknown>): string {
+  if (!grilles.fit) return grilleText(grilles) || "No grilles";
+  return `${GRILLE_STYLES.find((style) => style.id === grilles.style)?.label || "Colonial"} grilles, ${String(grilles.colour || "white")}`;
 }
 
 function choicesDescription(overrides: TierOverrides): string {
@@ -201,6 +210,7 @@ function choicesDescription(overrides: TierOverrides): string {
     overrides.series ? `${SERIES_SHORT_LABELS[overrides.series] || overrides.series} collection` : "",
     overrides.colour_int === "black" ? "black inside and out" : overrides.colour_ext ? `${overrides.colour_ext} exterior` : "",
     pkg ? `${pkg.title.toLowerCase()} glass (${pkg.detail})` : glassId(overrides.glazing) === "custom" ? "upgraded glass" : "",
+    overrides.grilles ? grilleChoice(overrides.grilles).toLowerCase() : "",
   ].filter(Boolean).join(", ");
 }
 
@@ -476,6 +486,8 @@ export default function OptionTiersCard({
     const overrides = overridesFrom(next);
     // Keep fine-tuned glass when only collection or colour changed.
     if (next.glass === "custom") overrides.glazing = current.glazing;
+    // This card has no grille choice; an option designed with its own grilles keeps them.
+    if (current.grilles) overrides.grilles = current.grilles;
     return overrides;
   }
 
@@ -564,8 +576,15 @@ export default function OptionTiersCard({
     setNotice(null);
   }
 
+  /** The doors an option has: the ones it names, else the main price's when doors are offered as options (tier_doors()). */
+  function doorsOf(tier: EstimateTier): string[] {
+    const offered = tiers.filter(isDoorOption);
+    const main = isDoorOption(tier) ? tier : offered.find((item) => item.id === selected) ?? offered[0];
+    return main ? main.door_ids || [] : doors.map((door) => door.id);
+  }
+
   function toggleTierDoor(tier: EstimateTier, doorId: string) {
-    const current = isDoorOption(tier) ? tier.door_ids || [] : doors.map((door) => door.id);
+    const current = doorsOf(tier);
     const next = current.includes(doorId) ? current.filter((id) => id !== doorId) : [...current, doorId];
     update(tier.id, { door_ids: doors.filter((door) => next.includes(door.id)).map((door) => door.id) });
   }
@@ -739,8 +758,8 @@ export default function OptionTiersCard({
 
               {doors.length && (isDoorOption(tier) || doorOptions.length) ? (
                 <div className="mt-2">
-                  <p className="mb-1 text-xs font-bold text-slate-700">{isDoorOption(tier) ? "Doors in this option" : "Doors: every door (click one to leave it out)"}</p>
-                  <DoorPicker doors={doors} picked={isDoorOption(tier) ? tier.door_ids || [] : doors.map((door) => door.id)} disabled={!editable} onToggle={(id) => toggleTierDoor(tier, id)} />
+                  <p className="mb-1 text-xs font-bold text-slate-700">{isDoorOption(tier) ? "Doors in this option" : "Doors: the main price's (click to pick others)"}</p>
+                  <DoorPicker doors={doors} picked={doorsOf(tier)} disabled={!editable} onToggle={(id) => toggleTierDoor(tier, id)} />
                 </div>
               ) : null}
               {windowCount ? (

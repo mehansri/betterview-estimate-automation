@@ -34,7 +34,7 @@ button, input, select, textarea { max-width: 100%; }
 .project-help { margin: -0.35rem 0 0.7rem; color: var(--bv-muted); font-size: 0.74rem; }
 .project-suggestion { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; margin: 0.4rem 0 0.7rem; border: 1px solid #fed7aa; border-radius: 0.75rem; background: #fff7ed; color: #9a3412; padding: 0.8rem; font-size: 0.78rem; }
 .project-suggestion p { margin-top: 0.25rem; }
-.project-estimate-shell { min-width: 0; }
+.project-estimate-shell { min-width: 0; scroll-margin-top: 1rem; }
 .project-toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
 .project-toolbar h2 { margin-top: 0.2rem; color: var(--bv-navy); font-size: 1.5rem; font-weight: 750; letter-spacing: -0.02em; }
 .project-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
@@ -65,7 +65,7 @@ button, input, select, textarea { max-width: 100%; }
 .project-message, .project-error { border-radius: 0.7rem; margin-bottom: 1rem; padding: 0.75rem 0.9rem; font-size: 0.82rem; }
 .project-message { background: #ecfdf5; color: #065f46; }
 .project-error { background: #fff1f2; color: #9f1239; }
-.project-workspace { display: grid; grid-template-columns: minmax(20rem, 0.9fr) minmax(30rem, 1.1fr); align-items: start; gap: 1.25rem; }
+.project-workspace { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; gap: 1.25rem; }
 .project-editor { display: grid; gap: 1rem; min-width: 0; }
 .editor-card { border: 1px solid #dce7ee; border-radius: 1rem; background: #fff; padding: 1.1rem; box-shadow: 0 8px 20px rgba(8, 36, 58, 0.04); }
 .card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
@@ -104,18 +104,20 @@ button, input, select, textarea { max-width: 100%; }
 .offer-summary div { border: 1px solid #e5edf2; border-radius: 0.65rem; background: #f8fbfd; padding: 0.65rem 0.75rem; }
 .offer-summary span { display: block; color: var(--bv-muted); font-size: 0.68rem; }
 .offer-summary strong { display: block; margin-top: 0.2rem; color: var(--bv-navy); font-size: 0.84rem; }
-.project-preview { min-width: 0; }
-.product-hub { display: grid; gap: 1rem; }
-.product-hub-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; border: 1px solid #dce7ee; border-radius: 1rem; background: #fff; padding: 1.15rem; box-shadow: 0 8px 20px rgba(8, 36, 58, 0.04); }
-.product-hub-icon { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 0.8rem; background: #e9f6fd; color: var(--bv-blue-dark); font-size: 1.65rem; line-height: 1; }
-.product-hub-icon.door { background: #ecfdf5; color: #047857; }
-.product-hub-copy { display: grid; gap: 0.8rem; min-width: 0; }
-.product-hub-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
-.product-hub-heading h3 { margin-top: 0.2rem; color: var(--bv-navy); font-size: 1.05rem; font-weight: 800; }
-.product-hub-copy > p { color: var(--bv-muted); font-size: 0.8rem; line-height: 1.5; }
-.product-hub-actions { display: flex; flex-wrap: wrap; gap: 0.55rem; }
-.product-hub-total { color: var(--bv-navy); font-size: 1rem; }
-.product-hub-total span { color: var(--bv-muted); font-size: 0.68rem; font-weight: 500; }
+/* The live document beside the steps (LivePreview), and over the whole page at full size. */
+.project-preview { position: sticky; top: 1rem; display: flex; flex-direction: column; min-width: 0; max-height: calc(100vh - 16rem); border: 1px solid #d5e2ec; border-radius: 1rem; background: #e8f1f8; padding: 0.75rem; }
+.project-preview-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.6rem; color: #4d6577; font-size: 0.78rem; }
+.project-preview-bar .button { padding: 0.4rem 0.75rem; }
+.project-preview-frame { min-width: 0; overflow-x: hidden; overflow-y: auto; border-radius: 0.6rem; scrollbar-gutter: stable; }
+.project-preview .estimate-document { box-shadow: 0 6px 18px rgba(8, 36, 58, 0.08); }
+.project-preview-full { position: fixed; inset: 0; z-index: 60; max-height: none; border: 0; border-radius: 0; padding: 0.75rem 1rem 1.5rem; }
+.project-preview-full .project-preview-bar { width: 100%; max-width: 850px; margin-inline: auto; }
+.project-preview-full .project-preview-frame { scrollbar-gutter: auto; }
+/* Saved, the total and the next step, always in reach. */
+.project-bar { position: sticky; bottom: 0; z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 1rem; margin: 1.25rem -1rem -2rem; border-top: 1px solid #d5e2ec; background: #fff; box-shadow: 0 -8px 24px rgba(8, 36, 58, 0.06); padding: 0.75rem 1.25rem; }
+.project-bar > :last-child { justify-self: end; }
+.project-bar-total { color: #4d6577; font-size: 0.86rem; text-align: center; }
+.project-bar-total strong { color: var(--bv-navy); font-size: 1.2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .project-mobile-card { min-width: 0; border: 1px solid #dce7ee; border-radius: 1rem; background: #fff; padding: 1rem; box-shadow: 0 8px 20px rgba(8, 36, 58, 0.05); }
 .project-mobile-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
 .project-mobile-heading > div { min-width: 0; }
@@ -131,51 +133,83 @@ button, input, select, textarea { max-width: 100%; }
 .project-remove-button { color: #be123c !important; }
 .project-mobile-empty { border: 1px dashed #cbdce7; border-radius: 1rem; background: #fff; padding: 2rem 1rem; text-align: center; color: var(--bv-muted); font-size: 0.85rem; }
 
-.estimate-document { width: 100%; max-width: 850px; margin: 0 auto; border: 1px solid var(--estimate-line); background: #fff; color: #17364b; box-shadow: 0 12px 32px rgba(8, 36, 58, 0.09); font-family: Arial, Helvetica, sans-serif; }
-.estimate-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2rem; padding: 1.4rem 2rem 1.1rem; }
-.estimate-brand-block { display: grid; justify-items: start; gap: 0.38rem; min-width: 0; }
-.estimate-logo { display: block; width: min(15rem, 44vw); height: auto; object-fit: contain; }
-.estimate-brand-copy { min-width: 0; }
-.estimate-company-name { color: var(--estimate-muted); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em; }
-.estimate-company-meta { display: none; }
-.estimate-title-block { min-width: 10.75rem; border-left: 1px solid var(--estimate-line); padding-left: 1.35rem; text-align: right; }
-.estimate-kicker, .estimate-section-label { color: var(--estimate-blue); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; }
-.estimate-title-block h1 { color: var(--estimate-navy); font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; margin-top: 0.18rem; }
-.estimate-number { color: var(--estimate-muted); font-size: 0.8rem; margin-top: 0.25rem; }
-.estimate-contact-bar { display: flex; flex-wrap: wrap; gap: 0.8rem 1.4rem; border-top: 3px solid var(--estimate-blue); border-bottom: 1px solid var(--estimate-line); background: var(--estimate-soft); padding: 0.65rem 2rem; color: var(--estimate-muted); font-size: 0.74rem; }
-.estimate-meta-grid, .estimate-copy-grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 1rem; padding: 1.25rem 2rem 0; }
-.estimate-panel { display: grid; gap: 0.3rem; color: #315269; font-size: 0.84rem; }
-.estimate-panel > .estimate-section-label { margin-bottom: 0.25rem; }
-.estimate-field-large { color: var(--estimate-navy); font-size: 1rem; font-weight: 800; }
-.estimate-project-panel { align-content: start; gap: 0.65rem; }
-.estimate-detail-row { display: grid; grid-template-columns: 7rem 1fr; align-items: center; gap: 0.5rem; border-bottom: 1px solid #edf3f6; padding-bottom: 0.35rem; }
-.estimate-detail-row > span { color: var(--estimate-muted); font-size: 0.74rem; }
-.estimate-copy-block { padding: 1.25rem 2rem 0; }
-.estimate-copy-block p { color: #315269; font-size: 0.84rem; line-height: 1.5; }
-.estimate-editable { width: 100%; min-width: 0; border: 1px dashed transparent; background: transparent; color: inherit; font: inherit; outline: none; padding: 0.05rem 0.15rem; }
+/* The customer's document (components/EstimateDocument.tsx), laid out as render_pdf() in services/estimate_documents.py:
+   a Letter page is 850px here, so a point in the PDF is about 1.39px. */
+.estimate-document { width: 100%; max-width: 850px; margin: 0 auto; border: 1px solid var(--estimate-line); background: #fff; color: #24435a; box-shadow: 0 12px 32px rgba(8, 36, 58, 0.09); font-family: Arial, Helvetica, sans-serif; font-size: 0.8rem; line-height: 1.42; padding: 2.1rem 3.1rem 1.4rem; display: flex; flex-direction: column; gap: 1.45rem; }
+.estimate-document > * { min-width: 0; }
+.estimate-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.6rem 2rem; border-bottom: 1px solid var(--estimate-line); padding-bottom: 0.7rem; }
+.estimate-logo { display: block; width: min(13.5rem, 44vw); height: auto; object-fit: contain; }
+.estimate-kind { color: var(--estimate-navy); font-size: 1.08rem; font-weight: 700; text-align: right; }
+.estimate-number { color: var(--estimate-muted); font-size: 0.82rem; font-weight: 400; }
+.estimate-contact { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.2rem 1.6rem; color: var(--estimate-muted); font-size: 0.7rem; }
+.estimate-section-label { color: var(--estimate-blue); font-size: 0.66rem; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; margin-bottom: 0.25rem; }
+.estimate-document h2 { color: var(--estimate-navy); font-size: 1.2rem; font-weight: 700; line-height: 1.3; margin-bottom: 0.65rem; }
+.estimate-document h3 { color: var(--estimate-navy); font-size: 0.95rem; font-weight: 700; }
+.estimate-subheading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; }
+.estimate-subheading small { color: var(--estimate-muted); font-size: 0.8rem; font-weight: 400; }
+.estimate-small { color: var(--estimate-muted); font-size: 0.7rem; line-height: 1.4; }
+.estimate-box { border: 1px solid var(--estimate-line); border-radius: 0.6rem; background: var(--estimate-soft); padding: 0.7rem 1rem; }
+.estimate-intro { display: grid; grid-template-columns: minmax(0, 1fr) 16rem; align-items: start; gap: 1.2rem; }
+.estimate-intro h1 { color: var(--estimate-navy); font-size: 1.72rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; margin-bottom: 0.4rem; }
+.estimate-customer { display: flex; align-items: baseline; gap: 0.35rem; color: var(--estimate-muted); font-size: 1rem; }
+.estimate-customer > span:first-child { flex-shrink: 0; }
+.estimate-customer > :last-child { color: var(--estimate-navy); font-weight: 700; }
+.estimate-reach { display: flex; gap: 0.5rem; }
+.estimate-facts > div { display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: baseline; gap: 0.5rem; padding: 0.16rem 0; }
+.estimate-facts dt { color: var(--estimate-muted); }
+.estimate-facts dd { color: var(--estimate-navy); font-weight: 700; }
+.estimate-accepted { display: flex; gap: 0.75rem; border: 1px solid #a7e3c6; border-radius: 0.6rem; background: #ecfdf5; padding: 0.75rem 1rem; }
+.estimate-accepted svg { width: 1.35rem; height: 1.35rem; flex-shrink: 0; }
+.estimate-accepted h3 { color: #0b6b45; }
+.estimate-preliminary h3 { font-size: 0.8rem; }
+.estimate-editable { width: 100%; min-width: 0; border: 1px dashed transparent; background: transparent; color: inherit; font: inherit; outline: none; padding: 0.05rem 0.15rem; margin-left: -0.15rem; }
 .estimate-editable:hover, .estimate-editable:focus { border-color: #9ccde8; background: #f8fcff; }
 .estimate-textarea { resize: vertical; }
-.estimate-product-section { padding: 1.4rem 2rem 0; }
-.estimate-section-heading { display: flex; align-items: end; justify-content: space-between; gap: 1rem; border-bottom: 2px solid var(--estimate-blue); padding-bottom: 0.45rem; }
-.estimate-section-heading h2 { color: var(--estimate-navy); font-size: 1rem; font-weight: 800; margin-top: 0.15rem; }
-.estimate-section-heading > span { color: var(--estimate-navy); font-size: 0.86rem; font-weight: 800; }
-.estimate-table { width: 100%; border-collapse: collapse; margin-top: 0.45rem; font-size: 0.78rem; }
-.estimate-table th { color: var(--estimate-muted); font-size: 0.66rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; padding: 0.45rem 0.35rem; border-bottom: 1px solid var(--estimate-line); }
-.estimate-table td { color: #315269; padding: 0.55rem 0.35rem; border-bottom: 1px solid #edf3f6; vertical-align: top; }
+.estimate-included { display: grid; gap: 1.35rem; }
+.estimate-included > h2 { margin-bottom: -0.75rem; }
+.estimate-included > div { min-width: 0; }
+.estimate-window-group + .estimate-window-group { margin-top: 1.1rem; }
+/* Options and windows as cards: a drawing, what it is, its price along the bottom. */
+.estimate-option-group + .estimate-option-group { margin-top: 1.1rem; }
+.estimate-cards { display: grid; gap: 0.75rem; }
+.estimate-cards-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.estimate-cards-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.estimate-cards + .estimate-small { margin-top: 0.5rem; }
+.estimate-option-group + .estimate-small { margin-top: 0.5rem; }
+.estimate-card { display: flex; flex-direction: column; border: 1px solid var(--estimate-line); border-radius: 0.6rem; background: #fff; overflow: hidden; break-inside: avoid; }
+.estimate-card-drawing { display: flex; align-items: center; justify-content: center; min-height: 9rem; background: var(--estimate-soft); padding: 0.7rem; }
+.estimate-card-text { flex: 1; padding: 0.75rem 1rem 0.35rem; }
+.estimate-card-text h4 { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; color: var(--estimate-navy); font-size: 0.92rem; font-weight: 700; line-height: 1.3; }
+.estimate-card-text h4 > span + span { color: #24435a; font-size: 0.8rem; font-weight: 400; }
+.estimate-card-text .estimate-option-name { display: block; font-size: 1.04rem; }
+.estimate-option-name small { color: var(--estimate-muted); font-size: 0.74rem; font-weight: 400; }
+.estimate-card-fact { color: var(--estimate-muted); font-size: 0.74rem; line-height: 1.35; }
+.estimate-option-note { color: #7a4a00; font-size: 0.74rem; line-height: 1.35; }
+.estimate-card-price { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; padding: 0.25rem 1rem 0.8rem; color: var(--estimate-navy); }
+.estimate-card-price strong { font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.estimate-option-group .estimate-card-price strong { display: block; font-size: 1.3rem; line-height: 1.25; }
+.estimate-card-price small { color: var(--estimate-muted); font-size: 0.7rem; }
+.estimate-table-frame { border: 1px solid var(--estimate-line); border-radius: 0.6rem; overflow: hidden; }
+.estimate-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+.estimate-table th { background: var(--estimate-soft); color: var(--estimate-muted); font-size: 0.64rem; font-weight: 700; text-transform: uppercase; text-align: left; vertical-align: bottom; padding: 0.45rem 0.4rem; border-bottom: 1px solid var(--estimate-line); }
+.estimate-table th.text-right { text-align: right; }
+.estimate-table td { color: #24435a; padding: 0.55rem 0.4rem; border-bottom: 1px solid #e3ebf2; vertical-align: top; }
+.estimate-table tr:last-child td { border-bottom: 0; }
 .estimate-table td:first-child { color: var(--estimate-navy); font-weight: 700; }
-.estimate-table-compact { margin-top: 0.35rem; }
-.estimate-table-compact td:first-child { font-weight: 500; }
+.estimate-table td[data-label="Option"] { white-space: nowrap; }
+.estimate-table th:first-child, .estimate-table td:first-child { padding-left: 0.9rem; }
+.estimate-table th:last-child, .estimate-table td:last-child { padding-right: 0.9rem; color: var(--estimate-navy); }
 /* One door as a card (components/estimate/DoorOpeningCard.tsx), as door_card() in the PDF: item and
    price across the top, a large elevation with its sizes in a shaded panel beside the spec rows, then
    its parts. Brand colours come from the estimate document; the customer portal uses the fallbacks. */
-.door-card { margin-top: 0.9rem; border: 1px solid var(--estimate-line, #e2e8f0); border-top: 3px solid var(--estimate-blue, #2563eb); border-radius: 0.5rem; background: #fff; overflow: hidden; }
-.door-card + .door-card { margin-top: 1.25rem; }
+.door-card { margin-top: 0; border: 1px solid var(--estimate-line, #e2e8f0); border-radius: 0.6rem; background: #fff; overflow: hidden; }
+.door-card + .door-card { margin-top: 0.9rem; }
 .door-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: 0.85rem 1rem; border-bottom: 1px solid var(--estimate-line, #e2e8f0); break-inside: avoid; break-after: avoid; }
-.door-card-kicker { color: var(--estimate-blue, #2563eb); font-size: 0.66rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
-.door-card-head h3 { color: var(--estimate-navy, #0f172a); font-size: 1.02rem; font-weight: 800; line-height: 1.3; margin-top: 0.2rem; }
+.door-card-kicker { color: var(--estimate-blue, #2563eb); font-size: 0.66rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.door-card-head h3 { color: var(--estimate-navy, #0f172a); font-size: 1.02rem; font-weight: 700; line-height: 1.3; margin-top: 0.2rem; }
 .door-card-sub { color: var(--estimate-muted, #64748b); font-size: 0.76rem; margin-top: 0.15rem; }
 .door-card-price { flex-shrink: 0; text-align: right; white-space: nowrap; }
-.door-card-price strong { display: block; color: var(--estimate-navy, #0f172a); font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.door-card-price strong { display: block; color: var(--estimate-navy, #0f172a); font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .door-card-price span { color: var(--estimate-muted, #64748b); font-size: 0.68rem; }
 .door-card-body { display: grid; grid-template-columns: 17rem minmax(0, 1fr); break-inside: avoid; }
 .door-card-body-plain { grid-template-columns: minmax(0, 1fr); }
@@ -186,20 +220,20 @@ button, input, select, textarea { max-width: 100%; }
 .door-card-configure:hover { border-color: var(--estimate-blue, #2563eb); background: #fff; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12); }
 .door-card-configure span { color: var(--estimate-blue, #2563eb); font-size: 0.6rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
 .door-card-specs { padding: 0.55rem 1rem; font-size: 0.78rem; line-height: 1.4; }
-.door-card-specs > div { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 0.75rem; padding: 0.32rem 0; border-bottom: 1px solid #edf3f6; }
+.door-card-specs > div { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 0.75rem; padding: 0.32rem 0; border-bottom: 1px solid #e3ebf2; }
 .door-card-specs > div:last-child { border-bottom: 0; }
 .door-card-specs dt { color: var(--estimate-navy, #0f172a); font-weight: 700; }
-.door-card-specs dd { color: #315269; }
+.door-card-specs dd { color: #24435a; }
 .door-card-specs .door-card-spec-note { grid-column: 1 / -1; }
 .door-card-parts { padding: 0.75rem 1rem 0.85rem; border-top: 1px solid var(--estimate-line, #e2e8f0); }
 .door-card-body .door-card-parts { border-top: 0; }
-.door-card-parts ul { margin-top: 0.4rem; padding-left: 1rem; columns: 2; column-gap: 1.75rem; list-style: disc; color: #315269; font-size: 0.76rem; line-height: 1.4; }
+.door-card-parts ul { margin-top: 0.4rem; padding-left: 1rem; columns: 2; column-gap: 1.75rem; list-style: disc; color: #24435a; font-size: 0.76rem; line-height: 1.4; }
 .door-card-body .door-card-parts ul { columns: 1; }
 .door-card-parts li { break-inside: avoid; margin-bottom: 0.2rem; }
 /* The chosen multipoint handle, Palma's photo beside its name (handle_figure() in the PDF: 1in photo). */
 .door-card-handle { display: flex; align-items: center; gap: 0.75rem; margin: 0.15rem 1rem 0.85rem; break-inside: avoid; }
-.door-card-handle img { flex-shrink: 0; width: 6rem; height: 6rem; object-fit: contain; padding: 0.2rem; border: 1px solid #edf3f6; border-radius: 0.35rem; background: #fff; }
-.door-card-handle figcaption { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; font-size: 0.78rem; line-height: 1.35; color: #315269; }
+.door-card-handle img { flex-shrink: 0; width: 6rem; height: 6rem; object-fit: contain; padding: 0.2rem; border: 1px solid #e3ebf2; border-radius: 0.35rem; background: #fff; }
+.door-card-handle figcaption { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; font-size: 0.78rem; line-height: 1.35; color: #24435a; }
 .door-card-handle strong { color: var(--estimate-navy, #0f172a); font-weight: 700; }
 .door-card-handle small { margin-top: 0.15rem; color: var(--estimate-muted, #64748b); font-size: 0.66rem; }
 /* The door laid on the customer's own photo in the builder, across the card (as the PDF's door_card). */
@@ -207,35 +241,23 @@ button, input, select, textarea { max-width: 100%; }
 .door-card-house img { display: inline-block; max-width: 100%; max-height: 22rem; border-radius: 0.4rem; }
 .door-card-house figcaption { margin-top: 0.35rem; color: var(--estimate-muted, #64748b); font-size: 0.66rem; }
 /* Windows: what every window shares, once (WindowSpecsBox), then each line's drawing beside its own text. */
-.window-specs-box { margin-top: 0.75rem; border: 1px solid var(--estimate-line, #e2e8f0); border-radius: 0.5rem; background: var(--estimate-soft, #f8fafc); padding: 0.7rem 0.9rem; }
-.window-specs-label { color: var(--estimate-blue, #2563eb); font-size: 0.66rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.window-specs-box { margin-bottom: 0.75rem; border: 1px solid var(--estimate-line, #e2e8f0); border-radius: 0.6rem; background: var(--estimate-soft, #f8fafc); padding: 0.7rem 0.9rem; }
+.window-specs-label { color: var(--estimate-blue, #2563eb); font-size: 0.66rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .window-specs-box dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.3rem 1.5rem; margin-top: 0.4rem; font-size: 0.78rem; line-height: 1.35; }
 .window-specs-box dl > div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 0.5rem; }
 .window-specs-box dt { color: var(--estimate-navy, #0f172a); font-weight: 700; }
-.window-specs-box dd { color: #315269; }
-.estimate-window-group td { background: var(--estimate-soft, #f8fafc); color: var(--estimate-navy, #0f172a); font-weight: 800; font-size: 0.82rem; padding-top: 0.5rem; padding-bottom: 0.5rem; }
-.estimate-window-group td span { color: var(--estimate-muted, #64748b); font-weight: 500; }
+.window-specs-box dd { color: #24435a; }
 .window-line { display: flex; align-items: flex-start; gap: 0.75rem; text-align: left; }
 .window-line-sketch { display: flex; flex-shrink: 0; justify-content: center; width: 8.25rem; }
 .window-line-text { display: flex; min-width: 0; flex-direction: column; gap: 0.1rem; }
 .window-line-type { color: var(--estimate-navy, #0f172a); font-weight: 700; }
-.window-line-detail { color: #315269; font-weight: 400; }
+.window-line-detail { color: #24435a; font-weight: 400; }
 .window-line-energy { color: var(--estimate-muted, #64748b); font-size: 0.72rem; font-weight: 400; }
 @media (max-width: 640px) {
   .window-specs-box dl { grid-template-columns: minmax(0, 1fr); }
   .window-line { flex-direction: column; }
 }
 
-/* Doors offered as options side by side (DoorOptionsStrip), as page 2 of the custom door estimates. */
-.door-options-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.75rem; margin-top: 0.9rem; break-inside: avoid; }
-.door-option-tile { display: flex; flex-direction: column; align-items: center; text-align: center; border: 1px solid var(--estimate-line, #e2e8f0); border-radius: 0.5rem; padding: 0.75rem 0.6rem 0.8rem; background: #fff; }
-.door-option-title { color: var(--estimate-navy, #0f172a); font-size: 0.86rem; font-weight: 800; line-height: 1.25; margin-top: 0.2rem; min-height: 2.2em; }
-.door-option-drawing { display: flex; align-items: flex-end; justify-content: center; width: 100%; min-height: 11.5rem; margin-top: 0.5rem; padding: 0.5rem 0; border-radius: 0.4rem; background: var(--estimate-soft, #f8fafc); }
-.door-option-layout { color: var(--estimate-navy, #0f172a); font-size: 0.74rem; font-weight: 600; line-height: 1.3; margin-top: 0.45rem; }
-.door-option-sub { color: var(--estimate-muted, #64748b); font-size: 0.7rem; margin-top: 0.45rem; }
-.door-option-price { margin-top: auto; padding-top: 0.5rem; color: var(--estimate-muted, #64748b); font-size: 0.7rem; }
-.door-option-price strong { color: var(--estimate-navy, #0f172a); font-size: 1rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-.door-options-pricing td strong { color: var(--estimate-navy, #0f172a); }
 .door-option-differences { margin-top: 0.35rem; padding-left: 1rem; list-style: disc; color: var(--estimate-muted, #64748b); font-size: 0.72rem; line-height: 1.35; text-align: left; }
 .door-option-differences li + li { margin-top: 0.1rem; }
 @media (max-width: 640px) {
@@ -252,31 +274,35 @@ button, input, select, textarea { max-width: 100%; }
   .door-card-configure { border: 0; padding: 0; }
   .door-card-configure span { display: none; }
 }
-.estimate-empty-state { margin: 1.4rem 2rem 0; border: 1px dashed var(--estimate-line); background: var(--estimate-soft); color: var(--estimate-muted); padding: 1rem; font-size: 0.75rem; }
-.estimate-totals-block { width: min(20rem, calc(100% - 4rem)); margin: 1.5rem 2rem 0 auto; border-top: 1px solid var(--estimate-line); padding-top: 0.55rem; }
-.estimate-total-line { display: flex; justify-content: space-between; gap: 1rem; color: #315269; font-size: 0.84rem; padding: 0.25rem 0; }
-.estimate-total-line strong { color: var(--estimate-navy); }
-.estimate-grand-total { border-top: 2px solid var(--estimate-blue); margin-top: 0.35rem; padding-top: 0.65rem; color: var(--estimate-navy); font-size: 1rem; font-weight: 800; }
-.estimate-copy-grid { padding-bottom: 1.4rem; }
-.estimate-copy-grid > div { color: #315269; font-size: 0.8rem; line-height: 1.45; }
-.estimate-collections { padding: 0.6rem 2rem 0; }
-.estimate-collection { margin-top: 0.75rem; border: 1px solid var(--estimate-line); background: var(--estimate-soft); padding: 0.75rem 0.9rem; color: #315269; font-size: 0.8rem; line-height: 1.45; }
-.estimate-collection h3 { color: var(--estimate-navy); font-size: 0.88rem; font-weight: 800; margin-bottom: 0.2rem; }
-.estimate-bullets { list-style: disc; padding-left: 1rem; margin-top: 0.4rem; color: #315269; font-size: 0.8rem; line-height: 1.45; }
-.estimate-bullets li + li { margin-top: 0.1rem; }
+.estimate-empty-state { border: 1px dashed var(--estimate-line); border-radius: 0.6rem; background: var(--estimate-soft); color: var(--estimate-muted); padding: 1rem; }
+/* The price and when it's paid: terms and every option's payments beside the price card. */
+.estimate-payment { display: grid; grid-template-columns: minmax(0, 1fr) 21.5rem; align-items: start; gap: 1.6rem; }
+.estimate-payment-options { grid-template-columns: minmax(0, 0.76fr) minmax(0, 1fr); gap: 1.2rem; }
+.estimate-payment-side, .estimate-payment-notes { display: grid; align-content: start; gap: 0.9rem; min-width: 0; }
+.estimate-price dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 0.17rem 0; font-size: 0.84rem; }
+.estimate-price h3 { margin-bottom: 0.3rem; }
+.estimate-price dd { color: var(--estimate-navy); font-weight: 700; font-variant-numeric: tabular-nums; }
+.estimate-price .estimate-price-total { align-items: center; margin: 0.25rem 0 0.15rem; border-top: 1px solid #b5cddd; padding-top: 0.45rem; color: var(--estimate-navy); font-size: 1.04rem; font-weight: 700; }
+.estimate-price-total dd { font-size: 1.45rem; line-height: 1.2; }
+.estimate-price .estimate-small { margin-top: 0.35rem; }
+.estimate-copy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.4rem; }
+.estimate-collection + .estimate-collection { margin-top: 0.75rem; }
+.estimate-bullets { list-style: disc; padding-left: 0.8rem; margin-top: 0.3rem; font-size: 0.78rem; line-height: 1.4; }
+.estimate-bullets li + li { margin-top: 0.06rem; }
 .estimate-bullets-columns { columns: 2; column-gap: 1.75rem; }
 .estimate-bullets-columns li { break-inside: avoid; }
-.estimate-tax-number { margin-top: 0.4rem; color: var(--estimate-muted); font-size: 0.74rem; text-align: right; }
-.estimate-standing-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 1.25rem; padding: 1.4rem 2rem 0; }
-.estimate-standing-grid > div { color: #315269; font-size: 0.8rem; line-height: 1.45; }
-.estimate-standing-grid > div + div { border-left: 1px solid var(--estimate-line); padding-left: 1.25rem; }
-.estimate-signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; padding: 2.5rem 2rem 1.4rem; }
+.estimate-ticks ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem 1rem; }
+.estimate-ticks li { display: flex; align-items: center; gap: 0.5rem; }
+.estimate-ticks li::before { content: ""; flex-shrink: 0; width: 0.8rem; height: 0.8rem; border: 1px solid var(--estimate-navy); border-radius: 0.15rem; }
+.estimate-ticks strong { color: var(--estimate-navy); }
+.estimate-signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; margin-top: 2rem; }
 .estimate-signatures > div { border-top: 1px solid var(--estimate-navy); padding-top: 0.3rem; }
-.estimate-footer { display: flex; justify-content: space-between; gap: 0.7rem; border-top: 1px solid var(--estimate-line); background: var(--estimate-soft); padding: 0.75rem 2rem; color: var(--estimate-muted); font-size: 0.7rem; }
+.estimate-footer { display: flex; justify-content: space-between; gap: 0.7rem; border-top: 1px solid var(--estimate-line); padding-top: 0.6rem; color: var(--estimate-muted); font-size: 0.7rem; }
 
 @media (max-width: 1100px) {
   .project-workspace { grid-template-columns: 1fr; }
-  .project-preview { order: -1; }
+  .project-preview { position: static; max-height: 34rem; }
+  .project-preview-full { position: fixed; max-height: none; }
   .estimate-document { max-width: none; }
 }
 
@@ -301,36 +327,39 @@ button, input, select, textarea { max-width: 100%; }
 }
 
 @media (max-width: 640px) {
+  .project-bar { grid-template-columns: minmax(0, 1fr) auto; gap: 0.35rem 0.75rem; padding: 0.6rem 1rem; }
+  .project-bar-total { grid-row: 1; grid-column: 1; text-align: left; }
+  .project-bar-total span { display: block; font-size: 0.72rem; }
+  .project-bar > :first-child { grid-row: 2; grid-column: 1; }
+  .project-bar > :last-child { grid-row: 1 / span 2; grid-column: 2; }
   .project-toolbar { align-items: flex-start; flex-direction: column; }
   .project-actions { width: 100%; justify-content: flex-start; }
-  .editor-grid, .line-card-fields, .estimate-meta-grid, .estimate-copy-grid, .estimate-standing-grid, .offer-summary { grid-template-columns: 1fr; }
-  .estimate-standing-grid > div + div { border-left: 0; padding-left: 0; }
+  .editor-grid, .line-card-fields, .estimate-intro, .estimate-cards-2, .estimate-cards-3, .estimate-payment, .estimate-copy-grid, .estimate-ticks ul, .offer-summary { grid-template-columns: minmax(0, 1fr); }
+  .estimate-document { padding: 1.25rem; }
   .estimate-bullets-columns { columns: 1; }
-  .estimate-signatures { gap: 1.5rem; padding-left: 1.25rem; padding-right: 1.25rem; }
+  .estimate-signatures { gap: 1.5rem; }
   .field-span-2 { grid-column: auto; }
-  .estimate-header { grid-template-columns: 1fr; align-items: start; gap: 0.9rem; padding: 1.25rem; }
-  .estimate-title-block { min-width: 0; border-left: 0; border-top: 1px solid var(--estimate-line); padding: 0.75rem 0 0; text-align: left; }
-  .estimate-contact-bar, .estimate-meta-grid, .estimate-copy-block, .estimate-product-section, .estimate-copy-grid, .estimate-standing-grid, .estimate-collections { padding-left: 1.25rem; padding-right: 1.25rem; }
-  .estimate-totals-block { width: calc(100% - 2.5rem); margin-right: 1.25rem; }
-  .estimate-footer { flex-direction: column; padding-left: 1.25rem; padding-right: 1.25rem; }
+  .estimate-header { grid-template-columns: minmax(0, 1fr); }
+  .estimate-kind { text-align: left; }
+  .estimate-intro h1 { font-size: 1.45rem; }
+  .estimate-footer { flex-direction: column; }
+  .estimate-table-frame { border: 0; border-radius: 0; overflow: visible; }
   .estimate-table { font-size: 0.72rem; }
   .project-actions { display: grid; grid-template-columns: 1fr; }
   .project-actions .button { width: 100%; text-align: center; }
+  .project-toolbar .project-actions { display: flex; }
+  .project-toolbar .project-actions .button { width: auto; min-height: 2.5rem; }
   .toggle-grid { display: grid; grid-template-columns: 1fr 1fr; }
   .estimate-table, .estimate-table tbody, .estimate-table tr, .estimate-table td { display: block; width: 100%; }
   .estimate-table thead { display: none; }
   .estimate-table tr { margin-top: 0.75rem; border: 1px solid var(--estimate-line); border-radius: 0.65rem; padding: 0.3rem 0.65rem; }
-  .estimate-table tr.estimate-window-group { display: flex; justify-content: space-between; gap: 0.75rem; margin-top: 1.1rem; border: 0; background: var(--estimate-soft, #f8fafc); }
-  .estimate-table tr.estimate-window-group td { display: block; width: auto; border: 0; padding: 0.3rem 0; text-align: left; }
-  .estimate-table tr.estimate-window-group td::before { content: none; }
-  .estimate-table td { display: grid; grid-template-columns: minmax(5rem, 0.38fr) minmax(0, 1fr); gap: 0.75rem; border-bottom: 1px solid #edf3f6; padding: 0.42rem 0; text-align: right; overflow-wrap: anywhere; }
-  .estimate-table td:last-child { border-bottom: 0; }
-  .estimate-table td::before { content: attr(data-label); color: var(--estimate-muted); font-size: 0.66rem; font-weight: 800; letter-spacing: 0.06em; text-align: left; text-transform: uppercase; }
+  .estimate-table td { display: grid; grid-template-columns: minmax(6.5rem, 0.5fr) minmax(0, 1fr); gap: 0.75rem; border-bottom: 1px solid #e3ebf2; padding: 0.42rem 0; text-align: right; overflow-wrap: anywhere; }
+  .estimate-table tr:last-child td:not(:last-child) { border-bottom: 1px solid #e3ebf2; }
+  .estimate-table th:first-child, .estimate-table td:first-child { padding-left: 0; }
+  .estimate-table th:last-child, .estimate-table td:last-child { padding-right: 0; border-bottom: 0; }
+  .estimate-table td::before { content: attr(data-label); color: var(--estimate-muted); font-size: 0.66rem; font-weight: 700; letter-spacing: 0.02em; text-align: left; text-transform: uppercase; }
   .estimate-table td[data-label="Description"] { text-align: left; }
   .estimate-table-compact { min-width: 0; }
-  .product-hub-card { grid-template-columns: 1fr; padding: 1rem; }
-  .product-hub-actions { display: grid; grid-template-columns: 1fr; }
-  .product-hub-actions .button { width: 100%; }
 }
 
 @media print {
@@ -338,11 +367,15 @@ button, input, select, textarea { max-width: 100%; }
   body { background: #fff !important; }
   .app-chrome, .no-print { display: none !important; }
   main { max-width: none !important; padding: 0 !important; }
-  .project-workspace, .project-preview { display: block !important; }
-  .estimate-document { max-width: none; border: 0; box-shadow: none; }
+  .project-workspace, .project-preview, .project-preview-frame { display: block !important; position: static !important; max-height: none !important; overflow: visible !important; border: 0 !important; background: none !important; padding: 0 !important; }
+  .project-preview-page { width: auto !important; zoom: 1 !important; }
+  .project-estimate-shell { margin: 0 !important; }
+  .estimate-document { max-width: none; border: 0; box-shadow: none; padding: 0; }
   .estimate-editable { border: 0 !important; background: transparent !important; }
-  .estimate-section-heading { break-after: avoid; }
+  .estimate-document h2, .estimate-subheading { break-after: avoid; }
+  .estimate-included { display: block; }
+  .estimate-included > h2 { margin-bottom: 0.6rem; }
+  .estimate-included > div + div { margin-top: 1.35rem; }
   .estimate-table tr { break-inside: avoid; }
-  .estimate-panel, .estimate-copy-grid > div, .estimate-collection, .estimate-signatures { break-inside: avoid; }
-  .estimate-header { padding-top: 0; }
+  .estimate-box, .estimate-copy-grid > div, .estimate-payment, .estimate-ticks, .estimate-signatures { break-inside: avoid; }
 }

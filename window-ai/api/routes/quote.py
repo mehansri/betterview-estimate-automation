@@ -7,7 +7,8 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Header, HTTPException
 
-from api.security import manager_authorized
+from api.schemas.customer_estimates import CompareWindowsRequest, CompareWindowsResponse
+from api.security import manager_authorized, manager_token_configured
 from api.schemas.quote import (
     CostContext,
     DeterministicQuoteRequest,
@@ -173,14 +174,21 @@ def _context_products(context: CostContext) -> dict:
             "doors": [] if context.scope == "replace_doors" else list(row.doors or []),
             "tiers": list(row.tiers or []),
             "selected_tier": row.selected_tier,
+            "province": row.province,
+            "adders": list(row.adders or []),
         }
+
+
+def _context_scope(context: CostContext) -> dict:
+    """Those products, as services/customer_estimates.py product_cost takes them."""
+    return {key: value for key, value in _context_products(context).items() if key not in ("province", "adders")}
 
 
 def project_context_cost(context: CostContext) -> float:
     """Cost of the saved project's other products, for a project-level margin."""
     from services.customer_estimates import CustomerEstimatePricingError, product_cost
 
-    products = _context_products(context)
+    products = _context_scope(context)
     try:
         return product_cost(**products)
     except CustomerEstimatePricingError:
@@ -284,6 +292,41 @@ def price_quote(
         )
     public_result = _customer_view(result) if body.commercial.presentation_mode == "customer" else result
     return DeterministicQuoteResponse(**public_result)
+
+
+@router.post("/quotes/compare-windows", response_model=CompareWindowsResponse)
+def compare_window_looks(
+    body: CompareWindowsRequest,
+    pricing_admin_token: str | None = Header(default=None, alias="X-Pricing-Admin-Token"),
+) -> CompareWindowsResponse:
+    """Price a house of windows and what each other look would cost: the window designer's live prices.
+
+    Never recorded, and never any cost or margin: the customer is looking at this screen.
+    """
+    from services.window_compare import compare_windows
+
+    commercial = body.commercial.model_dump()
+    reason = str(commercial.get("manager_override_reason") or "").strip()
+    project_cost = floor_extra = 0.0
+    project = None
+    if body.cost_context is not None:
+        from services.doors.pricing import lock_floor_extra
+
+        project_cost = project_context_cost(body.cost_context)
+        floor_extra = lock_floor_extra(project_context_lock_cost(body.cost_context))
+        project = _context_products(body.cost_context)
+    return CompareWindowsResponse(**compare_windows(
+        [window.model_dump(mode="json") for window in body.windows],
+        [option.model_dump(mode="json") for option in body.options],
+        swaps=[swap.model_dump(mode="json") for swap in body.swaps],
+        commercial=commercial,
+        project_cost=project_cost,
+        floor_extra=floor_extra,
+        province=project["province"] if project else None,
+        project=project,
+        # As the estimate allows it (customer_estimates._require_manager_override), but never asking for a token here.
+        allow_manager_override=not manager_token_configured() or (bool(reason) and manager_authorized(pricing_admin_token)),
+    ))
 
 
 @router.post("/quotes/{quote_id}/outcome", response_model=QuoteOutcomeResponse)

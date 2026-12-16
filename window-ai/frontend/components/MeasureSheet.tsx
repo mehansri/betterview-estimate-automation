@@ -25,7 +25,7 @@ import { claudeHandoffSeenKey, claudeInches, claudeRowLocation, claudeStyleFor, 
 import { CUSTOM_JAMB, DEFAULT_JAMB_DEPTH, INTERIOR_COLOURS, jambAccessory, withColourRules } from "@/lib/productOptions";
 import { defaultHardware, defaultScreen, hasSideHanding, operationForStyle } from "@/lib/windowDetails";
 
-const COLOURS = ["white", "black", "dark bronze", "charcoal", "sandstone"];
+const COLOURS = ["white", "black", "dark bronze", "charcoal", "sandstone", "sandalwood"];
 const GAS = ["argon", "50/50", "krypton"];
 const STORAGE_PREFIX = "bv-measure-sheet:";
 const MAX_PHOTO_EDGE = 1600;

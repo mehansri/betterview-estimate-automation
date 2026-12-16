@@ -10,6 +10,8 @@ Spec shape (JSON):
      "colour_ext": "white", "colour_int": "white",
      "glazing": {"loe180": true, "i89": false, "gas": "argon",
                   "triple": false, "tri_pane_lami": false, "frost_tint": false,
+                  "coating": "loe180" | "loe272" and "tint": "grey" | "bronze" |
+                  "frosted" say which one to order; neither changes the price
                   "tempered": 0},                # safety glass: 0, 1 or 2 sides
      "adders": ["egress"],                       # per-style $ notes
      "accessories": [{"kind": "brickmould", "name": "1\" brickmould (classic)"},
@@ -172,13 +174,14 @@ def price_window(line: dict, cfg: dict, warnings: list[str],
                            f"({sqft:.1f} sqft) base white", cell("base_white")))
 
     gl = line.get("glazing") or {}
+    coating = catalog.GLASS_COATINGS[catalog.glass_coating(gl)]
     if gl.get("loe180") and gl.get("i89"):
         comps.append(Component("LoE 180 with i89", cell("loe180_i89")))
     elif gl.get("loe180"):
         # triple package carries LoE on both outer panes (3loe/clr/3loe);
         # Cantor bills the column once per coated pane (order 125401159)
         panes = cfg["engine"].get("triple_loe_panes", 2) if gl.get("triple") else 1
-        label = "LoE 180" if panes == 1 else f"LoE 180 x{panes} panes"
+        label = coating if panes == 1 else f"{coating} x{panes} panes"
         comps.append(Component(label, cell("loe180") * panes))
     gas = gl.get("gas")
     if gas:
@@ -194,7 +197,7 @@ def price_window(line: dict, cfg: dict, warnings: list[str],
     if gl.get("tri_pane_lami"):
         comps.append(Component("Tri-pane (1 side laminated)", cell("tri_pane_lami")))
     if gl.get("frost_tint"):
-        comps.append(Component("Frost or tint", cell("frost_or_tint")))
+        comps.append(Component(catalog.GLASS_TINTS.get(catalog.glass_tint(gl), "Frost or tint"), cell("frost_or_tint")))
     sides = catalog.tempered_sides(gl.get("tempered"))
     if sides:
         # Book p.19 prices it per sqft with a 6 sqft minimum, stepping a whole

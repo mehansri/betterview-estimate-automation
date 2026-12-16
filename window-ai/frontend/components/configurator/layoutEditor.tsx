@@ -4,7 +4,7 @@ import { ReactNode, useEffect, useMemo, useState } from "react";
 import type { NumericInputValue } from "@/lib/numericInput";
 import WindowUnitDrawing from "@/components/WindowUnitDrawing";
 import { ChipGroup, OptionCard, SectionTitle } from "@/components/configurator/parts";
-import { TEMPERED_CHOICES, temperedSides } from "@/lib/productOptions";
+import { grillesSpec, TEMPERED_CHOICES, temperedSides, type FinishOptions } from "@/lib/productOptions";
 import {
   DivisionSize,
   dragJoint,
@@ -33,7 +33,7 @@ import {
  * owns the value keeps the selection through ``useLayoutEditor``.
  */
 
-type LayoutValue = { layout: LayoutNode; width: NumericInputValue; height: NumericInputValue; preset: string; colour_ext: string };
+type LayoutValue = { layout: LayoutNode; width: NumericInputValue; height: NumericInputValue; preset: string; colour_ext: string } & Pick<FinishOptions, "grille_style" | "grille_colour" | "grille_across" | "grille_down">;
 
 export type PaletteItem = { key: string; label: string; leaf: LayoutLeaf };
 
@@ -314,6 +314,7 @@ export function layoutDrawing(editor: LayoutEditor, value: LayoutValue, noun = "
         layout={layout}
         width={value.width}
         height={value.height}
+        grilles={grillesSpec(value)}
         colour={value.colour_ext}
         selectedPaths={selected}
         onSelect={editor.select}

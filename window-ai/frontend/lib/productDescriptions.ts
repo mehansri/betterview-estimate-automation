@@ -5,7 +5,7 @@ import type {
   QuoteLineInput,
   WindowDetails,
 } from "@/lib/api";
-import { PRIMED_MAX_IN, type JambProduct } from "@/lib/productOptions";
+import { GLASS_COATINGS, GLASS_TINTS, PRIMED_MAX_IN, type JambProduct } from "@/lib/productOptions";
 import { lockSummary, selectionSummary } from "@/lib/doorPipeline";
 import { fmt, LayoutNode, layoutSummary, ResolvedSection, sectionLabel, SERIES_LABELS, tryResolveLayout } from "@/lib/windowLayout";
 
@@ -105,7 +105,7 @@ function windowOptions(spec: Record<string, unknown>) {
     ["tri_pane_lami", "Tri-pane laminated"],
     ["frost_tint", "Frost / tint"],
   ] as const) {
-    if (glazing[key]) options.push(label);
+    if (glazing[key]) options.push(glassLabel(glazing, key, label));
   }
   const tempered = temperedText(glazing.tempered);
   // Patio door glass is tempered as standard and never carries the option.
@@ -118,10 +118,17 @@ function windowOptions(spec: Record<string, unknown>) {
       if (name) options.push(name);
     }
   }
-  const grille = grilleText(spec.grilles);
+  const grille = unitGrilleText(spec);
   if (grille) options.push(grille);
   if (spec.kick_lock) options.push("Kick lock");
   return options;
+}
+
+/** Names the coating or tint ordered when the glazing records it -- mirrors services/descriptions.py _glass_label. */
+function glassLabel(glazing: Record<string, unknown>, key: string, label: string): string {
+  if (key === "loe180") return GLASS_COATINGS[text(glazing.coating).toLowerCase()] || label;
+  if (key === "frost_tint") return GLASS_TINTS[text(glazing.tint).toLowerCase()] || label;
+  return label;
 }
 
 /** "Tempered glass (both sides)" -- mirrors services/descriptions.py tempered_text. */
@@ -149,6 +156,26 @@ export function grilleText(grilles: unknown): string {
   const label = GRILLE_STYLE_LABELS[String(value.style || "colonial").toLowerCase()] || "Colonial";
   const grid = value.across && value.down ? `${value.across} x ${value.down}` : String(value.grid || `${value.squares} squares`);
   return `${label} grilles ${grid}, ${String(value.colour || "white").toLowerCase()}`;
+}
+
+/** The grilles each section of a layout has of its own, in order. */
+export function sectionGrilles(node: unknown): Array<Record<string, unknown>> {
+  if (!node || typeof node !== "object") return [];
+  const value = node as { grilles?: Record<string, unknown>; children?: unknown[] };
+  return [...(value.grilles && value.grilles.squares ? [value.grilles] : []), ...(value.children || []).flatMap(sectionGrilles)];
+}
+
+/** "Colonial grilles 2 x 4 | 4 x 4 | 2 x 4, white" when sections have their own -- mirrors descriptions.py unit_grille_text. */
+export function unitGrilleText(spec: Record<string, unknown>): string {
+  const texts = sectionGrilles(spec.layout).map(grilleText);
+  if (!texts.length) return grilleText(spec.grilles);
+  const parts = texts.map((item) => {
+    const [head, tail] = item.split(" grilles ");
+    const comma = tail.lastIndexOf(", ");
+    return { head, grid: tail.slice(0, comma), colour: tail.slice(comma + 2) };
+  });
+  if (parts.some((part) => part.head !== parts[0].head || part.colour !== parts[0].colour)) return `Grilles by section: ${texts.join(" | ")}`;
+  return `${parts[0].head} grilles ${parts.map((part) => part.grid).join(" | ")}, ${parts[0].colour}`;
 }
 
 /** "Fixed 60 x 20 tempered glass (both sides), Casement 30 x 40" */

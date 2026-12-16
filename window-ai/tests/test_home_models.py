@@ -242,4 +242,7 @@ def test_preliminary_estimate_view_is_marked(tmp_path, monkeypatch):
 
     with get_session() as session:
         row = session.get(CustomerEstimate, UUID(created["id"]))
-        assert customer_view(row)["preliminary"] is True
+        view = customer_view(row)
+        assert view["preliminary"] is True
+        # Its sizes were typed in, not taken from a model: the notice mustn't say they come from the builder's plans.
+        assert view["sizes_from_model"] is False

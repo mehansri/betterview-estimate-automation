@@ -266,6 +266,25 @@ export function styleSigns(style: DoorStyle, height: string | undefined, width: 
   return tiers?.[width === 42 ? 1 : 0] ?? tiers?.[0] ?? 1;
 }
 
+/** The plainest style first, as the website lists each look. */
+export function plainestFirst(list: DoorStyle[], height?: string, width?: number): DoorStyle[] {
+  return [...list].sort((a, b) => styleSigns(a, height, width) - styleSigns(b, height, width) || a.name.length - b.name.length);
+}
+
+/**
+ * The style to show when the customer switches between steel and fiberglass, so the two are compared fairly: the one
+ * they had there (`last`), else the same design by name ("Six panels"), else the plainest of the same look.
+ */
+export function materialStyle(catalog: PipelineCatalog, choices: WalkChoices, material: DoorMaterial, last?: string): DoorStyle | null {
+  const list = plainestFirst(stylesFor(catalog, choices).filter((style) => style.material === material), choices.height, choices.width);
+  const was = styleOf(choices.style);
+  return list.find((style) => style.key === (was?.material === material ? was.key : last))
+    || list.find((style) => style.look === was?.look && style.name === was?.name)
+    || list.find((style) => style.name === was?.name)
+    || list.find((style) => style.look === was?.look)
+    || list[0] || null;
+}
+
 /** Whether a style's slab is smooth (no stain): steel, or a smooth fiberglass skin. */
 export function smoothStyle(catalog: PipelineCatalog, style: DoorStyle | null): boolean {
   if (!style) return false;
@@ -605,8 +624,11 @@ export function settleChoices(catalog: PipelineCatalog, choices: WalkChoices): W
   const styles = stylesFor(catalog, next);
   if (!styles.some((style) => style.key === next.style)) {
     const was = styleOf(next.style);
-    const plainest = (list: DoorStyle[]) => [...list].sort((a, b) => styleSigns(a, next.height, next.width) - styleSigns(b, next.height, next.width) || a.name.length - b.name.length)[0];
-    next.style = (plainest(styles.filter((style) => style.look === was?.look && style.material === was?.material))
+    const plainest = (list: DoorStyle[]) => plainestFirst(list, next.height, next.width)[0];
+    const same = styles.filter((style) => style.look === was?.look && style.material === was?.material);
+    // The same design is often another model in another size ("Deep planks" at 6'8" and at 8').
+    next.style = (plainest(same.filter((style) => style.name === was?.name))
+      || plainest(same)
       || plainest(styles.filter((style) => style.material === was?.material))
       || plainest(styles))?.key;
   }

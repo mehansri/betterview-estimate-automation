@@ -9,6 +9,8 @@ import {
   CUSTOM_JAMB,
   defaultJamb,
   FinishOptions,
+  GLASS_COATINGS,
+  GLASS_TINTS,
   GlassPackage,
   GRILLE_COLOURS,
   GRILLE_COLOURS_NOT_OFFERED,
@@ -25,6 +27,9 @@ import {
   withColourRules,
 } from "@/lib/productOptions";
 import { fmtInches } from "@/lib/windowLayout";
+
+const COATING_CHOICES = Object.entries(GLASS_COATINGS).map(([id, label]) => ({ id, label }));
+const TINT_CHOICES = Object.entries(GLASS_TINTS).map(([id, label]) => ({ id, label }));
 
 type Flag = { key: "loe180" | "i89" | "triple" | "tri_pane_lami" | "frost_tint"; label: string };
 
@@ -50,6 +55,8 @@ type Props = {
   jambProduct?: JambProduct;
   /** Offer grilles (windows and bays); the grid applies to every section. */
   grilles?: boolean;
+  /** Said under the grille choices, e.g. that this window's sections each have their own. */
+  grilleNote?: ReactNode;
   /** Offer tempered (safety) glass on the whole window; says what the choice covers. */
   tempered?: ReactNode;
 };
@@ -65,7 +72,7 @@ function Swatch({ colour, active, onClick, disabled, title }: { colour: string; 
 }
 
 /** Glass & finish: the same colours, glass and trim fields, in the same order, for every product. */
-export default function FinishStep({ catalog, value, onChange, colours, glass, unavailableGlass = {}, gases, flags, interiorUnavailable, lead, brickmould, extraTrim, glassNote, jambProduct = "window", grilles = false, tempered }: Props) {
+export default function FinishStep({ catalog, value, onChange, colours, glass, unavailableGlass = {}, gases, flags, interiorUnavailable, lead, brickmould, extraTrim, glassNote, jambProduct = "window", grilles = false, grilleNote, tempered }: Props) {
   const set = (patch: Partial<FinishOptions>) => onChange(withColourRules(value, patch));
   const current = activeGlass(glass, value);
   const depths = jambDepthOptions(catalog, jambProduct);
@@ -128,6 +135,12 @@ export default function FinishStep({ catalog, value, onChange, colours, glass, u
             <label key={flag.key} className="flex items-center gap-2"><input type="checkbox" checked={Boolean(value[flag.key])} onChange={(e) => set({ [flag.key]: e.target.checked } as Partial<FinishOptions>)} />{flag.label}</label>
           ))}
         </div>
+        {jambProduct === "window" && value.loe180 && !value.i89 ? (
+          <div className="mt-3"><ChipGroup label="Low-e coating (same price)" options={COATING_CHOICES} value={value.coating === "loe272" ? "loe272" : "loe180"} onChange={(coating) => set({ coating: coating === "loe180" ? "" : coating })} /></div>
+        ) : null}
+        {value.frost_tint ? (
+          <div className="mt-3"><ChipGroup label="Which tint to order (same price)" options={jambProduct === "window" ? TINT_CHOICES : TINT_CHOICES.filter((item) => item.id !== "frosted")} value={value.tint || ""} onChange={(tint) => set({ tint })} /></div>
+        ) : null}
         {tempered ? (
           <div className="mt-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
             <ChipGroup label="Tempered (safety) glass" options={TEMPERED_CHOICES} value={temperedSides(value.tempered)} onChange={(sides) => set({ tempered: sides })} />
@@ -185,6 +198,7 @@ export default function FinishStep({ catalog, value, onChange, colours, glass, u
             </div>
           </div>
         ) : null}
+        {grilleNote}
         {value.wood_jamb ? (
           <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
             <p className="text-xs font-semibold text-slate-700">Jamb depth <span className="font-normal text-slate-500">· {defaultJamb(catalog, jambProduct).replace('"', "″")} is the standard</span></p>

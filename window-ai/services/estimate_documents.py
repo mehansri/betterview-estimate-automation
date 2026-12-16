@@ -10,9 +10,10 @@ import functools
 import io
 import math
 import re
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from services import business_settings, payment_schedule
 from services.doors import faces as door_faces
@@ -304,8 +305,9 @@ def customer_view(row) -> dict[str, Any]:
         "estimate_number": row.estimate_number,
         "status": row.status,
         "revision_number": row.revision_number or 1,
-        # Openings taken from a same-model home, not yet measured on site.
+        # Sizes not measured on site yet: taken from a same-model home, or talked through in the window designer.
         "preliminary": bool(getattr(row, "is_preliminary", False)),
+        "sizes_from_model": bool(getattr(row, "home_model_id", None)),
         "customer_name": row.customer_name or "",
         "company_name": row.company_name or "",
         "email": row.email or "",
@@ -371,12 +373,32 @@ def window_frame_colours(name: Any) -> tuple[str, str]:
     return WINDOW_FRAME_COLOURS[key]
 
 
+# How wide each grille bar is, in inches (the book's sizes, p.24); frontend/lib/grilleBars.ts has the same.
+GRILLE_BAR_IN = {"colonial": 0.625, "georgian": 0.6875, "pencil": 0.3125, "sdl": 1.25, "sdl classic": 1.25, "sdl heritage": 0.75}
+# Bar (fill, edge) for the colours a frame doesn't come in.
+GRILLE_COLOURS = {"brass": ("#c9a43c", "#7d6420"), "pewter": ("#8b9096", "#565b60")}
+
+
+def grille_colours(name: Any, exterior: Any) -> tuple[str, str]:
+    """A bar's (fill, edge) seen from outside, where two-tone bars are the frame's exterior colour."""
+    key = str(name or "white").strip().lower()
+    if "two" in key:
+        return window_frame_colours(exterior)
+    return next((pair for known, pair in GRILLE_COLOURS.items() if known in key), None) or window_frame_colours(key)
+
+
+def grille_bar_positions(squares: int, start: float, length: float, sashes: bool = False) -> list[float]:
+    """Where the bars cross one side of the glass. ``sashes``: two sashes meet in the middle of this side, and an
+    even count is split between them, so the meeting rail stands where the middle bar would be."""
+    return [start + length * i / squares for i in range(1, squares) if not (sashes and i * 2 == squares)]
+
+
 def window_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, max_height: float, *, dimensions: bool = False):
     """An elevation of a window line, viewed from outside (reportlab points).
 
     Matches frontend/components/WindowUnitDrawing.tsx: the frame is drawn in the
-    exterior colour, swing lines meet at the hinge side, sliders and hung sashes
-    get an arrow on the moving sash. ``dimensions`` adds the overall width under
+    exterior colour, grille bars in theirs, swing lines meet at the hinge side,
+    sliders and hung sashes get an arrow on the moving sash. ``dimensions`` adds the overall width under
     it and the height up its left side, as on the door drawings.
     """
     if not geometry or not geometry.get("sections"):
@@ -413,6 +435,17 @@ def window_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, m
         x, y, iw, ih = x0 + inset, y0 + inset, max(w - 2 * inset, 0), max(h - 2 * inset, 0)
         d.add(Rect(x, y, iw, ih, fillColor=glass, strokeColor=colors.HexColor("#94a3b8"), strokeWidth=0.3))
         op, hinge = sec.get("op"), sec.get("hinge")
+        bars = sec.get("grilles")
+        if bars:
+            across = grille_bar_positions(bars["across"], x, iw, op in ("single_slider", "double_slider"))
+            down = grille_bar_positions(bars["down"], y, ih, op in ("single_hung", "double_hung"))
+            runs = [(px, y, px, y + ih) for px in across] + [(x, py, x + iw, py) for py in down]
+            bar, bar_edge = grille_colours(bars.get("colour"), geometry.get("exterior_colour"))
+            width = max(GRILLE_BAR_IN.get(bars.get("style"), 0.625) * scale, 0.8)
+            # Every edge first, then every bar, so the bars run through where they cross.
+            for colour, stroke in ((bar_edge, width + 0.5), (bar, width)):
+                for run in runs:
+                    d.add(Line(*run, strokeColor=colors.HexColor(colour), strokeWidth=stroke))
         dash = dict(strokeColor=mark, strokeWidth=0.5, strokeDashArray=[2, 1.5])
         if op == "casement":
             pts = ([x, y + ih, x + iw, y + ih / 2, x, y] if hinge == "right"
@@ -805,7 +838,6 @@ def door_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, max
 
 
 DIM_LEFT, DIM_BOTTOM = 15.0, 15.0  # points kept for the dimension labels
-SECTION_HEADING_PT = 44.0  # a section heading (eyebrow, title, rule) and the space above it
 GLASS_FRAME_IN = 1.1  # the moulded frame round a glass insert
 GLASS_LATTICE_IN = 4.0  # decorative glass: diagonal lattice spacing
 GLASS_BORDER_IN = 1.2  # decorative glass: the border line inside the frame
@@ -1124,6 +1156,8 @@ def _clip_to_oval(a, b, box):
 WINDOW_GROUP_MIN_LINES = 6
 WINDOW_GROUP_MAX_GROUPS = 12
 WINDOW_GROUP_MIN_AVERAGE = 2.5
+WINDOW_CARD_MAX = 12  # up to this many windows are shown as cards; more are listed one a row
+WINDOW_CARD_TEXT = 90  # as are windows with more than this many characters of their own to say
 
 
 def _location_parts(location: Any) -> list[str]:
@@ -1131,6 +1165,12 @@ def _location_parts(location: Any) -> list[str]:
     brackets ("North side (left)") are dropped."""
     text = re.sub(r"\s*\([^)]*\)", "", str(location or "")).strip()
     return [part.strip() for part in re.split(r"\s*[·•|]\s*", text) if part.strip()]
+
+
+def window_cards(own: list[str]) -> bool:
+    """Whether the windows (their own text, see shared_window_specs) are shown as cards, or listed one a
+    row: cards for a few with little to say each. Mirrors windowCards() in frontend/lib/windowSpecs.ts."""
+    return 2 <= len(own) <= WINDOW_CARD_MAX and all(len(text) <= WINDOW_CARD_TEXT for text in own)
 
 
 def window_groups(locations: list[Any]) -> list[tuple[str, list[int]]] | None:
@@ -1458,23 +1498,80 @@ def _door_panels(model: str, slab_w: float, slab_h: float, lites: list[tuple[flo
 # Brand palette of the on-screen estimate (frontend/components/EstimateDocument.tsx
 # and the .estimate-* rules in frontend/app/globals.css); the PDF mirrors it.
 PDF_BRAND = {
-    "blue": "#248fd0",
+    # The customer's online estimate (CustomerPortal.tsx) and the live preview use the same colours.
+    "blue": "#1b74ae",
     "navy": "#08243a",
-    "muted": "#5f7384",
-    "line": "#d8e7f2",
-    "soft": "#f2f9fe",
-    "text": "#315269",
-    "row": "#edf3f6",
+    "muted": "#4d6577",
+    "line": "#cfe0ec",
+    "soft": "#eef5fb",
+    "text": "#24435a",
+    "row": "#e3ebf2",
+    "good": "#0b6b45",
+    "good_soft": "#ecfdf5",
+    "good_line": "#a7e3c6",
 }
 
 
 def _document_title(view: dict[str, Any]) -> str:
-    """Same title as the site preview: "Estimate", or "Accepted Estimate" once signed."""
+    """Same title as the site preview: "Estimate", or "Accepted estimate" once signed."""
     if view.get("status") == "accepted":
-        return "Accepted Estimate"
+        return "Accepted estimate"
     if view.get("preliminary"):
-        return "Preliminary Estimate"
+        return "Preliminary estimate"
     return "Estimate"
+
+
+def product_title(view: dict[str, Any]) -> str:
+    """ "Your new windows and front door": what the estimate is for; mirrors productTitle() in frontend/lib/estimateTitle.ts."""
+    sections = view.get("sections") or {}
+    lines = (sections.get("windows") or {}).get("lines") or []
+    doors = (view.get("door_options") or {}).get("openings") or (sections.get("doors") or {}).get("openings") or []
+
+    def count(items: list[dict[str, Any]]) -> float:
+        return sum(float(item.get("qty") or 1) for item in items)
+
+    patio = [line for line in lines if re.search(r"patio door", line.get("description") or "", re.IGNORECASE)]
+    panes = [line for line in lines if line not in patio]
+    places = {str(door.get("location") or "").strip().lower() for door in doors}
+    front = len(places) == 1 and bool(re.search(r"front|entry|main", next(iter(places))))
+    parts = [
+        ("window" if count(panes) == 1 else "windows") if panes else "",
+        ("patio door" if count(patio) == 1 else "patio doors") if patio else "",
+        # Doors for the same place are options for one opening.
+        ("front door" if front else "door" if len(places) == 1 else "doors") if doors else "",
+    ]
+    parts = [part for part in parts if part]
+    if not parts:
+        return "Your estimate"
+    return "Your new " + (f"{', '.join(parts[:-1])} and {parts[-1]}" if len(parts) > 1 else parts[0])
+
+
+def _long_date(value: Any) -> str:
+    """ "2026-12-16" -> "December 16, 2026"; a time stamp is the day it was in Toronto."""
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    try:
+        if len(text) > 10:
+            stamp = datetime.fromisoformat(text.replace("Z", "+00:00"))
+            day = (_toronto(stamp) if stamp.tzinfo else stamp).date()
+        else:
+            day = date.fromisoformat(text)
+    except ValueError:
+        return text
+    return f"{day:%B} {day.day}, {day.year}"
+
+
+def _toronto(stamp: datetime) -> datetime:
+    """The same moment on a Toronto clock (an evening signature is already the next day in UTC)."""
+    try:
+        return stamp.astimezone(ZoneInfo("America/Toronto"))
+    except ZoneInfoNotFoundError:  # Windows without the tzdata package: daylight time from March to November
+        utc = stamp.astimezone(timezone.utc)
+        march, november = date(utc.year, 3, 1), date(utc.year, 11, 1)
+        starts = datetime(utc.year, 3, 8 + (6 - march.weekday()) % 7, 7, tzinfo=timezone.utc)
+        ends = datetime(utc.year, 11, 1 + (6 - november.weekday()) % 7, 6, tzinfo=timezone.utc)
+        return utc.astimezone(timezone(timedelta(hours=-4 if starts <= utc < ends else -5)))
 
 
 def _website(company: dict[str, Any]) -> str:
@@ -1486,24 +1583,156 @@ def _website(company: dict[str, Any]) -> str:
     return email.split("@", 1)[1] if "@" in email else ""
 
 
+WINDOW_SIZE_RE = re.compile(r'^\d+(?:\.\d+)?(?:[ -]\d+/\d+)?"? x \d+(?:\.\d+)?(?:[ -]\d+/\d+)?"? ?(?:in)?$')
+
+
+def shared_spec_rows(shared: list[str]) -> list[tuple[str, str]]:
+    """What every window has, as label | value; mirrors sharedSpecRows() in frontend/lib/windowSpecs.ts.
+
+    "Exterior colour: black" as is, the collection first, the size and the sections' order on
+    their own rows, and glass, gas, jamb and the like together."""
+    rows: list[tuple[str, str]] = []
+    loose: list[str] = []
+    for index, part in enumerate(shared):
+        name, _, value = part.partition(": ")
+        if value and len(name) <= 24:
+            rows.append((name, value))
+        elif index == 0 and "(" in part:
+            rows.append(("Collection", part))
+        elif re.match(r"WC-\d+", part, re.IGNORECASE):
+            rows.append(("Style", part))
+        elif WINDOW_SIZE_RE.match(part):
+            rows.append(("Size", part))
+        elif " | " in part:
+            rows.append(("Layout", part))
+        else:
+            loose.append(part)
+    if loose:
+        rows.append(("Glass & options", " · ".join(loose)))
+    return rows
+
+
+@functools.lru_cache(maxsize=1)
+def _card_class():
+    from reportlab.lib import colors
+    from reportlab.platypus import Flowable
+
+    class Card(Flowable):
+        """A rounded card of stacked parts, as the online estimate's. Each part is (flowables, fill, padding,
+        least height); padding is (left, top, right, bottom) and contents sit in the middle of a part that is
+        taller than they are. ``stretch`` is the part that takes up the slack, so a row of cards lines up."""
+
+        def __init__(self, width, parts, *, line, fill="#ffffff", radius=7, accent=None, stretch=-1):
+            super().__init__()
+            self.width, self.parts, self.line, self.fill = width, parts, line, fill
+            self.radius, self.accent, self.stretch, self.extra = radius, accent, stretch % len(parts), 0.0
+            self._measure()
+
+        def _measure(self):
+            self.heights, self.contents = [], []
+            for flowables, _, (left, top, right, bottom), least in self.parts:
+                room = self.width - left - right
+                sizes = [item.wrap(room, 10000) for item in flowables]
+                content = sum(size[1] for size in sizes) + sum(item.getSpaceAfter() for item in flowables[:-1])
+                self.contents.append((sizes, content))
+                self.heights.append(max(content + top + bottom, least))
+            self.height = sum(self.heights) + self.extra
+
+        def reach(self, height):
+            """Grow to ``height`` (the tallest card of its row)."""
+            self.extra = max(0.0, height - sum(self.heights))
+            self.height = sum(self.heights) + self.extra
+
+        def wrap(self, available_width, available_height):
+            self._measure()
+            return self.width, self.height
+
+        def draw(self):
+            canvas = self.canv
+            canvas.saveState()
+            outline = canvas.beginPath()
+            outline.roundRect(0, 0, self.width, self.height, self.radius)
+            canvas.clipPath(outline, stroke=0, fill=0)
+            canvas.setFillColor(colors.HexColor(self.fill))
+            canvas.rect(0, 0, self.width, self.height, stroke=0, fill=1)
+            top_edge = self.height
+            for number, (flowables, fill, (left, top, right, bottom), _) in enumerate(self.parts):
+                slack = self.extra if number == self.stretch else 0.0
+                height = self.heights[number] + slack
+                if fill:
+                    canvas.setFillColor(colors.HexColor(fill))
+                    canvas.rect(0, top_edge - height, self.width, height, stroke=0, fill=1)
+                sizes, content = self.contents[number]
+                spare = self.heights[number] - top - bottom - content
+                y = top_edge - top - (spare / 2 if spare > 0 else 0)
+                for item, (item_width, item_height) in zip(flowables, sizes):
+                    y -= item_height
+                    item.drawOn(canvas, left, y, _sW=self.width - left - right - item_width)
+                    y -= item.getSpaceAfter()
+                top_edge -= height
+            if self.accent:
+                canvas.setFillColor(colors.HexColor(self.accent))
+                canvas.rect(0, self.height - 2.5, self.width, 2.5, stroke=0, fill=1)
+            canvas.restoreState()
+            canvas.setStrokeColor(colors.HexColor(self.line))
+            canvas.setLineWidth(0.75)
+            canvas.roundRect(0, 0, self.width, self.height, self.radius, stroke=1, fill=0)
+
+    return Card
+
+
+@functools.lru_cache(maxsize=1)
+def _numbered_canvas():
+    from reportlab.pdfgen.canvas import Canvas
+
+    class NumberedCanvas(Canvas):
+        """Prints "Page 1 of 4": the pages are kept until the last one says how many there are."""
+
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self._kept: list[dict[str, Any]] = []
+
+        def showPage(self):
+            self._kept.append(dict(self.__dict__))
+            self._startPage()
+
+        def save(self):
+            for kept in self._kept:
+                self.__dict__.update(kept)
+                draw = getattr(self, "draw_page_number", None)
+                if draw is not None:
+                    draw(self, len(self._kept))
+                super().showPage()
+            super().save()
+
+    return NumberedCanvas
+
+
 def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -> bytes:
-    """The customer estimate as a PDF, laid out like the site preview (EstimateDocument.tsx)."""
+    """The customer estimate as a PDF, in the design of the customer's online estimate (CustomerPortal.tsx).
+
+    What it's for and who for, the options to choose from, what's included, the price and its
+    payments, product features, general notes and terms, then the signature. The builder's live
+    preview (EstimateDocument.tsx) is laid out the same way."""
+    from reportlab.graphics.shapes import Circle, Drawing, PolyLine, Rect
     from reportlab.lib import colors
     from reportlab.lib.enums import TA_CENTER, TA_RIGHT
     from reportlab.lib.pagesizes import LETTER
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import inch
-    from reportlab.platypus import (BaseDocTemplate, CondPageBreak, Frame, Image, Indenter, KeepTogether, NextPageTemplate,
+    from reportlab.platypus import (BaseDocTemplate, CondPageBreak, Frame, Image, KeepTogether, NextPageTemplate,
                                     PageTemplate, Paragraph, Spacer, Table, TableStyle)
 
+    Card = _card_class()
     blue, navy, muted = (colors.HexColor(PDF_BRAND[key]) for key in ("blue", "navy", "muted"))
     line_colour, soft, text_colour, row_rule = (colors.HexColor(PDF_BRAND[key]) for key in ("line", "soft", "text", "row"))
 
     # Print sizes: 10pt body, 9pt tables and standing copy, nothing under 7.5pt.
     body = ParagraphStyle("body", fontName="Helvetica", fontSize=10, leading=13.5, textColor=text_colour)
     small = ParagraphStyle("small", parent=body, fontSize=9, leading=12, textColor=muted)
+    caption = ParagraphStyle("caption", parent=small, fontSize=7.5, leading=9.5, alignment=TA_CENTER)
     # Notes, terms and product features: the customer reads these before signing, so body colour.
-    copy_text = ParagraphStyle("copy_text", parent=body, fontSize=9, leading=12.5)
+    copy_text = ParagraphStyle("copy_text", parent=body, fontSize=9, leading=12)
     cell = ParagraphStyle("cell", parent=body, fontSize=9, leading=12)
     cell_right = ParagraphStyle("cell_right", parent=cell, alignment=TA_RIGHT)
     cell_strong = ParagraphStyle("cell_strong", parent=cell, fontName="Helvetica-Bold", textColor=navy)
@@ -1511,147 +1740,361 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
     head = ParagraphStyle("head", parent=small, fontName="Helvetica-Bold", fontSize=7.5, leading=9.5)
     head_right = ParagraphStyle("head_right", parent=head, alignment=TA_RIGHT)
     kicker = ParagraphStyle("kicker", parent=body, fontName="Helvetica-Bold", fontSize=7.5, leading=10, textColor=blue)
-    kicker_right = ParagraphStyle("kicker_right", parent=kicker, alignment=TA_RIGHT)
-    title_style = ParagraphStyle("title", parent=body, fontName="Helvetica-Bold", fontSize=17, leading=21, textColor=navy, alignment=TA_RIGHT)
-    number_style = ParagraphStyle("number", parent=small, fontSize=9, alignment=TA_RIGHT)
-    company_style = ParagraphStyle("company", parent=small, fontName="Helvetica-Bold", fontSize=8, leading=10)
-    customer_style = ParagraphStyle("customer", parent=body, fontName="Helvetica-Bold", fontSize=13, leading=16, textColor=navy)
-    h2 = ParagraphStyle("h2", parent=body, fontName="Helvetica-Bold", fontSize=13, leading=16, textColor=navy)
-    h2_right = ParagraphStyle("h2_right", parent=h2, fontSize=11.5, alignment=TA_RIGHT)
-    h3 = ParagraphStyle("h3", parent=body, fontName="Helvetica-Bold", fontSize=10.5, leading=13, textColor=navy)
+    kind_style = ParagraphStyle("kind", parent=body, fontName="Helvetica-Bold", fontSize=12.5, leading=16, textColor=navy, alignment=TA_RIGHT)
+    number_style = ParagraphStyle("number", parent=small, fontSize=9.5, alignment=TA_RIGHT)
+    title_style = ParagraphStyle("title", parent=body, fontName="Helvetica-Bold", fontSize=20, leading=24, textColor=navy)
+    customer_style = ParagraphStyle("customer", parent=body, fontSize=11.5, leading=15, textColor=muted)
+    h2 = ParagraphStyle("h2", parent=body, fontName="Helvetica-Bold", fontSize=14, leading=18, textColor=navy)
+    h3 = ParagraphStyle("h3", parent=body, fontName="Helvetica-Bold", fontSize=11, leading=14, textColor=navy)
     h3_right = ParagraphStyle("h3_right", parent=h3, alignment=TA_RIGHT)
 
+    def safe(text: Any) -> str:
+        return str(text or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br/>")
+
     def p(text: Any, style=body) -> Paragraph:
-        escaped = str(text or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br/>")
-        return Paragraph(escaped, style)
+        return Paragraph(safe(text), style)
 
     def label(text: str, style=kicker) -> Paragraph:
         # Small bold capitals, as .estimate-section-label.
-        return Paragraph(text.upper(), style)
+        return Paragraph(safe(text).upper(), style)
+
+    def plain(rows: list[list[Any]], widths: list[float], *extra: tuple, **options: Any) -> Table:
+        """A table with no padding of its own, to place things side by side."""
+        t = Table(rows, colWidths=widths, hAlign="LEFT", **options)
+        t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                               ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0), *extra]))
+        return t
 
     company = view.get("company") or {}
-    buffer = io.BytesIO()
-    margin = 0.5 * inch
-    footer_height = 0.34 * inch
-    # US Letter. Page 1 opens with the letterhead; later pages carry a running header (company,
-    # phone · email, website) above a shorter frame. Every page has the footer.
-    header_height = 0.42 * inch
-    doc = BaseDocTemplate(
-        buffer, pagesize=LETTER, leftMargin=margin, rightMargin=margin,
-        topMargin=0.4 * inch, bottomMargin=margin + footer_height + 4,
-        title=f"Estimate {view.get('estimate_number') or ''}".strip(), author=company.get("name", ""),
-    )
-    width = doc.width - 12  # the frame keeps 6pt of padding on each side
-    pad = 16  # inner padding, like the preview's 2rem gutters inside the card
-    story: list[Any] = []
-
-    def padded(content: Any, top: float = 0, bottom: float = 0) -> list[Any]:
-        """Content inset by the gutter (bands like the header run the full width); tables still split across pages."""
-        items = content if isinstance(content, list) else [content]
-        return [Spacer(1, top), Indenter(pad, pad), *items, Indenter(-pad, -pad), *([Spacer(1, bottom)] if bottom else [])]
-
-    # Header: logo and company name | "Customer document" title block with a rule on its left.
-    logo: Any = (Image(str(LOGO_PATH), width=2.2 * inch, height=0.62 * inch, kind="proportional")
-                 if LOGO_PATH.exists() else p(company.get("name"), h2))
-    if isinstance(logo, Image):
-        logo.hAlign = "LEFT"
+    copy = view.get("document") or {}
+    gst_number = copy.get("gst_number") or ""
+    totals = view.get("totals") or {}
+    tax_label = totals.get("tax_label") or "HST"
+    accepted = view.get("accepted")
     number = view.get("estimate_number") or ""
     if number and (view.get("revision_number") or 1) > 1:
         number += f" · Rev {view['revision_number']}"
-    brand_block = [logo, Spacer(1, 4), p(company.get("name"), company_style)]
-    title_block = [label("Customer document", kicker_right), Spacer(1, 2), p(_document_title(view), title_style)]
-    if number:  # drafts have no number yet; the title alone is enough
-        title_block.append(p(number, number_style))
-    title_width = 2.35 * inch
-    header = Table([[brand_block, title_block]], colWidths=[width - title_width, title_width])
-    header.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("LEFTPADDING", (0, 0), (0, 0), pad), ("RIGHTPADDING", (-1, 0), (-1, 0), pad),
-        ("LEFTPADDING", (1, 0), (1, 0), 14), ("LINEBEFORE", (1, 0), (1, 0), 0.75, line_colour),
-        ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
-    ]))
-    story.append(header)
 
-    # Contact bar: blue top rule over a pale band.
-    copy = view.get("document") or {}
-    gst_number = copy.get("gst_number") or ""
-    contact = [company.get("phone"), company.get("email"), company.get("address"),
-               f"GST/HST No. {gst_number}" if gst_number else ""]
-    contact_text = " &nbsp; &nbsp; &nbsp; ".join(
-        str(item).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") for item in contact if item)
-    bar = Table([[Paragraph(contact_text, ParagraphStyle("contact", parent=small, fontSize=8, leading=10))]], colWidths=[width])
-    bar.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), soft), ("LINEABOVE", (0, 0), (-1, -1), 2.25, blue),
-        ("LINEBELOW", (0, 0), (-1, -1), 0.75, line_colour),
-        ("LEFTPADDING", (0, 0), (-1, -1), pad), ("RIGHTPADDING", (0, 0), (-1, -1), pad),
-        ("TOPPADDING", (0, 0), (-1, -1), 7), ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
-    ]))
-    story.append(bar)
+    buffer = io.BytesIO()
+    margin = 0.5 * inch
+    footer_height = 0.3 * inch
+    # US Letter. Page 1 opens with the letterhead; later pages carry a running header (company and
+    # estimate number) above a shorter frame. Every page has the footer.
+    header_height = 0.36 * inch
+    doc = BaseDocTemplate(
+        buffer, pagesize=LETTER, leftMargin=margin, rightMargin=margin,
+        topMargin=0.4 * inch, bottomMargin=0.4 * inch + footer_height + 2,
+        title=f"Estimate {view.get('estimate_number') or ''}".strip(), author=company.get("name", ""),
+    )
+    inner = doc.width - 12  # the frame keeps 6pt of padding on each side
+    story: list[Any] = []
+
+    def add(content: Any, top: float = 0) -> None:
+        """Into the document, ``top`` points under what's above it (none at the top of a page)."""
+        items = content if isinstance(content, list) else [content]
+        if top:
+            first = items[0]
+            while isinstance(first, KeepTogether):
+                first = first._content[0]
+            first.spaceBefore = top
+        story.extend(items)
+
+    # ---- Letterhead: the logo, and what this document is.
+    logo: Any = (Image(str(LOGO_PATH), width=2.2 * inch, height=0.58 * inch, kind="proportional")
+                 if LOGO_PATH.exists() else p(company.get("name"), h2))
+    if isinstance(logo, Image):
+        logo.hAlign = "LEFT"
+    kind = [p(_document_title(view), kind_style)] + ([p(number, number_style)] if number else [])  # drafts have no number yet
+    contact = [company.get("phone"), company.get("email"), company.get("address"), f"GST/HST No. {gst_number}" if gst_number else ""]
+    contact_line = Paragraph(" &nbsp;&nbsp; · &nbsp;&nbsp; ".join(safe(item) for item in contact if item),
+                             ParagraphStyle("contact", parent=small, fontSize=8, leading=10))
+    add(plain([[logo, kind], [contact_line, ""]], [inner - 2.6 * inch, 2.6 * inch],
+              ("VALIGN", (0, 0), (-1, 0), "MIDDLE"), ("SPAN", (0, 1), (-1, 1)), ("TOPPADDING", (0, 1), (-1, 1), 7),
+              ("BOTTOMPADDING", (0, 1), (-1, 1), 8), ("LINEBELOW", (0, 1), (-1, 1), 0.75, line_colour)))
+
+    # ---- What it's for, who it's for, and when.
+    who = f"Prepared for <font name='Helvetica-Bold' color='{PDF_BRAND['navy']}'>{safe(view.get('customer_name') or '—')}</font>"
+    left: list[Any] = [p(product_title(view), title_style), Spacer(1, 5), Paragraph(who, customer_style)]
+    left += [p(value, cell) for value in (view.get("company_name"), view.get("project_address"),
+                                          " · ".join(filter(None, [view.get("email"), view.get("phone")]))) if value]
+    details = [(name, value) for name, value in (
+        ("Project", view.get("project_name")), ("Estimate date", _long_date(view.get("estimate_date"))),
+        ("Valid until", _long_date(view.get("valid_until"))), ("Salesperson", view.get("salesperson"))) if value]
+    if details:
+        facts_w = 2.6 * inch
+        facts = plain([[p(name, small), p(value, cell_strong)] for name, value in details], [0.95 * inch, facts_w - 0.95 * inch - 20],
+                      ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2))
+        add(plain([[left, Card(facts_w, [([facts], PDF_BRAND["soft"], (10, 7, 10, 7), 0)], line=PDF_BRAND["line"])]],
+                  [inner - facts_w, facts_w], ("RIGHTPADDING", (0, 0), (0, 0), 14)), top=14)
+    else:
+        add(left, top=14)
+
+    option_tiers = [tier for tier in view.get("tiers") or [] if tier.get("total") is not None]
+    chosen = next((tier for tier in option_tiers if accepted and tier.get("name") == accepted.get("tier_name")), None)
+    if accepted:
+        # As the banner on the online estimate; the signature itself is at the end.
+        option = accepted.get("tier_name") or ""
+        if option and chosen and chosen.get("description"):
+            option += f": {chosen['description']}"
+        good = ParagraphStyle("good", parent=h3, textColor=colors.HexColor(PDF_BRAND["good"]))
+        signed_on = f" on {_long_date(accepted.get('accepted_at'))}" if accepted.get("accepted_at") else ""
+        lines = [Paragraph(f"Accepted by {safe(accepted.get('name'))}{signed_on}", good)]
+        # With what stays as quoted under that option ("Kitchen stays in the original collection.").
+        lines += [p(line, cell) for line in (option, (chosen or {}).get("customer_note"), f"{_money(accepted['total'])}, tax included" if accepted.get("total") is not None else "") if line]
+        tick = Drawing(16, 16)
+        tick.add(Circle(8, 8, 8, fillColor=colors.HexColor(PDF_BRAND["good"]), strokeColor=None))
+        tick.add(PolyLine([4.4, 8, 7, 5.3, 11.8, 10.6], strokeColor=colors.white, strokeWidth=1.6, strokeLineCap=1, strokeLineJoin=1))
+        add(Card(inner, [([plain([[tick, lines]], [24, inner - 48])], None, (12, 9, 12, 9), 0)],
+                 line=PDF_BRAND["good_line"], fill=PDF_BRAND["good_soft"]), top=12)
 
     if view.get("preliminary"):
-        notice = [p("PRELIMINARY — SUBJECT TO SITE MEASURE", cell_strong), p(
-            "Window and door sizes are based on the builder's plans for this home model. "
-            "Final sizes and pricing will be confirmed after we measure your home.", body)]
-        box = Table([[notice]], colWidths=[width - 2 * pad])
-        box.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, -1), soft), ("BOX", (0, 0), (-1, -1), 0.75, line_colour),
-            ("LEFTPADDING", (0, 0), (-1, -1), 10), ("TOPPADDING", (0, 0), (-1, -1), 7), ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
-        ]))
-        story.extend(padded(box, top=12))
-
-    # Prepared for | project details (label column + value, a light rule under each row).
-    customer = [label("Prepared for"), Spacer(1, 4), p(view.get("customer_name") or "—", customer_style)]
-    for value in (view.get("company_name"), view.get("email"), view.get("phone"), view.get("project_address")):
-        if value:
-            customer += [Spacer(1, 2), p(value)]
-    detail_rows = [[p(key, small), p(value or "—")] for key, value in (
-        ("Project", view.get("project_name")), ("Estimate date", view.get("estimate_date")),
-        ("Valid until", view.get("valid_until")), ("Salesperson", view.get("salesperson")))]
-    right_width = (width - 2 * pad) * 0.4
-    details = Table(detail_rows, colWidths=[0.95 * inch, right_width - 0.95 * inch])
-    details.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LINEBELOW", (0, 0), (-1, -1), 0.5, row_rule),
-        ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-        ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-    ]))
-    meta = Table([[customer, details]], colWidths=[width - 2 * pad - right_width, right_width])
-    meta.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 12),
-        ("RIGHTPADDING", (-1, 0), (-1, 0), 0),
-    ]))
-    story.extend(padded(meta, top=14))
+        notice = [p("Preliminary: subject to site measure", cell_strong), p(
+            ("Window and door sizes are based on the builder's plans for this home model. "
+             if view.get("sizes_from_model", True) else "The sizes in this estimate are approximate. ")
+            + "Final sizes and pricing will be confirmed after we measure your home.", cell)]
+        add(Card(inner, [(notice, None, (12, 7, 12, 8), 0)], line=PDF_BRAND["line"], fill=PDF_BRAND["soft"]), top=10)
 
     if view.get("description"):
-        story.extend(padded([label("Project description"), Spacer(1, 4), p(view["description"])], top=14))
+        add([label("Project description"), Spacer(1, 3), p(view["description"])], top=12)
 
-    def section_heading(eyebrow: str, title: str, amount: Any = None) -> list[Any]:
-        """Eyebrow, title and amount over a blue rule; starts a new page rather than sit alone at the bottom."""
-        left = [label(eyebrow), Spacer(1, 2), p(title, h2)]
-        t = Table([[left, p(_money(amount), h2_right) if amount is not None else ""]],
-                  colWidths=[width - 2 * pad - 1.6 * inch, 1.6 * inch])
-        t.setStyle(TableStyle([
-            ("VALIGN", (0, 0), (-1, -1), "BOTTOM"), ("LINEBELOW", (0, 0), (-1, -1), 1.5, blue),
-            ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-            ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-        ]))
-        return [CondPageBreak(1.6 * inch), t]
+    # ---- Shared pieces.
+    GAP = 9
+
+    def heading(title: str, top: float = 16, needs: float = 1.5 * inch) -> None:
+        """A section's title; it starts a new page rather than sit alone at the bottom of one."""
+        story.append(CondPageBreak(needs + top + 24))
+        add([p(title, h2), Spacer(1, 7)], top=top)
+
+    def sub_heading(title: str, amount: Any = None, note: str = "") -> Table:
+        text = safe(title) + (f" <font name='Helvetica' size=9 color='{PDF_BRAND['muted']}'>· {safe(note)}</font>" if note else "")
+        return plain([[Paragraph(text, h3), p(_money(amount), h3_right) if amount is not None else ""]], [inner - 1.5 * inch, 1.5 * inch],
+                     ("VALIGN", (0, 0), (-1, -1), "BOTTOM"), ("BOTTOMPADDING", (0, 0), (-1, -1), 6))
+
+    def card_rows(cards: list[Any], columns: int) -> Table:
+        """Cards side by side, each row as tall as its tallest; rows move to the next page whole."""
+        width = cards[0].width
+        rows = []
+        for start in range(0, len(cards), columns):
+            row = cards[start:start + columns]
+            tallest = max(card.height for card in row)
+            for card in row:
+                card.reach(tallest)
+            rows.append(row + [""] * (columns - len(row)))
+        return plain(rows, [width + GAP] * (columns - 1) + [width], ("BOTTOMPADDING", (0, 0), (-1, -2), GAP))
+
+    def per_row(count: int) -> int:
+        """Two or three cards a row, so the last one isn't left alone; as columns() on the online estimate."""
+        return 2 if count in (1, 2, 4) else 3
+
+    def card_width(columns: int) -> float:
+        return (inner - GAP * (columns - 1)) / columns
 
     def product_table(rows: list[list[Any]], widths: list[float], header: bool = True) -> Table:
-        t = Table(rows, colWidths=widths, repeatRows=1 if header else 0)
+        t = Table(rows, colWidths=widths, repeatRows=1 if header else 0, hAlign="LEFT")
         style = [
-            ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("LINEBELOW", (0, 1 if header else 0), (-1, -1), 0.5, row_rule),
+            ("ROUNDEDCORNERS", [7, 7, 7, 7]), ("BOX", (0, 0), (-1, -1), 0.75, line_colour), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LINEBELOW", (0, 1 if header else 0), (-1, -2), 0.5, row_rule),
             ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-            ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+            ("LEFTPADDING", (0, 0), (0, -1), 10), ("RIGHTPADDING", (-1, 0), (-1, -1), 10),
+            ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
         ]
         if header:
-            style += [("LINEBELOW", (0, 0), (-1, 0), 0.75, line_colour),
-                      ("TOPPADDING", (0, 0), (-1, 0), 7), ("BOTTOMPADDING", (0, 0), (-1, 0), 5)]
+            style += [("BACKGROUND", (0, 0), (-1, 0), soft), ("VALIGN", (0, 0), (-1, 0), "BOTTOM"), ("LINEBELOW", (0, 0), (-1, 0), 0.75, line_colour),
+                      ("TOPPADDING", (0, 0), (-1, 0), 5), ("BOTTOMPADDING", (0, 0), (-1, 0), 5)]
         t.setStyle(TableStyle(style))
         return t
 
+    def heads(*names: str) -> list[Paragraph]:
+        numeric = {"Qty", "Unit", "Amount", "Total"}
+        return [label(name, head_right if name in numeric else head) for name in names]
+
+    def bullets(items: list[str], style=copy_text, columns: int = 1, total: float | None = None) -> Table | None:
+        """A list of short items, split down ``columns`` columns ``total`` points wide (default the content width)."""
+        if not items:
+            return None
+        total = total or inner
+        hanging = ParagraphStyle(f"{style.name}_bullet", parent=style, leftIndent=8, bulletIndent=0, spaceAfter=1)
+        paragraphs = [Paragraph(safe(item), hanging, bulletText="•") for item in items]
+        # Columns of about the same height (a long item counts for more than a short one), in reading order.
+        heights = [item.wrap(total / columns - 10, 10000)[1] for item in paragraphs]
+        share, filled = sum(heights) / columns, 0.0
+        cols: list[list[Any]] = [[] for _ in range(columns)]
+        for item, height in zip(paragraphs, heights):
+            cols[min(columns - 1, int((filled + height / 2) / share) if share else 0)].append(item)
+            filled += height
+        return plain([cols], [total / columns] * columns, ("RIGHTPADDING", (0, 0), (-1, -1), 10))
+
+    schedule = copy.get("payment_schedule") or []
+    configured_deposit = float(view.get("deposit") or 0)
+
+    def payments(total: Any, deposit: Any = None) -> list[dict[str, Any]]:
+        return payment_schedule.amounts(schedule, float(total or 0), float(deposit if deposit is not None else configured_deposit))
+
+    # ---- The options to choose from, each a card with its price (gone once one is accepted).
+    door_options = view.get("door_options") if (view.get("door_options") or {}).get("openings") else None
+    choosing = bool(option_tiers) and not accepted
+    option_name = ParagraphStyle("option_name", parent=h3, fontSize=12, leading=15)
+    option_price = ParagraphStyle("option_price", parent=h3, fontSize=15, leading=18)
+    option_part = ParagraphStyle("option_part", parent=small, fontSize=8.5, leading=10.5, leftIndent=7, bulletIndent=0)
+    option_fact = ParagraphStyle("option_fact", parent=small, fontSize=8.5, leading=11)
+    option_tax = ParagraphStyle("option_tax", parent=small, fontSize=8, leading=10)
+    option_note = ParagraphStyle("option_note", parent=option_fact, textColor=colors.HexColor("#7a4a00"))
+
+    def option_door(tier: dict[str, Any]) -> dict[str, Any]:
+        """The door only this option has, when doors are what the customer picks between."""
+        return next((door for door in (door_options or {}).get("openings") or [] if not door.get("in_every_option")
+                     and any(str(option.get("id")) == str(tier.get("id")) for option in door.get("options") or [])), {})
+
+    def option_card(tier: dict[str, Any], width: float, drawings: bool) -> Any:
+        door = option_door(tier) if drawings else {}
+        parts: list[Any] = []
+        sketch = door_drawing_flowable(door.get("drawing"), width - 30, 1.95 * inch, dimensions=True)
+        if sketch is not None:
+            sketch.hAlign = "CENTER"
+            parts.append(([sketch], PDF_BRAND["soft"], (10, 9, 10, 7), 2.15 * inch))
+        # The other options of an estimate with no doors to pick between: this one's lines are the ones listed below.
+        listed = not door_options and tier.get("id") is not None and tier.get("id") == view.get("quoted_tier")
+        name = safe(tier.get("name")) + (f" <font name='Helvetica' size=8.5 color='{PDF_BRAND['muted']}'>· detailed below</font>" if listed else "")
+        text: list[Any] = [Paragraph(name, option_name)]
+        scope = str(door.get("scope") or "")
+        description = tier.get("description") or (scope.split(":", 1)[1].strip() if ":" in scope else scope)
+        if description:
+            text += [Spacer(1, 1), p(description, cell)]
+        material = str(door.get("material") or "")
+        # What the layout is, from the drawing itself, so the caption can't disagree with it.
+        facts = " · ".join(filter(None, [str((door.get("drawing") or {}).get("layout_caption") or ""),
+                                         material[:1].upper() + material[1:], door.get("finish_label")]))
+        if facts:
+            text.append(p(facts, option_fact))
+        if tier.get("customer_note"):  # "Priced with the Option E door."
+            text.append(p(tier["customer_note"], option_note))
+        # What sets this option apart from the others (spec lines not shared by every option).
+        different = ((door_options or {}).get("differences") or {}).get(str(tier.get("id"))) or []
+        if different:
+            text += [Spacer(1, 3), *(Paragraph(safe(item), option_part, bulletText="•") for item in different)]
+        parts.append((text, None, (11, 9, 11, 4), 0))
+        price = [p(_money(tier.get("total")), option_price),
+                 p(f"Tax included ({_money(tier.get('subtotal'))} + {_money(tier.get('hst'))} {tax_label})", option_tax)]
+        parts.append((price, None, (11, 3, 11, 9), 0))
+        return Card(width, parts, line=PDF_BRAND["line"], stretch=-2)
+
+    if choosing:
+        door_ids = {str(option_id) for option_id in (door_options or {}).get("option_ids") or []}
+        pickers = [tier for tier in option_tiers if str(tier.get("id")) in door_ids]
+        others = [tier for tier in option_tiers if str(tier.get("id")) not in door_ids]
+        both = bool(pickers and others)
+        for position, (title, tiers) in enumerate((("Windows", others), ("Door", pickers))):
+            if not tiers:
+                continue
+            columns = per_row(len(tiers))
+            cards = [option_card(tier, card_width(columns), tiers is pickers) for tier in tiers]
+            first_row = max(card.height for card in cards[:columns])
+            if position == 0 or not both:
+                heading("Choose your option", needs=first_row + (20 if both else 0))
+            else:
+                story.append(CondPageBreak(first_row + 44))
+            if both:
+                add(sub_heading(title), top=14 if position else 0)
+            add(card_rows(cards, columns))
+        notes = ["Each option's price includes supply, delivery and installation as described."]
+        if both:
+            notes.append("Want one of these windows with another door? Tell us and we'll price that too.")
+        if pickers:
+            notes.append("Door drawings show the outside, for illustration. Hinge side and final sizes are confirmed at the site measure.")
+        add(p(" ".join(notes), ParagraphStyle("option_notes", parent=small, fontSize=8, leading=10.5)), top=6)
+
+    # ---- What's included.
+    sections = view.get("sections") or {}
+    windows = (sections.get("windows") or {}).get("lines") or []
+    openings = (sections.get("doors") or {}).get("openings") or []
+    adders = (sections.get("adders") or {}).get("lines") or []
+    if windows or openings or adders or door_options:
+        heading("What's included", needs=2.4 * inch)
+
     spec_label = ParagraphStyle("spec_label", parent=cell, fontName="Helvetica-Bold", textColor=navy)
+
+    def window_specs_box(shared: list[str]) -> Any:
+        """What every window has, in a pale card: labelled parts in two columns."""
+        rows = [[p(name, spec_label), p(value, cell)] for name, value in shared_spec_rows(shared)]
+        half = -(-len(rows) // 2)
+        each = (inner - 24 - 14) / 2
+        columns = [plain(column, [1.05 * inch, each - 1.05 * inch], ("BOTTOMPADDING", (0, 0), (-1, -1), 2)) if column else ""
+                   for column in (rows[:half], rows[half:])]
+        return Card(inner, [([label("Every window"), Spacer(1, 3), plain([[columns[0], "", columns[1]]], [each, 14, each])],
+                             None, (12, 8, 12, 7), 0)], line=PDF_BRAND["line"], fill=PDF_BRAND["soft"])
+
+    if windows:
+        # What every window has is said once, above the list; each line keeps its own type, size and sections.
+        shared, own = shared_window_specs([line.get("description") or "" for line in windows])
+        groups = window_groups([line.get("location") for line in windows])
+        place_style = ParagraphStyle("place", parent=h3, fontSize=10.5, leading=13)
+
+        def window_text(line: dict[str, Any], text: str, titled: bool = False) -> list[Any]:
+            """The window type in bold (unless it's the title already), then its size and sections, and its energy rating."""
+            window_type, _, rest = text.partition(" - ")
+            out: list[Any] = [] if titled else [p(window_type, cell_strong)]
+            if rest:
+                out.append(p(rest.replace(" - ", " · "), cell))
+            if line.get("energy"):
+                out.append(p(line["energy"], small))
+            return out
+
+        def quantity(line: dict[str, Any]) -> str:
+            qty = float(line.get("qty") or 1)
+            return f"{qty:g} × {_money(line.get('unit_price'))}" if qty != 1 else "Qty 1"
+
+        def window_card(index: int, width: float) -> Any:
+            line, parts = windows[index], []
+            sketch = window_drawing_flowable(line.get("drawing"), width - 34, 1.1 * inch, dimensions=True)
+            if sketch is not None:
+                sketch.hAlign = "CENTER"
+                parts.append(([sketch], PDF_BRAND["soft"], (10, 8, 10, 7), 1.35 * inch))
+            place = line.get("location")
+            top = plain([[p(place or own[index].partition(" - ")[0] or "Window", place_style), p(index + 1, cell_right)]], [width - 22 - 24, 24])
+            parts.append(([top, Spacer(1, 1), *window_text(line, own[index], titled=not place)], None, (11, 8, 11, 4), 0))
+            parts.append(([plain([[p(_money(line.get("line_total")), place_style), p(quantity(line), ParagraphStyle("qty", parent=small, alignment=TA_RIGHT))]],
+                                 [(width - 22) * 0.5, (width - 22) * 0.5], ("VALIGN", (0, 0), (-1, -1), "BOTTOM"))], None, (11, 2, 11, 9), 0))
+            return Card(width, parts, line=PDF_BRAND["line"], stretch=-2)
+
+        def window_rows(indexes: list[int]) -> Table:
+            """Many windows: one a row, numbered as on the order."""
+            drawn = any(line.get("drawing") for line in windows)
+            placed = any(line.get("location") for line in windows)
+            # (heading, width, what each line has there); the description gets the room that's left
+            columns: list[tuple[str, float, Any]] = [
+                ("#", 0.4 * inch, lambda i, line: p(i + 1, cell_strong)),
+                *([("", 1.25 * inch, lambda i, line: window_drawing_flowable(
+                    line.get("drawing"), 1.25 * inch - 8, 0.95 * inch, dimensions=True) or "")] if drawn else []),
+                ("Description", 0, lambda i, line: window_text(line, own[i])),
+                *([("Location", 0.95 * inch, lambda i, line: p(line.get("location") or "—", cell))] if placed else []),
+                ("Qty", 0.4 * inch, lambda i, line: p(line.get("qty"), cell_right)),
+                ("Unit", 0.8 * inch, lambda i, line: p(_money(line.get("unit_price")), cell_right)),
+                ("Amount", 0.85 * inch, lambda i, line: p(_money(line.get("line_total")), cell_strong_right)),
+            ]
+            spare = inner - sum(width for _, width, _ in columns)
+            rows = [heads(*(name for name, _, _ in columns))] + [[content(i, windows[i]) for _, _, content in columns] for i in indexes]
+            return product_table(rows, [width or spare for _, width, _ in columns])
+
+        add(sub_heading("Windows", _before_discount(sections["windows"])))
+        if shared:
+            add([window_specs_box(shared), Spacer(1, GAP)])
+        if groups:
+            # Each group: its name, window count and subtotal, then its windows; the heading starts a page with its first window under it.
+            for number_of_group, (label_text, indexes) in enumerate(groups):
+                subtotal = sum(float(windows[i].get("line_total") or 0) for i in indexes)
+                table = window_rows(indexes)
+                table.wrap(inner, doc.height)
+                story.append(CondPageBreak(sum(table._rowHeights[:2]) + 34))
+                title = sub_heading(label_text, subtotal, f"{len(indexes)} window{'s' if len(indexes) != 1 else ''}")
+                add([title, table], top=14 if number_of_group else 0)
+        elif window_cards(own):
+            columns = per_row(len(windows))
+            add(card_rows([window_card(index, card_width(columns)) for index in range(len(windows))], columns))
+        else:
+            add(window_rows(list(range(len(windows)))))
+
+    spec_name = ParagraphStyle("spec_name", parent=spec_label, leading=11)
+    spec_value = ParagraphStyle("spec_value", parent=cell, leading=11)
 
     def door_specs(lines: list[str], total: float) -> Table:
         """A door's spec lines as label | value rows; a line without a label spans both."""
@@ -1660,27 +2103,17 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
         for number, line in enumerate(lines):
             name, _, value = line.partition(": ")
             if value and len(name) <= 24:
-                rows.append([p(name, spec_label), p(value, cell)])
+                rows.append([p(name, spec_name), p(value, spec_value)])
             else:
-                rows.append([p(line, cell), ""])
+                rows.append([p(line, spec_value), ""])
                 spans.append(("SPAN", (0, number), (1, number)))
-        t = Table(rows, colWidths=[label_width, total - label_width])
-        t.setStyle(TableStyle([
-            ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("LINEABOVE", (0, 0), (-1, 0), 0.5, row_rule), ("LINEBELOW", (0, 0), (-1, -1), 0.5, row_rule),
-            ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-            ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-            *spans,
-        ]))
-        return t
+        return plain(rows, [label_width, total - label_width], ("LINEBELOW", (0, 0), (-1, -2), 0.5, row_rule),
+                     ("RIGHTPADDING", (0, 0), (0, -1), 6), ("TOPPADDING", (0, 0), (-1, -1), 1.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 2), *spans)
 
-    door_kicker = ParagraphStyle("door_kicker", parent=kicker, fontSize=8, leading=10.5)
-    door_title = ParagraphStyle("door_title", parent=h2, fontSize=12.5, leading=15.5)
-    door_price = ParagraphStyle("door_price", parent=h2_right, fontSize=13, leading=16)
+    door_title = ParagraphStyle("door_title", parent=h3, fontSize=12, leading=15)
+    door_price = ParagraphStyle("door_price", parent=h3_right, fontSize=12.5, leading=15)
     door_tax = ParagraphStyle("door_tax", parent=small, fontSize=8, leading=10, alignment=TA_RIGHT)
-    door_caption = ParagraphStyle("door_caption", parent=small, fontSize=7.5, leading=9.5, alignment=TA_CENTER)
-    door_part = ParagraphStyle("door_part", parent=cell, fontSize=8.5, leading=11, leftIndent=8, bulletIndent=0, spaceAfter=2)
-
+    door_part = ParagraphStyle("door_part", parent=cell, fontSize=8.5, leading=10.5, leftIndent=8, bulletIndent=0, spaceAfter=1)
     handle_note = ParagraphStyle("handle_note", parent=small, fontSize=7.5, leading=9.5)
 
     def handle_figure(handle: Any, total: float) -> Table | None:
@@ -1688,27 +2121,22 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
         path = handle_photo_path(handle.get("photo")) if isinstance(handle, dict) else None
         if path is None:
             return None
-        side, pad = HANDLE_PHOTO_IN * inch, 3
-        text: list[Any] = [label("Handle", door_kicker), Spacer(1, 2),
-                           p(handle.get("model") or handle_library()[handle["photo"]]["name"], cell_strong)]
+        side, pad = HANDLE_PHOTO_IN * inch * 0.85, 3
+        text: list[Any] = [label("Handle"), Spacer(1, 2), p(handle.get("model") or handle_library()[handle["photo"]]["name"], cell_strong)]
         if handle.get("finish"):
             text.append(p(handle["finish"], cell))
         # Palma's photos are in one finish each (the Miami 693 is black), so the photo is for the style.
         text += [Spacer(1, 3), p(HANDLE_PHOTO_NOTE, handle_note)]
-        t = Table([[Image(str(path), width=side, height=side), text]], colWidths=[side + 2 * pad, total - side - 2 * pad])
-        t.setStyle(TableStyle([
-            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("BOX", (0, 0), (0, 0), 0.5, row_rule),
-            ("LEFTPADDING", (0, 0), (0, 0), pad), ("RIGHTPADDING", (0, 0), (0, 0), pad),
-            ("TOPPADDING", (0, 0), (0, 0), pad), ("BOTTOMPADDING", (0, 0), (0, 0), pad),
-            ("LEFTPADDING", (1, 0), (1, 0), 10), ("RIGHTPADDING", (1, 0), (1, 0), 0),
-            ("TOPPADDING", (1, 0), (1, 0), 0), ("BOTTOMPADDING", (1, 0), (1, 0), 0),
-        ]))
+        t = plain([[Image(str(path), width=side, height=side), text]], [side + 2 * pad, total - side - 2 * pad],
+                  ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("BOX", (0, 0), (0, 0), 0.5, row_rule),
+                  ("LEFTPADDING", (0, 0), (0, 0), pad), ("RIGHTPADDING", (0, 0), (0, 0), pad),
+                  ("TOPPADDING", (0, 0), (0, 0), pad), ("BOTTOMPADDING", (0, 0), (0, 0), pad), ("LEFTPADDING", (1, 0), (1, 0), 10))
         t.hAlign = "LEFT"
         return t
 
-    def door_card(opening: dict[str, Any], index: int, tax_label: str, kicker_override: str | None = None) -> Table:
-        """One door as a card, like the custom door estimates: item and price across the top, a large
-        elevation with its sizes in a shaded panel beside the spec rows, then what the price includes."""
+    def door_card(opening: dict[str, Any], index: int, kicker_override: str | None = None) -> Table:
+        """One door as a card: item and price across the top, an elevation with its sizes in a shaded panel
+        beside the spec rows, then what the price includes."""
         scope = str(opening.get("scope") or "")
         prefix = "To supply and install:"
         title = scope[len(prefix):].strip() if scope.startswith(prefix) else (scope or str(opening.get("label") or "Door"))
@@ -1718,14 +2146,9 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
         material = str(opening.get("material") or "").strip()
         sub = " · ".join(filter(None, ["To supply and install" if scope.startswith(prefix) else "",
                                        material[:1].upper() + material[1:], opening.get("finish_label")]))
-        heading = Table([[[label(kicker_text, door_kicker), Spacer(1, 3), p(title, door_title),
-                           *([Spacer(1, 2), p(sub, small)] if sub else [])],
-                          [p("In every option", door_tax)] if every_option else
-                          [p(_money(_before_discount(opening)), door_price), Spacer(1, 1), p(f"+ {tax_label}", door_tax)]]],
-                        colWidths=[inner - 24 - 1.5 * inch, 1.5 * inch])
-        heading.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                                     ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0),
-                                     ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
+        top = plain([[[label(kicker_text), p(title, door_title), *([p(sub, small)] if sub else [])],
+                      [p("In every option", door_tax)] if every_option else
+                      [p(_money(_before_discount(opening)), door_price), p(f"+ {tax_label}", door_tax)]]], [inner - 24 - 1.5 * inch, 1.5 * inch])
 
         # Its parts: listed, unpriced (one price per door, as the QuickBooks estimates), × qty when more than one.
         parts = []
@@ -1738,68 +2161,45 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
                 qty = 1.0
             parts.append(str(item["description"]) + (f" × {qty:g}" if qty != 1 else ""))
         specs = door_spec_lines(opening)
-        panel_w = 2.6 * inch
-        sketch = door_drawing_flowable(opening.get("drawing"), panel_w - 20, 3.4 * inch, dimensions=True)
+        panel_w = 2.3 * inch
+        sketch = door_drawing_flowable(opening.get("drawing"), panel_w - 16, 2.05 * inch, dimensions=True)
         right_w = inner - panel_w if sketch is not None else inner
 
         def parts_list(total: float, columns: int) -> list[Any]:
-            per = -(-len(parts) // columns)
-            cols = [[Paragraph(str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"), door_part, bulletText="•")
-                     for text in parts[i * per:(i + 1) * per]] for i in range(columns)]
-            t = Table([cols], colWidths=[total / columns] * columns)
-            t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                                   ("RIGHTPADDING", (0, 0), (-1, -1), 10), ("TOPPADDING", (0, 0), (-1, -1), 0),
-                                   ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
             names = " / ".join(str(o.get("name") or "") for o in opening.get("options") or [])
-            return [label(f"{names if names and not every_option else f'Item {index}'} includes"), Spacer(1, 4), t]
+            return [label(f"{names if names and not every_option else f'Item {index}'} includes"), Spacer(1, 3),
+                    bullets(parts, door_part, columns, total)]
 
         # Spec rows beside the drawing; a door without them (older snapshots) lists its parts there instead.
-        if specs:
-            detail: list[Any] = [door_specs(specs, right_w - 24)]
-        elif parts:
-            detail = parts_list(right_w - 24, 1)
-        else:
-            detail = [Spacer(1, 1)]
+        detail: list[Any] = ([door_specs(specs, right_w - 24)] if specs else parts_list(right_w - 24, 1) if parts else [Spacer(1, 1)])
         figure = handle_figure(opening.get("handle"), right_w - 24)
         if figure is not None:
-            detail += [Spacer(1, 8), figure]
-        rows: list[list[Any]] = [[heading] + ([""] if sketch is not None else [])]
-        body_row: list[Any] = []
+            detail += [Spacer(1, 6), figure]
+        rows: list[list[Any]] = [[top] + ([""] if sketch is not None else [])]
         if sketch is not None:
             sketch.hAlign = "CENTER"
-            caption = "Exterior view, for illustration"
             if (opening.get("drawing") or {}).get("painted"):
-                caption += f"\n{PAINT_COLOUR_NOTE}"
-            body_row.append([sketch, Spacer(1, 5), p(caption, door_caption)])
-        body_row.append(detail)
-        rows.append(body_row)
+                detail += [Spacer(1, 4), p(PAINT_COLOUR_NOTE, handle_note)]
+            rows.append([[sketch, Spacer(1, 4), p("Exterior view, for illustration", caption)], detail])
+        else:
+            rows.append([detail])
         if specs and parts:
             rows.append([parts_list(inner - 24, 2)] + ([""] if sketch is not None else []))
-        widths = [panel_w, inner - panel_w] if sketch is not None else [inner]
         style = [
-            ("BOX", (0, 0), (-1, -1), 0.75, line_colour), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("ROUNDEDCORNERS", [7, 7, 7, 7]), ("BOX", (0, 0), (-1, -1), 0.75, line_colour), ("VALIGN", (0, 0), (-1, -1), "TOP"),
             ("LEFTPADDING", (0, 0), (-1, -1), 12), ("RIGHTPADDING", (0, 0), (-1, -1), 12),
-            ("TOPPADDING", (0, 0), (-1, -1), 10), ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
-            ("LINEABOVE", (0, 0), (-1, 0), 2.25, blue), ("LINEBELOW", (0, 0), (-1, 0), 0.75, line_colour),
+            ("TOPPADDING", (0, 0), (-1, -1), 7), ("BOTTOMPADDING", (0, 0), (-1, -1), 7), ("LINEBELOW", (0, 0), (-1, 0), 0.75, line_colour),
         ]
         if sketch is not None:
-            style += [("SPAN", (0, 0), (-1, 0)), ("BACKGROUND", (0, 1), (0, 1), soft),
-                      ("LINEAFTER", (0, 1), (0, 1), 0.75, line_colour), ("VALIGN", (0, 1), (0, 1), "MIDDLE"),
-                      ("TOPPADDING", (0, 1), (0, 1), 14), ("BOTTOMPADDING", (0, 1), (0, 1), 10),
-                      ("LEFTPADDING", (0, 1), (0, 1), 10), ("RIGHTPADDING", (0, 1), (0, 1), 10)]
+            style += [("SPAN", (0, 0), (-1, 0)), ("BACKGROUND", (0, 1), (0, 1), soft), ("VALIGN", (0, 1), (0, 1), "MIDDLE"),
+                      ("VALIGN", (1, 1), (1, 1), "MIDDLE"), ("LEFTPADDING", (0, 1), (0, 1), 8), ("RIGHTPADDING", (0, 1), (0, 1), 8)]
         for extra in range(2, len(rows)):
             style += [("LINEABOVE", (0, extra), (-1, extra), 0.75, line_colour)]
             if sketch is not None:
                 style.append(("SPAN", (0, extra), (-1, extra)))
-        card = Table(rows, colWidths=widths)
+        card = Table(rows, colWidths=[panel_w, inner - panel_w] if sketch is not None else [inner])
         card.setStyle(TableStyle(style))
         return card
-
-    strip_title = ParagraphStyle("strip_title", parent=h3, fontSize=10, leading=12.5, alignment=TA_CENTER)
-    strip_kicker = ParagraphStyle("strip_kicker", parent=door_kicker, alignment=TA_CENTER)
-    strip_layout = ParagraphStyle("strip_layout", parent=small, fontName="Helvetica-Bold", fontSize=8, leading=10, textColor=navy, alignment=TA_CENTER)
-    strip_sub = ParagraphStyle("strip_sub", parent=small, fontSize=7.5, leading=9.5, alignment=TA_CENTER)
-    strip_price = ParagraphStyle("strip_price", parent=body, fontName="Helvetica-Bold", fontSize=11.5, leading=14, textColor=navy, alignment=TA_CENTER)
 
     def door_option_kicker(opening: dict[str, Any], index: int) -> str:
         """"Option A · Front entry"; "Item 3 · Side door · in every option" for a door every option has."""
@@ -1808,397 +2208,203 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
             return " · ".join(filter(None, [f"Item {index}", place, "in every option"]))
         return " · ".join(filter(None, [" / ".join(str(o.get("name") or "") for o in opening.get("options") or []), place]))
 
-    def door_options_strip(door_options: dict[str, Any], tiers: list[dict[str, Any]], tax_label: str) -> Table | None:
-        """Each door option's door, name and price side by side (up to four a row), as page 2 of the
-        custom door estimates, so the customer compares them before the details."""
-        by_id = {str(tier.get("id")): tier for tier in tiers}
-        cells: list[Any] = []
-        for option_id in door_options.get("option_ids") or []:
-            tier = by_id.get(str(option_id))
-            if tier is None:
-                continue
-            doors = [o for o in door_options["openings"] if not o.get("in_every_option")
-                     and any(str(x.get("id")) == str(option_id) for x in o.get("options") or [])]
-            door = doors[0] if doors else {}
-            scope = str(door.get("scope") or "")
-            title = tier.get("description") or (scope.split(":", 1)[1].strip() if ":" in scope else scope)
-            cells.append((tier, door, title))
-        if not cells:
-            return None
-        columns = min(4, len(cells))
-        cell_w = inner / columns
-        boxes = []
-        for tier, door, title in cells:
-            # Fixed rows (title, drawing, finish) so the tiles line up whatever wraps.
-            sketch = door_drawing_flowable(door.get("drawing"), cell_w - 30, 2.4 * inch, dimensions=True)
-            if sketch is not None:
-                sketch.hAlign = "CENTER"
-            material = str(door.get("material") or "")
-            sub = " · ".join(filter(None, [material[:1].upper() + material[1:], door.get("finish_label")]))
-            price = Paragraph(f"{_money(tier.get('subtotal'))} <font size=8 color='{PDF_BRAND['muted']}'>+ {tax_label}</font>", strip_price)
-            # What the layout is, from the drawing itself, so the caption can't disagree with it.
-            layout = str((door.get("drawing") or {}).get("layout_caption") or "")
-            box = Table([[label(str(tier.get("name") or "Option"), strip_kicker)], [p(title, strip_title)], [sketch or ""],
-                         [p(layout, strip_layout)], [p(sub, strip_sub)], [price]],
-                        colWidths=[cell_w - 8], rowHeights=[14, 28, 2.4 * inch + 6, 24, 22, 20])
-            box.setStyle(TableStyle([
-                ("BOX", (0, 0), (-1, -1), 0.75, line_colour), ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                ("VALIGN", (0, 0), (-1, -1), "TOP"), ("VALIGN", (0, 1), (0, 1), "MIDDLE"), ("VALIGN", (0, 2), (0, 2), "BOTTOM"),
-                ("LEFTPADDING", (0, 0), (-1, -1), 6), ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-                ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
-                ("TOPPADDING", (0, 0), (0, 0), 8), ("TOPPADDING", (0, 3), (0, 3), 4), ("VALIGN", (0, 3), (0, 3), "MIDDLE"),
-            ]))
-            boxes.append(box)
-        rows = [boxes[i:i + columns] + [""] * (columns - len(boxes[i:i + columns])) for i in range(0, len(boxes), columns)]
-        strip = Table(rows, colWidths=[cell_w] * columns)
-        strip.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 4),
-                                   ("RIGHTPADDING", (0, 0), (-1, -1), 4), ("TOPPADDING", (0, 0), (-1, -1), 0),
-                                   ("BOTTOMPADDING", (0, 0), (-1, -1), 8)]))
-        return strip
+    if door_options or openings:
+        shown = (door_options or {}).get("openings") or openings
+        cards = [door_card(opening, index, door_option_kicker(opening, index) if door_options else None)
+                 for index, opening in enumerate(shown, start=1)]
+        title = sub_heading("Your door options") if door_options else sub_heading(
+            "Doors" if len(cards) > 1 else "Door", _before_discount(sections["doors"]))
+        for position, card in enumerate(cards):
+            # A door stays in one piece when a page can hold it; only a longer one runs on, after its drawing.
+            height = card.wrap(inner, doc.height)[1]
+            room = doc.height - header_height - 60
+            story.append(CondPageBreak((height if height < room else sum(card._rowHeights[:2])) + (36 if position == 0 else GAP)))
+            if position == 0:
+                add(title, top=16 if windows else 0)
+            add(card, top=0 if position == 0 else GAP)
 
-    spec_name = ParagraphStyle("spec_name", parent=cell, fontName="Helvetica-Bold", textColor=navy)
-
-    def window_specs_box(shared: list[str]) -> Table:
-        """The specs every window has, in a pale box: labelled parts (Exterior colour: black) as label | value,
-        the collection first, and glass, gas, jamb and the like together."""
-        rows: list[list[Any]] = []
-        loose: list[str] = []
-        for index, part in enumerate(shared):
-            name, _, value = part.partition(": ")
-            if value and len(name) <= 24:
-                rows.append([p(name, spec_name), p(value, cell)])
-            elif index == 0 and "(" in part:
-                rows.append([p("Collection", spec_name), p(part, cell)])
-            elif re.match(r"WC-\d+", part, re.IGNORECASE):
-                rows.append([p("Style", spec_name), p(part, cell)])
-            else:
-                loose.append(part)
-        if loose:
-            rows.append([p("Glass & options", spec_name), p(" · ".join(loose), cell)])
-        half = -(-len(rows) // 2)
-        columns = [rows[:half], rows[half:]]
-        tables = []
-        for column in columns:
-            t = Table(column or [["", ""]], colWidths=[1.15 * inch, (inner - 24) / 2 - 1.15 * inch - 8])
-            t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                                   ("RIGHTPADDING", (0, 0), (-1, -1), 6), ("TOPPADDING", (0, 0), (-1, -1), 2),
-                                   ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
-            tables.append(t)
-        grid = Table([tables], colWidths=[(inner - 24) / 2] * 2)
-        grid.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                                  ("RIGHTPADDING", (0, 0), (-1, -1), 8), ("TOPPADDING", (0, 0), (-1, -1), 0),
-                                  ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
-        box = Table([[[label("Every window"), Spacer(1, 5), grid]]], colWidths=[inner])
-        box.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, -1), soft), ("BOX", (0, 0), (-1, -1), 0.75, line_colour),
-            ("LEFTPADDING", (0, 0), (-1, -1), 12), ("RIGHTPADDING", (0, 0), (-1, -1), 12),
-            ("TOPPADDING", (0, 0), (-1, -1), 9), ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
-        ]))
-        return box
-
-    def heads(*names: str) -> list[Paragraph]:
-        numeric = {"Qty", "Unit", "Amount", "Total"}
-        return [label(name, head_right if name in numeric else head) for name in names]
-
-    inner = width - 2 * pad
-
-    def bullets(items: list[str], style=copy_text, columns: int = 1, total: float | None = None) -> Table | None:
-        """A list of short items, split down ``columns`` columns ``total`` points wide (default the content width)."""
-        if not items:
-            return None
-        total = total or inner
-        per = -(-len(items) // columns)
-        hanging = ParagraphStyle(f"{style.name}_bullet", parent=style, leftIndent=8, bulletIndent=0, spaceAfter=1.5)
-        cols = [[Paragraph(str(item).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"), hanging, bulletText="•")
-                 for item in items[i * per:(i + 1) * per]] for i in range(columns)]
-        t = Table([cols], colWidths=[total / columns] * columns)
-        t.setStyle(TableStyle([
-            ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 10),
-            ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
-        ]))
-        return t
-
-    def collection_blocks() -> list[Any]:
-        """Scope summary and features per collection, in a pale box like the preliminary notice, after the totals."""
-        out: list[Any] = []
-        for block in copy.get("collections") or []:
-            content: list[Any] = [p(block.get("title"), h3), Spacer(1, 3)]
-            content += [p(line, cell) for line in block.get("summary") or []]
-            features = bullets(block.get("features") or [], columns=2)
-            if features is not None:
-                content += [Spacer(1, 5), features]
-            box = Table([[content]], colWidths=[inner])
-            box.setStyle(TableStyle([
-                ("BACKGROUND", (0, 0), (-1, -1), soft), ("BOX", (0, 0), (-1, -1), 0.75, line_colour),
-                ("LEFTPADDING", (0, 0), (-1, -1), 10), ("RIGHTPADDING", (0, 0), (-1, -1), 10),
-                ("TOPPADDING", (0, 0), (-1, -1), 8), ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
-            ]))
-            out += [Spacer(1, 8), box]
-        return out
-
-    sections = view.get("sections") or {}
-    windows = (sections.get("windows") or {}).get("lines") or []
-    if windows:
-        # What every window has is said once, above the list; each line keeps its own type, size and sections.
-        shared, own = shared_window_specs([line.get("description") or "" for line in windows])
-        drawing_w = 1.45 * inch
-        window_rows: list[list[Any]] = []
-        for index, (line, text) in enumerate(zip(windows, own), start=1):
-            sketch = window_drawing_flowable(line.get("drawing"), drawing_w - 8, 1.25 * inch, dimensions=True)
-            # The window type in bold, then its size and sections.
-            window_type, _, rest = text.partition(" - ")
-            escape = lambda value: value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-            description: list[Any] = [Paragraph(escape(window_type), cell_strong)]
-            if rest:
-                description.append(Paragraph(escape(rest.replace(" - ", " · ")), cell))
-            if line.get("energy"):
-                description.append(p(line["energy"], small))
-            window_rows.append([p(index, cell_strong), sketch or "", description, p(line.get("location") or "—", cell),
-                                p(line.get("qty"), cell_right), p(_money(line.get("unit_price")), cell_right),
-                                p(_money(line.get("line_total")), cell_strong_right)])
-        widths = [0.3 * inch, drawing_w, inner - 3.4 * inch - drawing_w, 1.0 * inch, 0.4 * inch, 0.85 * inch, 0.85 * inch]
-        columns = heads("#", "", "Description", "Location", "Qty", "Unit", "Amount")
-        block: list[Any] = [*section_heading("Scope of work", "Windows", _before_discount(sections["windows"]))]
-        if shared:
-            block += [Spacer(1, 8), window_specs_box(shared)]
-        groups = window_groups([line.get("location") for line in windows])
-        if not groups:
-            block.append(product_table([columns, *window_rows], widths))
-            story.extend(padded(block, top=14))
-        else:
-            story.extend(padded(block, top=14))
-            # Each group: its name, window count and subtotal, then its windows (numbered as on the order);
-            # the heading starts a page with its first window under it.
-            for label_text, indexes in groups:
-                subtotal = sum(float(windows[i].get("line_total") or 0) for i in indexes)
-                count = f"{len(indexes)} window{'s' if len(indexes) != 1 else ''}"
-                heading = Table([[Paragraph(f"{label_text.replace('&', '&amp;').replace('<', '&lt;')} <font size=9 color='{PDF_BRAND['muted']}'>· {count}</font>", h3),
-                                  p(_money(subtotal), h3_right)]], colWidths=[inner - 1.4 * inch, 1.4 * inch])
-                heading.setStyle(TableStyle([
-                    ("VALIGN", (0, 0), (-1, -1), "BOTTOM"), ("LINEBELOW", (0, 0), (-1, -1), 0.75, line_colour),
-                    ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-                    ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-                ]))
-                table = product_table([columns, *[window_rows[i] for i in indexes]], widths)
-                table.wrap(inner, doc.height)
-                first = sum(table._rowHeights[:2])
-                story.extend(padded([CondPageBreak(first + 34), heading, table], top=12))
-
-    door_options = (view.get("door_options") or {}) if (view.get("door_options") or {}).get("openings") else None
-    option_tiers = [tier for tier in view.get("tiers") or [] if tier.get("total") is not None]
-    if door_options:
-        tax_label = (view.get("totals") or {}).get("tax_label") or "HST"
-        strip = door_options_strip(door_options, option_tiers, tax_label)
-        # The heading starts a page with the options under it, never alone at the bottom.
-        story.append(CondPageBreak(SECTION_HEADING_PT + 24 + (strip.wrap(inner, doc.height)[1] if strip is not None else 0)))
-        story.extend(padded(section_heading("Choose one", "Your door options"), top=14))
-        if strip is not None:
-            story.extend(padded([strip, Spacer(1, 4), p(
-                "Front elevations (exterior view), for illustration. Hinge side and final sizes are confirmed at the site measure.",
-                ParagraphStyle("strip_note", parent=small, fontSize=7.5, leading=9.5, alignment=TA_CENTER))], top=10))
-        for index, opening in enumerate(door_options["openings"], start=1):
-            card = door_card(opening, index, tax_label, door_option_kicker(opening, index))
-            card.wrap(inner, doc.height)
-            story.extend(padded([CondPageBreak(sum(card._rowHeights[:2])), card], top=12))
-
-    openings = (sections.get("doors") or {}).get("openings") or []
-    if openings and not door_options:
-        tax_label = (view.get("totals") or {}).get("tax_label") or "HST"
-        cards = [door_card(opening, index, tax_label) for index, opening in enumerate(openings, start=1)]
-        cards[0].wrap(inner, doc.height)
-        # The heading starts a page with its first door's title and drawing, never alone at the bottom.
-        story.append(CondPageBreak(SECTION_HEADING_PT + 26 + sum(cards[0]._rowHeights[:2])))
-        story.extend(padded(section_heading("Scope of work", "Doors", _before_discount(sections["doors"])), top=14))
-        for card in cards:
-            # Title and drawing stay together (a new page when they don't fit); the parts list may run on.
-            card.wrap(inner, doc.height)
-            story.extend(padded([CondPageBreak(sum(card._rowHeights[:2])), card], top=12))
-
-    adders = (sections.get("adders") or {}).get("lines") or []
     if adders:
         rows = [heads("Description", "Qty", "Unit", "Amount")]
         for line in adders:
-            description = [p(line.get("name"), cell)] + ([p(line["note"], small)] if line.get("note") else [])
+            description = [p(line.get("name"), cell_strong)] + ([p(line["note"], small)] if line.get("note") else [])
             rows.append([description, p(f"{float(line.get('qty') or 0):g}", cell_right),
                          p(_money(line.get("unit_price")), cell_right), p(_money(line.get("line_total")), cell_strong_right)])
-        story.extend(padded([*section_heading("Scope of work", "Additional work", sections["adders"].get("subtotal")),
-                             product_table(rows, [inner - 2.85 * inch, 0.45 * inch, 1.2 * inch, 1.2 * inch])], top=18))
+        story.append(CondPageBreak(1.3 * inch))
+        add([sub_heading("Additional work", sections["adders"].get("subtotal")),
+             product_table(rows, [inner - 2.85 * inch, 0.45 * inch, 1.2 * inch, 1.2 * inch])], top=16)
 
-    # Totals: right-aligned block, a blue rule over the grand total.
-    totals = view.get("totals") or {}
-    total_style = ParagraphStyle("total", parent=body, fontSize=10)
-    total_value = ParagraphStyle("total_value", parent=total_style, fontName="Helvetica-Bold", textColor=navy, alignment=TA_RIGHT)
-    grand = ParagraphStyle("grand", parent=body, fontName="Helvetica-Bold", fontSize=13, leading=16, textColor=navy)
-    grand_value = ParagraphStyle("grand_value", parent=grand, alignment=TA_RIGHT)
-    total_rows: list[list[Any]] = []
-    if float(totals.get("base_subtotal") or 0) > float(totals.get("subtotal") or 0) + 0.01:
-        total_rows.append([p("Original subtotal", total_style), p(_money(totals.get("base_subtotal")), total_value)])
-    if float(totals.get("discount") or 0) > 0:
-        total_rows.append([p("Offer discount", total_style), p(f"−{_money(totals.get('discount'))}", total_value)])
-    total_rows.append([p("Subtotal", total_style), p(_money(totals.get("subtotal")), total_value)])
-    for tax in totals.get("tax_lines") or [{"label": "HST", "amount": totals.get("hst")}]:
-        total_rows.append([p(tax.get("label"), total_style), p(_money(tax.get("amount")), total_value)])
-    grand_row = len(total_rows)
-    total_rows.append([p("Total", grand), p(_money(totals.get("total")), grand_value)])
-    deposit = float(view.get("deposit") or 0)
-    if deposit > 0:
-        total_rows.append([p("Deposit due on acceptance", total_style), p(_money(deposit), total_value)])
-    totals_table = Table(total_rows, colWidths=[2.15 * inch, 1.35 * inch], hAlign="RIGHT")
-    totals_table.setStyle(TableStyle([
-        ("LINEABOVE", (0, 0), (-1, 0), 0.75, line_colour),
-        ("LINEABOVE", (0, grand_row), (-1, grand_row), 1.5, blue),
-        ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-        ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-        ("TOPPADDING", (0, 0), (-1, 0), 8), ("TOPPADDING", (0, grand_row), (-1, grand_row), 8),
-    ]))
-    totals_block: list[Any] = [totals_table]
-    if gst_number:
-        totals_block += [Spacer(1, 4), Table([[p(f"GST/HST number: {gst_number}", ParagraphStyle(
-            "gst", parent=small, alignment=TA_RIGHT))]], colWidths=[3.5 * inch], hAlign="RIGHT",
-            style=[("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)])]
-    if door_options:
-        tax_name = (view.get("totals") or {}).get("tax_label") or "HST"
-        ticking = not view.get("accepted")
-        difference_style = ParagraphStyle("difference", parent=small, fontSize=7.5, leading=9.5, leftIndent=8, bulletIndent=0, spaceBefore=1)
-
-        def tick_box():
-            """An empty box to tick on a printed copy."""
-            from reportlab.graphics.shapes import Drawing, Rect
-            box = Drawing(10, 10)
-            box.add(Rect(0.5, 0.5, 9, 9, fillColor=None, strokeColor=navy, strokeWidth=0.75))
-            return box
-
-        rows = [([""] if ticking else []) + [label("Option", head)] + [label(name, head_right) for name in ("Subtotal", tax_name, "Total")]]
-        for tier in option_tiers:
-            name = f"<b>{tier.get('name')}</b>" + (f" — {tier['description']}" if tier.get("description") else "")
-            different = (door_options.get("differences") or {}).get(str(tier.get("id"))) or []
-            option_cell: list[Any] = [Paragraph(name.replace("&", "&amp;"), cell)]
-            # What sets this option apart from the others (spec lines not shared by every option).
-            option_cell += [Paragraph(str(text).replace("&", "&amp;").replace("<", "&lt;"), difference_style, bulletText="•") for text in different]
-            rows.append(([tick_box()] if ticking else [])
-                        + [option_cell, p(_money(tier.get("subtotal")), cell_right),
-                           p(_money(tier.get("hst")), cell_right), p(_money(tier.get("total")), cell_strong_right)])
-        widths = ([0.3 * inch] if ticking else []) + [inner - 3.3 * inch - (0.3 * inch if ticking else 0), 1.1 * inch, 1.0 * inch, 1.2 * inch]
-        summary = product_table(rows, widths)
-        note = ("Tick the option you choose. " if ticking else "") + "Each option's price includes supply, delivery and installation as described."
-        block: list[Any] = [*section_heading("Pick one option", "Pricing summary"), summary, Spacer(1, 4), p(note, small)]
-        if gst_number:
-            block += [Spacer(1, 2), p(f"GST/HST number: {gst_number}", small)]
-        story.extend(padded(KeepTogether(block), top=14))
-    else:
-        story.extend(padded(KeepTogether(totals_block), top=12))
-    blocks = collection_blocks()
-    if blocks:
-        story.extend(padded(blocks, top=6))
-
-    tiers = view.get("tiers") or []
-    if tiers and not door_options:
-        rows = [heads("Option", "What changes", "Total")]
-        for tier in tiers:
-            name = tier.get("name") + (" (quoted above)" if tier.get("selected") else "")
-            rows.append([p(name, cell_strong), p(" ".join(filter(None, [tier.get("description"), tier.get("customer_note")])) or "—", cell), p(_money(tier.get("total")), cell_strong_right)])
-        story.extend(padded(KeepTogether([*section_heading("Choose your package", "Options"),
-                                          product_table(rows, [1.6 * inch, inner - 2.8 * inch, 1.2 * inch])]), top=18))
-
+    # ---- The price, and when it's paid. Doors offered as options carry their totals on their own cards.
+    payment_lines = copy.get("payment_terms") or []
     financing = view.get("financing")
+    beside: list[Any] = []
+    if payment_lines:
+        beside += [label("Terms of payment"), Spacer(1, 3), *(p(line, copy_text) for line in payment_lines)]
     if financing and financing.get("options"):
-        payments = " · ".join(f"{option['months']} months: {_money(option['monthly_payment'])}/mo" for option in financing["options"])
-        story.extend(padded([label("Financing available"), Spacer(1, 4),
-                             p(f"{payments} at {financing.get('apr_percent', 0):g}% APR."), p(financing.get("disclaimer"), small)], top=14))
+        monthly = " · ".join(f"{option['months']} months: {_money(option['monthly_payment'])}/mo" for option in financing["options"])
+        beside += [*([Spacer(1, 10)] if beside else []), label("Financing available"), Spacer(1, 3),
+                   p(f"{monthly} at {financing.get('apr_percent', 0):g}% APR.", copy_text), p(financing.get("disclaimer"), small)]
 
-    accepted = view.get("accepted")
+    below: list[Any] = []
+    if choosing:
+        # What each payment comes to, option by option.
+        shares = [payments(tier.get("total"), tier.get("deposit")) for tier in option_tiers]
+        if shares and shares[0]:
+            columns = [f"{share['percent']} {share['label']}" for share in shares[0]]
+            # Beside the terms or the price when the columns fit there, else across the page under them.
+            wide = inner * 0.56 if door_options else inner - 3.35 * inch - 20
+            across = len(columns) > 2
+            if across:
+                wide = inner
+            money_w = 1.1 * inch if door_options or across else 0.98 * inch
+            table = product_table(
+                [[label("Option", head)] + [label(name, head_right) for name in (*columns, "Total")]]
+                + [[p(tier.get("name"), cell_strong)] + [p(_money(share["amount"]), cell_right) for share in row] + [p(_money(tier.get("total")), cell_strong_right)]
+                   for tier, row in zip(option_tiers, shares)],
+                [wide - money_w * (len(columns) + 1)] + [money_w] * (len(columns) + 1))
+            if across:
+                below = [Spacer(1, 10), table]
+            elif door_options:
+                beside = [plain([[beside, table]], [inner - wide, wide], ("RIGHTPADDING", (0, 0), (0, 0), 16))]
+            else:
+                beside += [*([Spacer(1, 10)] if beside else []), table]
+
+    if not door_options:
+        price_w = 3.35 * inch
+        total_style = ParagraphStyle("total", parent=body, fontSize=9.5, leading=12.5)
+        total_value = ParagraphStyle("total_value", parent=total_style, fontName="Helvetica-Bold", textColor=navy, alignment=TA_RIGHT)
+        grand = ParagraphStyle("grand", parent=h3, fontSize=12, leading=18)
+        grand_value = ParagraphStyle("grand_value", parent=h3, fontSize=17, leading=20, alignment=TA_RIGHT)
+        rows = []
+        if float(totals.get("base_subtotal") or 0) > float(totals.get("subtotal") or 0) + 0.01:
+            rows.append([p("Original subtotal", total_style), p(_money(totals.get("base_subtotal")), total_value)])
+        if float(totals.get("discount") or 0) > 0:
+            rows.append([p("Offer discount", total_style), p(f"−{_money(totals.get('discount'))}", total_value)])
+        rows.append([p("Subtotal", total_style), p(_money(totals.get("subtotal")), total_value)])
+        for tax in totals.get("tax_lines") or [{"label": "HST", "amount": totals.get("hst")}]:
+            rows.append([p(tax.get("label"), total_style), p(_money(tax.get("amount")), total_value)])
+        grand_row = len(rows)
+        rows.append([p("Total", grand), p(_money(totals.get("total")), grand_value)])
+        due = payments(totals.get("total"))
+        rows += [[p(f"{share['percent']} {share['label']}", total_style), p(_money(share["amount"]), total_value)] for share in due]
+        if configured_deposit > 0 and not due:
+            rows.append([p("Deposit due on acceptance", total_style), p(_money(configured_deposit), total_value)])
+        summary = plain(rows, [1.6 * inch, price_w - 1.6 * inch - 28], ("VALIGN", (0, 0), (-1, -1), "BOTTOM"),
+                        ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+                        ("LINEABOVE", (0, grand_row), (-1, grand_row), 0.75, colors.HexColor("#b5cddd")),
+                        ("TOPPADDING", (0, grand_row), (-1, grand_row), 6), ("BOTTOMPADDING", (0, grand_row), (-1, grand_row), 4))
+        quoted = next((tier.get("name") for tier in option_tiers if tier.get("id") is not None and tier.get("id") == view.get("quoted_tier")), "") if choosing else ""
+        title = f"{accepted['tier_name']} summary" if accepted and accepted.get("tier_name") else f"{quoted} summary" if quoted else "Price as listed above" if choosing else "Price summary"
+        content = [p(title, h3), Spacer(1, 4), summary]
+        if gst_number:
+            content += [Spacer(1, 4), p(f"GST/HST number: {gst_number}", ParagraphStyle("gst", parent=small, fontSize=8, leading=10))]
+        price_card = Card(price_w, [(content, None, (14, 10, 14, 9), 0)], line=PDF_BRAND["line"], fill=PDF_BRAND["soft"])
+        add(KeepTogether([plain([[beside, price_card]], [inner - price_w, price_w], ("RIGHTPADDING", (0, 0), (0, 0), 20)), *below]), top=16)
+    else:
+        if gst_number:
+            beside += [Spacer(1, 4)] * bool(beside) + [p(f"GST/HST number: {gst_number}", ParagraphStyle("gst", parent=small, fontSize=8, leading=10))]
+        if beside or below:
+            add(KeepTogether([*beside, *below]), top=18)
+
+    # ---- What comes with the windows, by collection.
+    collections = copy.get("collections") or []
+    if collections:
+        boxes = []
+        for block in collections:
+            content: list[Any] = [p(block.get("title"), h3), Spacer(1, 2)]
+            first, *colours = block.get("summary") or [""]  # what's supplied, then the colours on one line
+            content += [p(line, cell) for line in (first, " · ".join(colours)) if line]
+            features = bullets(block.get("features") or [], columns=2, total=inner - 24)
+            if features is not None:
+                content += [Spacer(1, 3), features]
+            boxes.append(Card(inner, [(content, None, (12, 8, 12, 7), 0)], line=PDF_BRAND["line"], fill=PDF_BRAND["soft"]))
+        heading("About your windows" if windows else "About your products", needs=boxes[0].height)
+        for position, box in enumerate(boxes):
+            add(box, top=GAP if position else 0)
+
+    # ---- General notes, then notes and terms with the signature: what the customer reads before signing.
+    general = bullets(copy.get("general_notes") or [], columns=2)
+    if general is not None:
+        add(KeepTogether([label("General notes"), Spacer(1, 4), general]), top=18)
+
+    terms = [label("Terms"), Spacer(1, 3), p(view.get("terms") or "—", copy_text)]
+    if view.get("notes"):
+        notes = [label("Notes"), Spacer(1, 3), p(view["notes"], copy_text)]
+        closing: list[Any] = [plain([[notes, terms]], [inner * 0.5, inner * 0.5], ("RIGHTPADDING", (0, 0), (0, 0), 16))]
+    else:
+        closing = [*terms]
+
+    def rule_over(content: list[Any], width: float) -> Table:
+        return plain([[content]], [width], ("LINEABOVE", (0, 0), (-1, 0), 0.75, navy), ("TOPPADDING", (0, 0), (-1, -1), 4))
+
+    half = inner * 0.46
     if accepted:
-        summary = f"Accepted by {accepted.get('name')} on {str(accepted.get('accepted_at') or '')[:10]}"
-        if accepted.get("tier_name"):
-            summary += f" — option {accepted['tier_name']}"
-        if accepted.get("total") is not None:
-            summary += f" — {_money(accepted.get('total'))}"
-        block = [label("Acceptance"), Spacer(1, 4), p(summary + ".")]
+        signed: list[Any] = []
         if signature_data_url and "," in signature_data_url:
             try:
                 raw = base64.b64decode(signature_data_url.split(",", 1)[1])
-                signature = Image(io.BytesIO(raw), width=2.4 * inch, height=0.8 * inch, kind="proportional")
+                signature = Image(io.BytesIO(raw), width=2.4 * inch, height=0.75 * inch, kind="proportional")
                 signature.hAlign = "LEFT"
-                block.append(signature)
+                signed.append(signature)
             except Exception:  # an unreadable signature image never blocks the document
                 pass
-        story.extend(padded(KeepTogether(block), top=14))
-
-    # General notes | Terms of payment, the company's standing copy.
-    payment = [p(line, copy_text) for line in copy.get("payment_terms") or []]
-    general_width = inner * 0.62 if payment else inner
-    general = bullets(copy.get("general_notes") or [], total=general_width)
-    if general is not None or payment:
-        cells = [cell for cell in (
-            [label("General notes"), Spacer(1, 4), general] if general is not None else None,
-            [label("Terms of payment"), Spacer(1, 4), *payment] if payment else None,
-        ) if cell]
-        grid = Table([cells], colWidths=[general_width, inner - general_width] if len(cells) == 2 else [inner])
-        grid.setStyle(TableStyle([
-            ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-            ("LEFTPADDING", (1, 0), (1, 0), 14), ("LINEBEFORE", (1, 0), (1, 0), 0.75, line_colour),
-        ]))
-        story.extend(padded(grid, top=18))
-
-    # Notes | Terms side by side, as .estimate-copy-grid.
-    notes = [label("Notes"), Spacer(1, 4), p(view.get("notes") or "—", copy_text)]
-    terms = [label("Terms"), Spacer(1, 4), p(view.get("terms") or "—", copy_text)]
-    copy_grid = Table([[notes, terms]], colWidths=[inner * 0.5, inner * 0.5])
-    copy_grid.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (0, 0), 14), ("RIGHTPADDING", (1, 0), (1, 0), 0),
-    ]))
-    closing: list[Any] = [copy_grid]
-    if not accepted:
-        # Signature lines for a printed copy; an accepted estimate carries the signature above.
-        signatures = Table([[label("Client signature"), "", label("Sales rep signature")]],
-                           colWidths=[inner * 0.45, inner * 0.1, inner * 0.45])
-        signatures.setStyle(TableStyle([
-            ("LINEABOVE", (0, 0), (0, 0), 0.75, navy), ("LINEABOVE", (2, 0), (2, 0), 0.75, navy),
-            ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-            ("TOPPADDING", (0, 0), (-1, -1), 4), ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ]))
-        closing += [Spacer(1, 0.45 * inch), signatures]
+        when = _long_date(accepted.get("accepted_at"))
+        signed.append(rule_over([label("Client signature"), p(", ".join(filter(None, [accepted.get("name"), when])), cell)], half))
+        closing += [Spacer(1, 12), *signed]
+    else:
+        if choosing:
+            # On a printed copy the choice is made beside the signature.
+            def choice(tier: dict[str, Any]) -> Table:
+                box = Drawing(10, 10)
+                box.add(Rect(0.5, 0.5, 9, 9, rx=1.5, ry=1.5, fillColor=None, strokeColor=navy, strokeWidth=0.75))
+                return plain([[box, Paragraph(f"<font name='Helvetica-Bold' color='{PDF_BRAND['navy']}'>{safe(tier.get('name'))}</font> &nbsp;{_money(tier.get('total'))}", cell)]],
+                             [16, inner / 3 - 16], ("VALIGN", (0, 0), (-1, -1), "MIDDLE"))
+            ticks = [choice(tier) for tier in option_tiers]
+            rows = [ticks[i:i + 3] + [""] * (3 - len(ticks[i:i + 3])) for i in range(0, len(ticks), 3)]
+            closing += [Spacer(1, 12), label("Tick the option you choose"), Spacer(1, 4),
+                        plain(rows, [inner / 3] * 3, ("BOTTOMPADDING", (0, 0), (-1, -1), 4))]
+        closing += [Spacer(1, 0.45 * inch), plain([[rule_over([label("Client signature")], half), "", rule_over([label("Sales rep signature")], half)]],
+                                                   [half, inner - 2 * half, half])]
     # Notes, terms and signatures share a page, so the signature lines never sit alone.
-    story.extend(padded(KeepTogether(closing), top=14, bottom=6))
+    add(KeepTogether(closing), top=16)
 
-    footer_items = [company.get("name"), " · ".join(filter(None, [company.get("phone"), company.get("email")])), _website(company)]
+    # ---- Header and footer of each page.
+    phone_email = " · ".join(filter(None, [company.get("phone"), company.get("email")]))
 
     def footer(canvas, document) -> None:
         canvas.saveState()
-        x, y = document.leftMargin + 6, margin
-        canvas.setFillColor(soft)
+        x, y = document.leftMargin + 6, 0.4 * inch
         canvas.setStrokeColor(line_colour)
         canvas.setLineWidth(0.75)
-        canvas.rect(x, y, width, footer_height, stroke=0, fill=1)
-        canvas.line(x, y + footer_height, x + width, y + footer_height)
+        canvas.line(x, y + footer_height - 4, x + inner, y + footer_height - 4)
         canvas.setFont("Helvetica", 8)
         canvas.setFillColor(muted)
-        baseline = y + footer_height / 2 - 2.5
-        canvas.drawString(x + pad, baseline, footer_items[0] or "")
-        canvas.drawCentredString(x + width / 2, baseline, footer_items[1] or "")
-        right_text = " · ".join(filter(None, [footer_items[2], f"Page {document.page}"]))
-        canvas.drawRightString(x + width - pad, baseline, right_text)
+        canvas.drawString(x, y + 4, " · ".join(filter(None, [company.get("name"), _website(company)])))
+        canvas.drawCentredString(x + inner / 2, y + 4, phone_email)
         canvas.restoreState()
 
+        def page_number(page, count: int) -> None:
+            page.saveState()
+            page.setFont("Helvetica", 8)
+            page.setFillColor(muted)
+            page.drawRightString(x + inner, y + 4, f"Page {page._pageNumber} of {count}")
+            page.restoreState()
+
+        canvas.draw_page_number = page_number
+
     def running_header(canvas, document) -> None:
-        """Company, phone · email and website across the top of every page after the letterhead."""
+        """Company and estimate number across the top of every page after the letterhead."""
         footer(canvas, document)
         canvas.saveState()
         x, top = document.leftMargin + 6, LETTER[1] - document.topMargin
-        baseline = top - 12
         canvas.setFont("Helvetica-Bold", 9)
         canvas.setFillColor(navy)
-        canvas.drawString(x + pad, baseline, footer_items[0] or "")
+        canvas.drawString(x, top - 9, company.get("name") or "")
         canvas.setFont("Helvetica", 8.5)
         canvas.setFillColor(muted)
-        canvas.drawCentredString(x + width / 2, baseline, footer_items[1] or "")
-        canvas.drawRightString(x + width - pad, baseline, footer_items[2] or "")
-        canvas.setStrokeColor(blue)
-        canvas.setLineWidth(1.5)
-        canvas.line(x, top - 20, x + width, top - 20)
+        canvas.drawRightString(x + inner, top - 9, " · ".join(filter(None, [_document_title(view), number])))
+        canvas.setStrokeColor(line_colour)
+        canvas.setLineWidth(0.75)
+        canvas.line(x, top - 17, x + inner, top - 17)
         canvas.restoreState()
 
     doc.addPageTemplates([
@@ -2206,5 +2412,5 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
         PageTemplate("continued", [Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height - header_height, id="continued")],
                      onPage=running_header),
     ])
-    doc.build([NextPageTemplate("continued"), *story])
+    doc.build([NextPageTemplate("continued"), *story], canvasmaker=_numbered_canvas())
     return buffer.getvalue()

@@ -11,6 +11,7 @@ import {
   inches,
   layoutCaption,
   layoutFits,
+  materialStyle,
   outsideTypes,
   settleChoices,
   sideDesigns,
@@ -37,6 +38,26 @@ function choicesFor(style: string, extra: Partial<WalkChoices> = {}): WalkChoice
 }
 
 describe("door walkthrough", () => {
+  it("finds a steel door for every fiberglass one and back, the same design where there is one", () => {
+    const both = new Set(STYLES.map((style) => style.material));
+    expect(both).toEqual(new Set(["steel", "fiberglass"]));
+    for (const style of stylesFor(catalog, choicesFor(STYLES[0].key))) {
+      const choices = choicesFor(style.key);
+      const other = style.material === "steel" ? "fiberglass" : "steel";
+      const twin = materialStyle(catalog, choices, other);
+      expect(twin?.material).toBe(other);
+      // The other door prices as it stands: same size, layout and colours, as far as that material allows.
+      const there = settleChoices(catalog, { ...choices, style: twin!.key });
+      expect(there.style).toBe(twin!.key);
+      expect(isPriceable(catalog, buildSelection(catalog, there).selection)).toBe(true);
+      const named = STYLES.some((item) => item.material === other && item.name === style.name && stylesFor(catalog, choices).includes(item));
+      if (named) expect(twin!.name).toBe(style.name);
+      // The one they had is remembered on the way back.
+      expect(materialStyle(catalog, { ...choices, style: twin!.key }, style.material, style.key)?.key).toBe(style.key);
+      expect(materialStyle(catalog, choices, style.material)?.key).toBe(style.key);
+    }
+  });
+
   it("builds a door that prices from every style, in every size it is made", () => {
     const failures: string[] = [];
     let built = 0;

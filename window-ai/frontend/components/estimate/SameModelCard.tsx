@@ -225,7 +225,7 @@ export default function SameModelCard({ estimate, editable, busy, ensureSaved, o
       {estimate.is_preliminary ? (
         <label className="review-box mb-3 flex items-start gap-2">
           <input type="checkbox" className="mt-0.5 h-4 w-4" checked onChange={(event) => onPreliminaryChange(event.target.checked)} disabled={!editable} />
-          <span><strong>Preliminary — subject to site measure.</strong> Sizes were copied from a same-model home; the PDF says so. Untick once you have measured this home.</span>
+          <span><strong>Preliminary — subject to site measure.</strong> {estimate.home_model_id ? "Sizes were copied from a same-model home" : "The sizes haven't been measured on site"}; the PDF says so. Untick once you have measured this home.</span>
         </label>
       ) : null}
 
