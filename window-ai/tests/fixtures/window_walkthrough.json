@@ -1,0 +1,8114 @@
+{
+ "about": "Written by frontend/lib/__tests__/windowWalkthrough.test.ts (UPDATE_FIXTURES=1 npm test); read by tests/test_window_walkthrough.py.",
+ "looks": {
+  "start": [
+   {
+    "id": "a",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 96,
+     "height": 60,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "cols",
+      "sizes": [
+       "1/4",
+       "1/2",
+       "1/4"
+      ],
+      "children": [
+       {
+        "op": "casement",
+        "hinge": "left"
+       },
+       {
+        "op": "fixed"
+       },
+       {
+        "op": "casement",
+        "hinge": "right"
+       }
+      ]
+     },
+     "preset": "picture_flankers"
+    }
+   },
+   {
+    "id": "b",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 30,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "casement",
+      "hinge": "left"
+     }
+    }
+   },
+   {
+    "id": "c",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 60,
+     "height": 42,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "single_slider",
+      "hinge": "left"
+     }
+    }
+   },
+   {
+    "id": "d",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 36,
+     "height": 60,
+     "qty": 2,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "single_hung"
+     }
+    }
+   },
+   {
+    "id": "e",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 48,
+     "height": 72,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "rows",
+      "sizes": [
+       "2/3",
+       "*"
+      ],
+      "children": [
+       {
+        "op": "fixed"
+       },
+       {
+        "op": "awning",
+        "hinge": "top"
+       }
+      ]
+     },
+     "preset": "fixed_over_awning"
+    }
+   },
+   {
+    "id": "f",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 60,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false,
+      "tempered": 2
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "cols",
+      "sizes": [
+       "*",
+       "*"
+      ],
+      "children": [
+       {
+        "op": "casement",
+        "hinge": "left"
+       },
+       {
+        "op": "casement",
+        "hinge": "right"
+       }
+      ]
+     },
+     "preset": "twin_casement"
+    }
+   },
+   {
+    "id": "g",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 48,
+     "height": 30,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "frosted"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "awning",
+      "hinge": "top"
+     }
+    }
+   },
+   {
+    "id": "h",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 60,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": true,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "fixed"
+     }
+    }
+   },
+   {
+    "id": "i",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 47.5,
+     "height": 59.25,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "fixed"
+     }
+    }
+   }
+  ],
+  "triple": [
+   {
+    "id": "a",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 96,
+     "height": 60,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "cols",
+      "sizes": [
+       "1/4",
+       "1/2",
+       "1/4"
+      ],
+      "children": [
+       {
+        "op": "casement",
+        "hinge": "left"
+       },
+       {
+        "op": "fixed"
+       },
+       {
+        "op": "casement",
+        "hinge": "right"
+       }
+      ]
+     },
+     "preset": "picture_flankers"
+    }
+   },
+   {
+    "id": "b",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 30,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "casement",
+      "hinge": "left"
+     }
+    }
+   },
+   {
+    "id": "c",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 60,
+     "height": 42,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "single_slider",
+      "hinge": "left"
+     }
+    }
+   },
+   {
+    "id": "d",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 36,
+     "height": 60,
+     "qty": 2,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "single_hung"
+     }
+    }
+   },
+   {
+    "id": "e",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 48,
+     "height": 72,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "rows",
+      "sizes": [
+       "2/3",
+       "*"
+      ],
+      "children": [
+       {
+        "op": "fixed"
+       },
+       {
+        "op": "awning",
+        "hinge": "top"
+       }
+      ]
+     },
+     "preset": "fixed_over_awning"
+    }
+   },
+   {
+    "id": "f",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 60,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false,
+      "tempered": 2
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "cols",
+      "sizes": [
+       "*",
+       "*"
+      ],
+      "children": [
+       {
+        "op": "casement",
+        "hinge": "left"
+       },
+       {
+        "op": "casement",
+        "hinge": "right"
+       }
+      ]
+     },
+     "preset": "twin_casement"
+    }
+   },
+   {
+    "id": "g",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 48,
+     "height": 30,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "frosted"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "awning",
+      "hinge": "top"
+     }
+    }
+   },
+   {
+    "id": "h",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 60,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": true,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "fixed"
+     }
+    }
+   },
+   {
+    "id": "i",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 47.5,
+     "height": 59.25,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "fixed"
+     }
+    }
+   }
+  ],
+  "warm": [
+   {
+    "id": "a",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 96,
+     "height": 60,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": true,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "cols",
+      "sizes": [
+       "1/4",
+       "1/2",
+       "1/4"
+      ],
+      "children": [
+       {
+        "op": "casement",
+        "hinge": "left"
+       },
+       {
+        "op": "fixed"
+       },
+       {
+        "op": "casement",
+        "hinge": "right"
+       }
+      ]
+     },
+     "preset": "picture_flankers"
+    }
+   },
+   {
+    "id": "b",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 30,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": true,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "casement",
+      "hinge": "left"
+     }
+    }
+   },
+   {
+    "id": "c",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 60,
+     "height": 42,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": true,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "single_slider",
+      "hinge": "left"
+     }
+    }
+   },
+   {
+    "id": "d",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 36,
+     "height": 60,
+     "qty": 2,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": true,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "single_hung"
+     }
+    }
+   },
+   {
+    "id": "e",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 48,
+     "height": 72,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": true,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "rows",
+      "sizes": [
+       "2/3",
+       "*"
+      ],
+      "children": [
+       {
+        "op": "fixed"
+       },
+       {
+        "op": "awning",
+        "hinge": "top"
+       }
+      ]
+     },
+     "preset": "fixed_over_awning"
+    }
+   },
+   {
+    "id": "f",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 60,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": true,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false,
+      "tempered": 2
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "cols",
+      "sizes": [
+       "*",
+       "*"
+      ],
+      "children": [
+       {
+        "op": "casement",
+        "hinge": "left"
+       },
+       {
+        "op": "casement",
+        "hinge": "right"
+       }
+      ]
+     },
+     "preset": "twin_casement"
+    }
+   },
+   {
+    "id": "g",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 48,
+     "height": 30,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": true,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "frosted"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "awning",
+      "hinge": "top"
+     }
+    }
+   },
+   {
+    "id": "h",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 60,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": true,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": true,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "fixed"
+     }
+    }
+   },
+   {
+    "id": "i",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 47.5,
+     "height": 59.25,
+     "qty": 1,
+     "colour_ext": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": true,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "fixed"
+     }
+    }
+   }
+  ],
+  "sun": [
+   {
+    "id": "a",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 96,
+     "height": 60,
+     "qty": 1,
+     "colour_ext": "black",
+     "colour_int": "black",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false,
+      "coating": "loe272"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "cols",
+      "sizes": [
+       "1/4",
+       "1/2",
+       "1/4"
+      ],
+      "children": [
+       {
+        "op": "casement",
+        "hinge": "left"
+       },
+       {
+        "op": "fixed"
+       },
+       {
+        "op": "casement",
+        "hinge": "right"
+       }
+      ]
+     },
+     "preset": "picture_flankers"
+    }
+   },
+   {
+    "id": "b",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 30,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "black",
+     "colour_int": "black",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false,
+      "coating": "loe272"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "casement",
+      "hinge": "left"
+     }
+    }
+   },
+   {
+    "id": "c",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 60,
+     "height": 42,
+     "qty": 1,
+     "colour_ext": "black",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false,
+      "coating": "loe272"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "single_slider",
+      "hinge": "left"
+     }
+    }
+   },
+   {
+    "id": "d",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 36,
+     "height": 60,
+     "qty": 2,
+     "colour_ext": "black",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false,
+      "coating": "loe272"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "single_hung"
+     }
+    }
+   },
+   {
+    "id": "e",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 48,
+     "height": 72,
+     "qty": 1,
+     "colour_ext": "black",
+     "colour_int": "black",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false,
+      "coating": "loe272"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "rows",
+      "sizes": [
+       "2/3",
+       "*"
+      ],
+      "children": [
+       {
+        "op": "fixed"
+       },
+       {
+        "op": "awning",
+        "hinge": "top"
+       }
+      ]
+     },
+     "preset": "fixed_over_awning"
+    }
+   },
+   {
+    "id": "f",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 60,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "black",
+     "colour_int": "black",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false,
+      "coating": "loe272",
+      "tempered": 2
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "cols",
+      "sizes": [
+       "*",
+       "*"
+      ],
+      "children": [
+       {
+        "op": "casement",
+        "hinge": "left"
+       },
+       {
+        "op": "casement",
+        "hinge": "right"
+       }
+      ]
+     },
+     "preset": "twin_casement"
+    }
+   },
+   {
+    "id": "g",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 48,
+     "height": 30,
+     "qty": 1,
+     "colour_ext": "black",
+     "colour_int": "black",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "coating": "loe272",
+      "tint": "frosted"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "awning",
+      "hinge": "top"
+     }
+    }
+   },
+   {
+    "id": "h",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 60,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "black",
+     "colour_int": "black",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": true,
+      "frost_tint": false,
+      "coating": "loe272"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "fixed"
+     }
+    }
+   },
+   {
+    "id": "i",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 47.5,
+     "height": 59.25,
+     "qty": 1,
+     "colour_ext": "black",
+     "colour_int": "black",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false,
+      "coating": "loe272"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "fixed"
+     }
+    }
+   }
+  ],
+  "heritage": [
+   {
+    "id": "a",
+    "spec": {
+     "type": "unit",
+     "series": "heritage",
+     "width": 96,
+     "height": 60,
+     "qty": 1,
+     "colour_ext": "sandstone",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "cols",
+      "sizes": [
+       "1/4",
+       "1/2",
+       "1/4"
+      ],
+      "children": [
+       {
+        "op": "casement",
+        "hinge": "left",
+        "grilles": {
+         "style": "colonial",
+         "colour": "white",
+         "across": 2,
+         "down": 4,
+         "squares": 8
+        }
+       },
+       {
+        "op": "fixed",
+        "grilles": {
+         "style": "colonial",
+         "colour": "white",
+         "across": 4,
+         "down": 4,
+         "squares": 16
+        }
+       },
+       {
+        "op": "casement",
+        "hinge": "right",
+        "grilles": {
+         "style": "colonial",
+         "colour": "white",
+         "across": 2,
+         "down": 4,
+         "squares": 8
+        }
+       }
+      ]
+     },
+     "preset": "picture_flankers"
+    }
+   },
+   {
+    "id": "b",
+    "spec": {
+     "type": "unit",
+     "series": "heritage",
+     "width": 30,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "sandstone",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 2,
+      "down": 3,
+      "squares": 6
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "casement",
+      "hinge": "left"
+     }
+    }
+   },
+   {
+    "id": "c",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 60,
+     "height": 42,
+     "qty": 1,
+     "colour_ext": "sandstone",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 4,
+      "down": 2,
+      "squares": 8
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "single_slider",
+      "hinge": "left"
+     }
+    }
+   },
+   {
+    "id": "d",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 36,
+     "height": 60,
+     "qty": 2,
+     "colour_ext": "sandstone",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 2,
+      "down": 4,
+      "squares": 8
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "single_hung"
+     }
+    }
+   },
+   {
+    "id": "e",
+    "spec": {
+     "type": "unit",
+     "series": "heritage",
+     "width": 48,
+     "height": 72,
+     "qty": 1,
+     "colour_ext": "sandstone",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "rows",
+      "sizes": [
+       "2/3",
+       "*"
+      ],
+      "children": [
+       {
+        "op": "fixed",
+        "grilles": {
+         "style": "colonial",
+         "colour": "white",
+         "across": 4,
+         "down": 3,
+         "squares": 12
+        }
+       },
+       {
+        "op": "awning",
+        "hinge": "top",
+        "grilles": {
+         "style": "colonial",
+         "colour": "white",
+         "across": 3,
+         "down": 2,
+         "squares": 6
+        }
+       }
+      ]
+     },
+     "preset": "fixed_over_awning"
+    }
+   },
+   {
+    "id": "f",
+    "spec": {
+     "type": "unit",
+     "series": "heritage",
+     "width": 60,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "sandstone",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false,
+      "tempered": 2
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 2,
+      "down": 3,
+      "squares": 6
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "cols",
+      "sizes": [
+       "*",
+       "*"
+      ],
+      "children": [
+       {
+        "op": "casement",
+        "hinge": "left"
+       },
+       {
+        "op": "casement",
+        "hinge": "right"
+       }
+      ]
+     },
+     "preset": "twin_casement"
+    }
+   },
+   {
+    "id": "g",
+    "spec": {
+     "type": "unit",
+     "series": "heritage",
+     "width": 48,
+     "height": 30,
+     "qty": 1,
+     "colour_ext": "sandstone",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "frosted"
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 3,
+      "down": 2,
+      "squares": 6
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "awning",
+      "hinge": "top"
+     }
+    }
+   },
+   {
+    "id": "h",
+    "spec": {
+     "type": "unit",
+     "series": "heritage",
+     "width": 60,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "sandstone",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": true,
+      "frost_tint": false
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 5,
+      "down": 3,
+      "squares": 15
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "fixed"
+     }
+    }
+   },
+   {
+    "id": "i",
+    "spec": {
+     "type": "unit",
+     "series": "heritage",
+     "width": 47.5,
+     "height": 59.25,
+     "qty": 1,
+     "colour_ext": "sandstone",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "fixed"
+     }
+    }
+   }
+  ],
+  "max": [
+   {
+    "id": "a",
+    "spec": {
+     "type": "unit",
+     "series": "heritage_maximum",
+     "width": 96,
+     "height": 60,
+     "qty": 1,
+     "colour_ext": "black",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "cols",
+      "sizes": [
+       "1/4",
+       "1/2",
+       "1/4"
+      ],
+      "children": [
+       {
+        "op": "casement",
+        "hinge": "left",
+        "grilles": {
+         "style": "sdl",
+         "colour": "two-tone",
+         "across": 2,
+         "down": 4,
+         "squares": 8
+        }
+       },
+       {
+        "op": "fixed",
+        "grilles": {
+         "style": "sdl",
+         "colour": "two-tone",
+         "across": 4,
+         "down": 4,
+         "squares": 16
+        }
+       },
+       {
+        "op": "casement",
+        "hinge": "right",
+        "grilles": {
+         "style": "sdl",
+         "colour": "two-tone",
+         "across": 2,
+         "down": 4,
+         "squares": 8
+        }
+       }
+      ]
+     },
+     "preset": "picture_flankers"
+    }
+   },
+   {
+    "id": "b",
+    "spec": {
+     "type": "unit",
+     "series": "heritage_maximum",
+     "width": 30,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "black",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "grilles": {
+      "style": "sdl",
+      "colour": "two-tone",
+      "across": 2,
+      "down": 3,
+      "squares": 6
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "casement",
+      "hinge": "left"
+     }
+    }
+   },
+   {
+    "id": "c",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 60,
+     "height": 42,
+     "qty": 1,
+     "colour_ext": "black",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "grilles": {
+      "style": "sdl",
+      "colour": "two-tone",
+      "across": 4,
+      "down": 2,
+      "squares": 8
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "single_slider",
+      "hinge": "left"
+     }
+    }
+   },
+   {
+    "id": "d",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 36,
+     "height": 60,
+     "qty": 2,
+     "colour_ext": "black",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "grilles": {
+      "style": "sdl",
+      "colour": "two-tone",
+      "across": 2,
+      "down": 4,
+      "squares": 8
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "single_hung"
+     }
+    }
+   },
+   {
+    "id": "e",
+    "spec": {
+     "type": "unit",
+     "series": "heritage_maximum",
+     "width": 48,
+     "height": 72,
+     "qty": 1,
+     "colour_ext": "black",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "rows",
+      "sizes": [
+       "2/3",
+       "*"
+      ],
+      "children": [
+       {
+        "op": "fixed",
+        "grilles": {
+         "style": "sdl",
+         "colour": "two-tone",
+         "across": 4,
+         "down": 3,
+         "squares": 12
+        }
+       },
+       {
+        "op": "awning",
+        "hinge": "top",
+        "grilles": {
+         "style": "sdl",
+         "colour": "two-tone",
+         "across": 4,
+         "down": 2,
+         "squares": 8
+        }
+       }
+      ]
+     },
+     "preset": "fixed_over_awning"
+    }
+   },
+   {
+    "id": "f",
+    "spec": {
+     "type": "unit",
+     "series": "heritage_maximum",
+     "width": 60,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "black",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false,
+      "tempered": 2
+     },
+     "grilles": {
+      "style": "sdl",
+      "colour": "two-tone",
+      "across": 2,
+      "down": 3,
+      "squares": 6
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "cols",
+      "sizes": [
+       "*",
+       "*"
+      ],
+      "children": [
+       {
+        "op": "casement",
+        "hinge": "left"
+       },
+       {
+        "op": "casement",
+        "hinge": "right"
+       }
+      ]
+     },
+     "preset": "twin_casement"
+    }
+   },
+   {
+    "id": "g",
+    "spec": {
+     "type": "unit",
+     "series": "heritage_maximum",
+     "width": 48,
+     "height": 30,
+     "qty": 1,
+     "colour_ext": "black",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "frosted"
+     },
+     "grilles": {
+      "style": "sdl",
+      "colour": "two-tone",
+      "across": 4,
+      "down": 2,
+      "squares": 8
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "awning",
+      "hinge": "top"
+     }
+    }
+   },
+   {
+    "id": "h",
+    "spec": {
+     "type": "unit",
+     "series": "heritage_maximum",
+     "width": 60,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "black",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": true,
+      "frost_tint": false
+     },
+     "grilles": {
+      "style": "sdl",
+      "colour": "two-tone",
+      "across": 5,
+      "down": 3,
+      "squares": 15
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "fixed"
+     }
+    }
+   },
+   {
+    "id": "i",
+    "spec": {
+     "type": "unit",
+     "series": "heritage_maximum",
+     "width": 47.5,
+     "height": 59.25,
+     "qty": 1,
+     "colour_ext": "black",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "fixed"
+     }
+    }
+   }
+  ],
+  "charcoal": [
+   {
+    "id": "a",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 96,
+     "height": 60,
+     "qty": 1,
+     "colour_ext": "charcoal",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "grey"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "cols",
+      "sizes": [
+       "1/4",
+       "1/2",
+       "1/4"
+      ],
+      "children": [
+       {
+        "op": "casement",
+        "hinge": "left",
+        "grilles": {
+         "style": "colonial",
+         "colour": "white",
+         "across": 2,
+         "down": 4,
+         "squares": 8
+        }
+       },
+       {
+        "op": "fixed",
+        "grilles": {
+         "style": "colonial",
+         "colour": "white",
+         "across": 4,
+         "down": 4,
+         "squares": 16
+        }
+       },
+       {
+        "op": "casement",
+        "hinge": "right",
+        "grilles": {
+         "style": "colonial",
+         "colour": "white",
+         "across": 2,
+         "down": 4,
+         "squares": 8
+        }
+       }
+      ]
+     },
+     "preset": "picture_flankers"
+    }
+   },
+   {
+    "id": "b",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 30,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "charcoal",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "grey"
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 2,
+      "down": 3,
+      "squares": 6
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "casement",
+      "hinge": "left"
+     }
+    }
+   },
+   {
+    "id": "c",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 60,
+     "height": 42,
+     "qty": 1,
+     "colour_ext": "black",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "grey"
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 4,
+      "down": 2,
+      "squares": 8
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "single_slider",
+      "hinge": "left"
+     }
+    }
+   },
+   {
+    "id": "d",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 36,
+     "height": 60,
+     "qty": 2,
+     "colour_ext": "black",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "grey"
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 2,
+      "down": 4,
+      "squares": 8
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "single_hung"
+     }
+    }
+   },
+   {
+    "id": "e",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 48,
+     "height": 72,
+     "qty": 1,
+     "colour_ext": "charcoal",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "grey"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "rows",
+      "sizes": [
+       "2/3",
+       "*"
+      ],
+      "children": [
+       {
+        "op": "fixed",
+        "grilles": {
+         "style": "colonial",
+         "colour": "white",
+         "across": 4,
+         "down": 3,
+         "squares": 12
+        }
+       },
+       {
+        "op": "awning",
+        "hinge": "top",
+        "grilles": {
+         "style": "colonial",
+         "colour": "white",
+         "across": 3,
+         "down": 2,
+         "squares": 6
+        }
+       }
+      ]
+     },
+     "preset": "fixed_over_awning"
+    }
+   },
+   {
+    "id": "f",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 60,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "charcoal",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "grey",
+      "tempered": 2
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 2,
+      "down": 3,
+      "squares": 6
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "cols",
+      "sizes": [
+       "*",
+       "*"
+      ],
+      "children": [
+       {
+        "op": "casement",
+        "hinge": "left"
+       },
+       {
+        "op": "casement",
+        "hinge": "right"
+       }
+      ]
+     },
+     "preset": "twin_casement"
+    }
+   },
+   {
+    "id": "g",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 48,
+     "height": 30,
+     "qty": 1,
+     "colour_ext": "charcoal",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "frosted"
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 3,
+      "down": 2,
+      "squares": 6
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "awning",
+      "hinge": "top"
+     }
+    }
+   },
+   {
+    "id": "h",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 60,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "charcoal",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": true,
+      "frost_tint": false
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 5,
+      "down": 3,
+      "squares": 15
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "fixed"
+     }
+    }
+   },
+   {
+    "id": "i",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 47.5,
+     "height": 59.25,
+     "qty": 1,
+     "colour_ext": "charcoal",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "grey"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "fixed"
+     }
+    }
+   }
+  ],
+  "sandalwood": [
+   {
+    "id": "a",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 96,
+     "height": 60,
+     "qty": 1,
+     "colour_ext": "sandalwood",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "bronze"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "cols",
+      "sizes": [
+       "1/4",
+       "1/2",
+       "1/4"
+      ],
+      "children": [
+       {
+        "op": "casement",
+        "hinge": "left"
+       },
+       {
+        "op": "fixed"
+       },
+       {
+        "op": "casement",
+        "hinge": "right"
+       }
+      ]
+     },
+     "preset": "picture_flankers"
+    }
+   },
+   {
+    "id": "b",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 30,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "sandalwood",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "bronze"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "casement",
+      "hinge": "left"
+     }
+    }
+   },
+   {
+    "id": "c",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 60,
+     "height": 42,
+     "qty": 1,
+     "colour_ext": "sandalwood",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "bronze"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "single_slider",
+      "hinge": "left"
+     }
+    }
+   },
+   {
+    "id": "d",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 36,
+     "height": 60,
+     "qty": 2,
+     "colour_ext": "sandalwood",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "bronze"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "single_hung"
+     }
+    }
+   },
+   {
+    "id": "e",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 48,
+     "height": 72,
+     "qty": 1,
+     "colour_ext": "sandalwood",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "bronze"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "rows",
+      "sizes": [
+       "2/3",
+       "*"
+      ],
+      "children": [
+       {
+        "op": "fixed"
+       },
+       {
+        "op": "awning",
+        "hinge": "top"
+       }
+      ]
+     },
+     "preset": "fixed_over_awning"
+    }
+   },
+   {
+    "id": "f",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 60,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "sandalwood",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "bronze",
+      "tempered": 2
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "split": "cols",
+      "sizes": [
+       "*",
+       "*"
+      ],
+      "children": [
+       {
+        "op": "casement",
+        "hinge": "left"
+       },
+       {
+        "op": "casement",
+        "hinge": "right"
+       }
+      ]
+     },
+     "preset": "twin_casement"
+    }
+   },
+   {
+    "id": "g",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 48,
+     "height": 30,
+     "qty": 1,
+     "colour_ext": "sandalwood",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "frosted"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "awning",
+      "hinge": "top"
+     }
+    }
+   },
+   {
+    "id": "h",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 60,
+     "height": 48,
+     "qty": 1,
+     "colour_ext": "sandalwood",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": true,
+      "frost_tint": false
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "fixed"
+     }
+    }
+   },
+   {
+    "id": "i",
+    "spec": {
+     "type": "unit",
+     "series": "classic",
+     "width": 47.5,
+     "height": 59.25,
+     "qty": 1,
+     "colour_ext": "sandalwood",
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "90/5",
+      "triple": true,
+      "tri_pane_lami": false,
+      "frost_tint": true,
+      "tint": "bronze"
+     },
+     "accessories": [
+      {
+       "kind": "wood_jamb",
+       "name": "5 1/2\"",
+       "depth_in": 5.5,
+       "finish": "primed"
+      }
+     ],
+     "layout": {
+      "op": "fixed"
+     }
+    }
+   }
+  ]
+ },
+ "options": [
+  {
+   "from": "start",
+   "to": "triple",
+   "tier": {
+    "id": "start-triple",
+    "name": "triple",
+    "description": "Classic, white inside and out, triple glass",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "start-triple-1",
+      "line_ids": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       "g",
+       "i"
+      ],
+      "overrides": {
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "start",
+   "to": "warm",
+   "tier": {
+    "id": "start-warm",
+    "name": "warm",
+    "description": "Classic, white inside and out, double glass, extra-warm coating",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "start-warm-1",
+      "line_ids": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       "g",
+       "i"
+      ],
+      "overrides": {
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "start-warm-2",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": true
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "start",
+   "to": "sun",
+   "tier": {
+    "id": "start-sun",
+    "name": "sun",
+    "description": "Classic, black inside and out, triple glass, sun-control coating",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "start-sun-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g",
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "black",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "coating": "loe272"
+       }
+      }
+     },
+     {
+      "id": "start-sun-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "coating": "loe272"
+       }
+      }
+     },
+     {
+      "id": "start-sun-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "black",
+       "glazing": {
+        "coating": "loe272"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "start",
+   "to": "heritage",
+   "tier": {
+    "id": "start-heritage",
+    "name": "heritage",
+    "description": "Heritage, sandstone outside, white inside, double glass, colonial grilles",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "start-heritage-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g",
+       "h"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {}
+      }
+     },
+     {
+      "id": "start-heritage-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {}
+      }
+     },
+     {
+      "id": "start-heritage-3",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "glazing": {}
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "start",
+   "to": "max",
+   "tier": {
+    "id": "start-max",
+    "name": "max",
+    "description": "Heritage Max, black outside, white inside, triple glass, divided lites",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "start-max-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "start-max-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "start-max-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {}
+      }
+     },
+     {
+      "id": "start-max-4",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "start",
+   "to": "charcoal",
+   "tier": {
+    "id": "start-charcoal",
+    "name": "charcoal",
+    "description": "Classic, charcoal outside, white inside, double glass, grey tint, colonial grilles",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "start-charcoal-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "tint": "grey",
+        "frost_tint": true
+       }
+      }
+     },
+     {
+      "id": "start-charcoal-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "tint": "grey",
+        "frost_tint": true
+       }
+      }
+     },
+     {
+      "id": "start-charcoal-3",
+      "line_ids": [
+       "g",
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {}
+      }
+     },
+     {
+      "id": "start-charcoal-4",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "glazing": {
+        "tint": "grey",
+        "frost_tint": true
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "start",
+   "to": "sandalwood",
+   "tier": {
+    "id": "start-sandalwood",
+    "name": "sandalwood",
+    "description": "Classic, sandalwood outside, white inside, triple glass, bronze tint",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "start-sandalwood-1",
+      "line_ids": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tint": "bronze",
+        "frost_tint": true
+       }
+      }
+     },
+     {
+      "id": "start-sandalwood-2",
+      "line_ids": [
+       "g"
+      ],
+      "overrides": {
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "start-sandalwood-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "glazing": {}
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "triple",
+   "to": "start",
+   "tier": {
+    "id": "triple-start",
+    "name": "start",
+    "description": "Classic, white inside and out, double glass",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "triple-start-1",
+      "line_ids": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       "g",
+       "i"
+      ],
+      "overrides": {
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "triple",
+   "to": "warm",
+   "tier": {
+    "id": "triple-warm",
+    "name": "warm",
+    "description": "Classic, white inside and out, double glass, extra-warm coating",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "triple-warm-1",
+      "line_ids": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       "g",
+       "i"
+      ],
+      "overrides": {
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "triple-warm-2",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": true
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "triple",
+   "to": "sun",
+   "tier": {
+    "id": "triple-sun",
+    "name": "sun",
+    "description": "Classic, black inside and out, triple glass, sun-control coating",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "triple-sun-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g",
+       "h",
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "black",
+       "glazing": {
+        "coating": "loe272"
+       }
+      }
+     },
+     {
+      "id": "triple-sun-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "white",
+       "glazing": {
+        "coating": "loe272"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "triple",
+   "to": "heritage",
+   "tier": {
+    "id": "triple-heritage",
+    "name": "heritage",
+    "description": "Heritage, sandstone outside, white inside, double glass, colonial grilles",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "triple-heritage-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "triple-heritage-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "triple-heritage-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {}
+      }
+     },
+     {
+      "id": "triple-heritage-4",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "triple",
+   "to": "max",
+   "tier": {
+    "id": "triple-max",
+    "name": "max",
+    "description": "Heritage Max, black outside, white inside, triple glass, divided lites",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "triple-max-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g",
+       "h"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {}
+      }
+     },
+     {
+      "id": "triple-max-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {}
+      }
+     },
+     {
+      "id": "triple-max-3",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "glazing": {}
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "triple",
+   "to": "charcoal",
+   "tier": {
+    "id": "triple-charcoal",
+    "name": "charcoal",
+    "description": "Classic, charcoal outside, white inside, double glass, grey tint, colonial grilles",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "triple-charcoal-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "grey",
+        "frost_tint": true
+       }
+      }
+     },
+     {
+      "id": "triple-charcoal-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "grey",
+        "frost_tint": true
+       }
+      }
+     },
+     {
+      "id": "triple-charcoal-3",
+      "line_ids": [
+       "g"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "triple-charcoal-4",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {}
+      }
+     },
+     {
+      "id": "triple-charcoal-5",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "grey",
+        "frost_tint": true
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "triple",
+   "to": "sandalwood",
+   "tier": {
+    "id": "triple-sandalwood",
+    "name": "sandalwood",
+    "description": "Classic, sandalwood outside, white inside, triple glass, bronze tint",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "triple-sandalwood-1",
+      "line_ids": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "glazing": {
+        "tint": "bronze",
+        "frost_tint": true
+       }
+      }
+     },
+     {
+      "id": "triple-sandalwood-2",
+      "line_ids": [
+       "g",
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "glazing": {}
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "warm",
+   "to": "start",
+   "tier": {
+    "id": "warm-start",
+    "name": "start",
+    "description": "Classic, white inside and out, double glass",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "warm-start-1",
+      "line_ids": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       "g",
+       "i"
+      ],
+      "overrides": {
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "warm-start-2",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": true
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "warm",
+   "to": "triple",
+   "tier": {
+    "id": "warm-triple",
+    "name": "triple",
+    "description": "Classic, white inside and out, triple glass",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "warm-triple-1",
+      "line_ids": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       "g",
+       "i"
+      ],
+      "overrides": {
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "warm-triple-2",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": true
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "warm",
+   "to": "sun",
+   "tier": {
+    "id": "warm-sun",
+    "name": "sun",
+    "description": "Classic, black inside and out, triple glass, sun-control coating",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "warm-sun-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g",
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "black",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "coating": "loe272"
+       }
+      }
+     },
+     {
+      "id": "warm-sun-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "coating": "loe272"
+       }
+      }
+     },
+     {
+      "id": "warm-sun-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "black",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": true,
+        "coating": "loe272"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "warm",
+   "to": "heritage",
+   "tier": {
+    "id": "warm-heritage",
+    "name": "heritage",
+    "description": "Heritage, sandstone outside, white inside, double glass, colonial grilles",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "warm-heritage-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "warm-heritage-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "warm-heritage-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": true
+       }
+      }
+     },
+     {
+      "id": "warm-heritage-4",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "warm",
+   "to": "max",
+   "tier": {
+    "id": "warm-max",
+    "name": "max",
+    "description": "Heritage Max, black outside, white inside, triple glass, divided lites",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "warm-max-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "warm-max-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "warm-max-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": true
+       }
+      }
+     },
+     {
+      "id": "warm-max-4",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "warm",
+   "to": "charcoal",
+   "tier": {
+    "id": "warm-charcoal",
+    "name": "charcoal",
+    "description": "Classic, charcoal outside, white inside, double glass, grey tint, colonial grilles",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "warm-charcoal-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "grey",
+        "frost_tint": true
+       }
+      }
+     },
+     {
+      "id": "warm-charcoal-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "grey",
+        "frost_tint": true
+       }
+      }
+     },
+     {
+      "id": "warm-charcoal-3",
+      "line_ids": [
+       "g"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "warm-charcoal-4",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": true
+       }
+      }
+     },
+     {
+      "id": "warm-charcoal-5",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "grey",
+        "frost_tint": true
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "warm",
+   "to": "sandalwood",
+   "tier": {
+    "id": "warm-sandalwood",
+    "name": "sandalwood",
+    "description": "Classic, sandalwood outside, white inside, triple glass, bronze tint",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "warm-sandalwood-1",
+      "line_ids": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tint": "bronze",
+        "frost_tint": true
+       }
+      }
+     },
+     {
+      "id": "warm-sandalwood-2",
+      "line_ids": [
+       "g"
+      ],
+      "overrides": {
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "warm-sandalwood-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": true
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "sun",
+   "to": "start",
+   "tier": {
+    "id": "sun-start",
+    "name": "start",
+    "description": "Classic, white inside and out, double glass",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "sun-start-1",
+      "line_ids": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       "g",
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "coating": "loe180"
+       }
+      }
+     },
+     {
+      "id": "sun-start-2",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {
+        "coating": "loe180"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "sun",
+   "to": "triple",
+   "tier": {
+    "id": "sun-triple",
+    "name": "triple",
+    "description": "Classic, white inside and out, triple glass",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "sun-triple-1",
+      "line_ids": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       "g",
+       "h",
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {
+        "coating": "loe180"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "sun",
+   "to": "warm",
+   "tier": {
+    "id": "sun-warm",
+    "name": "warm",
+    "description": "Classic, white inside and out, double glass, extra-warm coating",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "sun-warm-1",
+      "line_ids": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       "g",
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "coating": "loe180"
+       }
+      }
+     },
+     {
+      "id": "sun-warm-2",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": true,
+        "coating": "loe180"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "sun",
+   "to": "heritage",
+   "tier": {
+    "id": "sun-heritage",
+    "name": "heritage",
+    "description": "Heritage, sandstone outside, white inside, double glass, colonial grilles",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "sun-heritage-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "coating": "loe180"
+       }
+      }
+     },
+     {
+      "id": "sun-heritage-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "coating": "loe180"
+       }
+      }
+     },
+     {
+      "id": "sun-heritage-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "coating": "loe180"
+       }
+      }
+     },
+     {
+      "id": "sun-heritage-4",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "coating": "loe180"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "sun",
+   "to": "max",
+   "tier": {
+    "id": "sun-max",
+    "name": "max",
+    "description": "Heritage Max, black outside, white inside, triple glass, divided lites",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "sun-max-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g",
+       "h"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {
+        "coating": "loe180"
+       }
+      }
+     },
+     {
+      "id": "sun-max-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {
+        "coating": "loe180"
+       }
+      }
+     },
+     {
+      "id": "sun-max-3",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "glazing": {
+        "coating": "loe180"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "sun",
+   "to": "charcoal",
+   "tier": {
+    "id": "sun-charcoal",
+    "name": "charcoal",
+    "description": "Classic, charcoal outside, white inside, double glass, grey tint, colonial grilles",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "sun-charcoal-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "coating": "loe180",
+        "tint": "grey",
+        "frost_tint": true
+       }
+      }
+     },
+     {
+      "id": "sun-charcoal-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "coating": "loe180",
+        "tint": "grey",
+        "frost_tint": true
+       }
+      }
+     },
+     {
+      "id": "sun-charcoal-3",
+      "line_ids": [
+       "g"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "coating": "loe180"
+       }
+      }
+     },
+     {
+      "id": "sun-charcoal-4",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "coating": "loe180"
+       }
+      }
+     },
+     {
+      "id": "sun-charcoal-5",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "coating": "loe180",
+        "tint": "grey",
+        "frost_tint": true
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "sun",
+   "to": "sandalwood",
+   "tier": {
+    "id": "sun-sandalwood",
+    "name": "sandalwood",
+    "description": "Classic, sandalwood outside, white inside, triple glass, bronze tint",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "sun-sandalwood-1",
+      "line_ids": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "glazing": {
+        "coating": "loe180",
+        "tint": "bronze",
+        "frost_tint": true
+       }
+      }
+     },
+     {
+      "id": "sun-sandalwood-2",
+      "line_ids": [
+       "g",
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "glazing": {
+        "coating": "loe180"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "heritage",
+   "to": "start",
+   "tier": {
+    "id": "heritage-start",
+    "name": "start",
+    "description": "Classic, white inside and out, double glass",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "heritage-start-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g",
+       "h"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {}
+      }
+     },
+     {
+      "id": "heritage-start-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {}
+      }
+     },
+     {
+      "id": "heritage-start-3",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {}
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "heritage",
+   "to": "triple",
+   "tier": {
+    "id": "heritage-triple",
+    "name": "triple",
+    "description": "Classic, white inside and out, triple glass",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "heritage-triple-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "heritage-triple-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "heritage-triple-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {}
+      }
+     },
+     {
+      "id": "heritage-triple-4",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "heritage",
+   "to": "warm",
+   "tier": {
+    "id": "heritage-warm",
+    "name": "warm",
+    "description": "Classic, white inside and out, double glass, extra-warm coating",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "heritage-warm-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "heritage-warm-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "heritage-warm-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": true
+       }
+      }
+     },
+     {
+      "id": "heritage-warm-4",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "heritage",
+   "to": "sun",
+   "tier": {
+    "id": "heritage-sun",
+    "name": "sun",
+    "description": "Classic, black inside and out, triple glass, sun-control coating",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "heritage-sun-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "black",
+       "colour_int": "black",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "coating": "loe272"
+       }
+      }
+     },
+     {
+      "id": "heritage-sun-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "coating": "loe272"
+       }
+      }
+     },
+     {
+      "id": "heritage-sun-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "black",
+       "colour_int": "black",
+       "grilles": {},
+       "glazing": {
+        "coating": "loe272"
+       }
+      }
+     },
+     {
+      "id": "heritage-sun-4",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "black",
+       "colour_int": "black",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "coating": "loe272"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "heritage",
+   "to": "max",
+   "tier": {
+    "id": "heritage-max",
+    "name": "max",
+    "description": "Heritage Max, black outside, white inside, triple glass, divided lites",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "heritage-max-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "heritage-max-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "heritage-max-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {}
+      }
+     },
+     {
+      "id": "heritage-max-4",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "heritage",
+   "to": "charcoal",
+   "tier": {
+    "id": "heritage-charcoal",
+    "name": "charcoal",
+    "description": "Classic, charcoal outside, white inside, double glass, grey tint, colonial grilles",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "heritage-charcoal-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "i"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "glazing": {
+        "tint": "grey",
+        "frost_tint": true
+       }
+      }
+     },
+     {
+      "id": "heritage-charcoal-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "white",
+       "glazing": {
+        "tint": "grey",
+        "frost_tint": true
+       }
+      }
+     },
+     {
+      "id": "heritage-charcoal-3",
+      "line_ids": [
+       "g",
+       "h"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "glazing": {}
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "heritage",
+   "to": "sandalwood",
+   "tier": {
+    "id": "heritage-sandalwood",
+    "name": "sandalwood",
+    "description": "Classic, sandalwood outside, white inside, triple glass, bronze tint",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "heritage-sandalwood-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tint": "bronze",
+        "frost_tint": true
+       }
+      }
+     },
+     {
+      "id": "heritage-sandalwood-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tint": "bronze",
+        "frost_tint": true
+       }
+      }
+     },
+     {
+      "id": "heritage-sandalwood-3",
+      "line_ids": [
+       "g"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "heritage-sandalwood-4",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {}
+      }
+     },
+     {
+      "id": "heritage-sandalwood-5",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tint": "bronze",
+        "frost_tint": true
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "max",
+   "to": "start",
+   "tier": {
+    "id": "max-start",
+    "name": "start",
+    "description": "Classic, white inside and out, double glass",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "max-start-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "max-start-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "max-start-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {}
+      }
+     },
+     {
+      "id": "max-start-4",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "max",
+   "to": "triple",
+   "tier": {
+    "id": "max-triple",
+    "name": "triple",
+    "description": "Classic, white inside and out, triple glass",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "max-triple-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g",
+       "h"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {}
+      }
+     },
+     {
+      "id": "max-triple-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {}
+      }
+     },
+     {
+      "id": "max-triple-3",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {}
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "max",
+   "to": "warm",
+   "tier": {
+    "id": "max-warm",
+    "name": "warm",
+    "description": "Classic, white inside and out, double glass, extra-warm coating",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "max-warm-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "max-warm-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "max-warm-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": true
+       }
+      }
+     },
+     {
+      "id": "max-warm-4",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "max",
+   "to": "sun",
+   "tier": {
+    "id": "max-sun",
+    "name": "sun",
+    "description": "Classic, black inside and out, triple glass, sun-control coating",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "max-sun-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g",
+       "h"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "black",
+       "colour_int": "black",
+       "grilles": {},
+       "glazing": {
+        "coating": "loe272"
+       }
+      }
+     },
+     {
+      "id": "max-sun-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "grilles": {},
+       "glazing": {
+        "coating": "loe272"
+       }
+      }
+     },
+     {
+      "id": "max-sun-3",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "black",
+       "colour_int": "black",
+       "glazing": {
+        "coating": "loe272"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "max",
+   "to": "heritage",
+   "tier": {
+    "id": "max-heritage",
+    "name": "heritage",
+    "description": "Heritage, sandstone outside, white inside, double glass, colonial grilles",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "max-heritage-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "g"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "max-heritage-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "max-heritage-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {}
+      }
+     },
+     {
+      "id": "max-heritage-4",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "max",
+   "to": "charcoal",
+   "tier": {
+    "id": "max-charcoal",
+    "name": "charcoal",
+    "description": "Classic, charcoal outside, white inside, double glass, grey tint, colonial grilles",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "max-charcoal-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "grey",
+        "frost_tint": true
+       }
+      }
+     },
+     {
+      "id": "max-charcoal-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "grey",
+        "frost_tint": true
+       }
+      }
+     },
+     {
+      "id": "max-charcoal-3",
+      "line_ids": [
+       "g"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "max-charcoal-4",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {}
+      }
+     },
+     {
+      "id": "max-charcoal-5",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "grey",
+        "frost_tint": true
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "max",
+   "to": "sandalwood",
+   "tier": {
+    "id": "max-sandalwood",
+    "name": "sandalwood",
+    "description": "Classic, sandalwood outside, white inside, triple glass, bronze tint",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "max-sandalwood-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "tint": "bronze",
+        "frost_tint": true
+       }
+      }
+     },
+     {
+      "id": "max-sandalwood-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "tint": "bronze",
+        "frost_tint": true
+       }
+      }
+     },
+     {
+      "id": "max-sandalwood-3",
+      "line_ids": [
+       "g",
+       "h"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {}
+      }
+     },
+     {
+      "id": "max-sandalwood-4",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "glazing": {
+        "tint": "bronze",
+        "frost_tint": true
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "charcoal",
+   "to": "start",
+   "tier": {
+    "id": "charcoal-start",
+    "name": "start",
+    "description": "Classic, white inside and out, double glass",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "charcoal-start-1",
+      "line_ids": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     },
+     {
+      "id": "charcoal-start-2",
+      "line_ids": [
+       "g",
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {}
+      }
+     },
+     {
+      "id": "charcoal-start-3",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "charcoal",
+   "to": "triple",
+   "tier": {
+    "id": "charcoal-triple",
+    "name": "triple",
+    "description": "Classic, white inside and out, triple glass",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "charcoal-triple-1",
+      "line_ids": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     },
+     {
+      "id": "charcoal-triple-2",
+      "line_ids": [
+       "g"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "charcoal-triple-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {}
+      }
+     },
+     {
+      "id": "charcoal-triple-4",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "charcoal",
+   "to": "warm",
+   "tier": {
+    "id": "charcoal-warm",
+    "name": "warm",
+    "description": "Classic, white inside and out, double glass, extra-warm coating",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "charcoal-warm-1",
+      "line_ids": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     },
+     {
+      "id": "charcoal-warm-2",
+      "line_ids": [
+       "g"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "charcoal-warm-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": true
+       }
+      }
+     },
+     {
+      "id": "charcoal-warm-4",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "charcoal",
+   "to": "sun",
+   "tier": {
+    "id": "charcoal-sun",
+    "name": "sun",
+    "description": "Classic, black inside and out, triple glass, sun-control coating",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "charcoal-sun-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "black",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "coating": "loe272",
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     },
+     {
+      "id": "charcoal-sun-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "coating": "loe272",
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     },
+     {
+      "id": "charcoal-sun-3",
+      "line_ids": [
+       "g"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "black",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "coating": "loe272"
+       }
+      }
+     },
+     {
+      "id": "charcoal-sun-4",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "black",
+       "grilles": {},
+       "glazing": {
+        "coating": "loe272"
+       }
+      }
+     },
+     {
+      "id": "charcoal-sun-5",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "black",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "coating": "loe272",
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "charcoal",
+   "to": "heritage",
+   "tier": {
+    "id": "charcoal-heritage",
+    "name": "heritage",
+    "description": "Heritage, sandstone outside, white inside, double glass, colonial grilles",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "charcoal-heritage-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "i"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "glazing": {
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     },
+     {
+      "id": "charcoal-heritage-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "glazing": {
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     },
+     {
+      "id": "charcoal-heritage-3",
+      "line_ids": [
+       "g",
+       "h"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "glazing": {}
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "charcoal",
+   "to": "max",
+   "tier": {
+    "id": "charcoal-max",
+    "name": "max",
+    "description": "Heritage Max, black outside, white inside, triple glass, divided lites",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "charcoal-max-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     },
+     {
+      "id": "charcoal-max-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     },
+     {
+      "id": "charcoal-max-3",
+      "line_ids": [
+       "g"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "charcoal-max-4",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {}
+      }
+     },
+     {
+      "id": "charcoal-max-5",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "charcoal",
+   "to": "sandalwood",
+   "tier": {
+    "id": "charcoal-sandalwood",
+    "name": "sandalwood",
+    "description": "Classic, sandalwood outside, white inside, triple glass, bronze tint",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "charcoal-sandalwood-1",
+      "line_ids": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tint": "bronze"
+       }
+      }
+     },
+     {
+      "id": "charcoal-sandalwood-2",
+      "line_ids": [
+       "g"
+      ],
+      "overrides": {
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "charcoal-sandalwood-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {}
+      }
+     },
+     {
+      "id": "charcoal-sandalwood-4",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tint": "bronze"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "sandalwood",
+   "to": "start",
+   "tier": {
+    "id": "sandalwood-start",
+    "name": "start",
+    "description": "Classic, white inside and out, double glass",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "sandalwood-start-1",
+      "line_ids": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     },
+     {
+      "id": "sandalwood-start-2",
+      "line_ids": [
+       "g"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "sandalwood-start-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {}
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "sandalwood",
+   "to": "triple",
+   "tier": {
+    "id": "sandalwood-triple",
+    "name": "triple",
+    "description": "Classic, white inside and out, triple glass",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "sandalwood-triple-1",
+      "line_ids": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     },
+     {
+      "id": "sandalwood-triple-2",
+      "line_ids": [
+       "g",
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {}
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "sandalwood",
+   "to": "warm",
+   "tier": {
+    "id": "sandalwood-warm",
+    "name": "warm",
+    "description": "Classic, white inside and out, double glass, extra-warm coating",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "sandalwood-warm-1",
+      "line_ids": [
+       "a",
+       "b",
+       "c",
+       "d",
+       "e",
+       "f",
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     },
+     {
+      "id": "sandalwood-warm-2",
+      "line_ids": [
+       "g"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "sandalwood-warm-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": true
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "sandalwood",
+   "to": "sun",
+   "tier": {
+    "id": "sandalwood-sun",
+    "name": "sun",
+    "description": "Classic, black inside and out, triple glass, sun-control coating",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "sandalwood-sun-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f",
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "black",
+       "glazing": {
+        "coating": "loe272",
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     },
+     {
+      "id": "sandalwood-sun-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "white",
+       "glazing": {
+        "coating": "loe272",
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     },
+     {
+      "id": "sandalwood-sun-3",
+      "line_ids": [
+       "g",
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "black",
+       "glazing": {
+        "coating": "loe272"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "sandalwood",
+   "to": "heritage",
+   "tier": {
+    "id": "sandalwood-heritage",
+    "name": "heritage",
+    "description": "Heritage, sandstone outside, white inside, double glass, colonial grilles",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "sandalwood-heritage-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     },
+     {
+      "id": "sandalwood-heritage-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     },
+     {
+      "id": "sandalwood-heritage-3",
+      "line_ids": [
+       "g"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "sandalwood-heritage-4",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {}
+      }
+     },
+     {
+      "id": "sandalwood-heritage-5",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "sandalwood",
+   "to": "max",
+   "tier": {
+    "id": "sandalwood-max",
+    "name": "max",
+    "description": "Heritage Max, black outside, white inside, triple glass, divided lites",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "sandalwood-max-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     },
+     {
+      "id": "sandalwood-max-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     },
+     {
+      "id": "sandalwood-max-3",
+      "line_ids": [
+       "g",
+       "h"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {}
+      }
+     },
+     {
+      "id": "sandalwood-max-4",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "glazing": {
+        "tint": "",
+        "frost_tint": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "from": "sandalwood",
+   "to": "charcoal",
+   "tier": {
+    "id": "sandalwood-charcoal",
+    "name": "charcoal",
+    "description": "Classic, charcoal outside, white inside, double glass, grey tint, colonial grilles",
+    "window_overrides": {
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "sandalwood-charcoal-1",
+      "line_ids": [
+       "a",
+       "b",
+       "e",
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "grey"
+       }
+      }
+     },
+     {
+      "id": "sandalwood-charcoal-2",
+      "line_ids": [
+       "c",
+       "d"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "grey"
+       }
+      }
+     },
+     {
+      "id": "sandalwood-charcoal-3",
+      "line_ids": [
+       "g"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "sandalwood-charcoal-4",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {}
+      }
+     },
+     {
+      "id": "sandalwood-charcoal-5",
+      "line_ids": [
+       "i"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "grey"
+       }
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "grids": [
+  {
+   "series": "classic",
+   "op": "fixed",
+   "w": 24,
+   "h": 36,
+   "across": 2,
+   "down": 2,
+   "squares": 4
+  },
+  {
+   "series": "classic",
+   "op": "fixed",
+   "w": 30,
+   "h": 48,
+   "across": 2,
+   "down": 3,
+   "squares": 6
+  },
+  {
+   "series": "classic",
+   "op": "fixed",
+   "w": 47.5,
+   "h": 59.25,
+   "across": 4,
+   "down": 4,
+   "squares": 16
+  },
+  {
+   "series": "classic",
+   "op": "fixed",
+   "w": 36,
+   "h": 20,
+   "across": 3,
+   "down": 2,
+   "squares": 6
+  },
+  {
+   "series": "classic",
+   "op": "fixed",
+   "w": 72,
+   "h": 60,
+   "across": 6,
+   "down": 4,
+   "squares": 24
+  },
+  {
+   "series": "classic",
+   "op": "fixed",
+   "w": 14,
+   "h": 13,
+   "across": 1,
+   "down": 1,
+   "squares": 1
+  },
+  {
+   "series": "classic",
+   "op": "casement",
+   "w": 24,
+   "h": 36,
+   "across": 2,
+   "down": 2,
+   "squares": 4
+  },
+  {
+   "series": "classic",
+   "op": "casement",
+   "w": 30,
+   "h": 48,
+   "across": 2,
+   "down": 3,
+   "squares": 6
+  },
+  {
+   "series": "classic",
+   "op": "casement",
+   "w": 47.5,
+   "h": 59.25,
+   "across": 3,
+   "down": 4,
+   "squares": 12
+  },
+  {
+   "series": "classic",
+   "op": "casement",
+   "w": 36,
+   "h": 20,
+   "across": 2,
+   "down": 1,
+   "squares": 2
+  },
+  {
+   "series": "classic",
+   "op": "casement",
+   "w": 72,
+   "h": 60,
+   "across": 6,
+   "down": 4,
+   "squares": 24
+  },
+  {
+   "series": "classic",
+   "op": "casement",
+   "w": 14,
+   "h": 13,
+   "across": 1,
+   "down": 1,
+   "squares": 1
+  },
+  {
+   "series": "classic",
+   "op": "awning",
+   "w": 24,
+   "h": 36,
+   "across": 2,
+   "down": 2,
+   "squares": 4
+  },
+  {
+   "series": "classic",
+   "op": "awning",
+   "w": 30,
+   "h": 48,
+   "across": 2,
+   "down": 3,
+   "squares": 6
+  },
+  {
+   "series": "classic",
+   "op": "awning",
+   "w": 47.5,
+   "h": 59.25,
+   "across": 3,
+   "down": 4,
+   "squares": 12
+  },
+  {
+   "series": "classic",
+   "op": "awning",
+   "w": 36,
+   "h": 20,
+   "across": 2,
+   "down": 1,
+   "squares": 2
+  },
+  {
+   "series": "classic",
+   "op": "awning",
+   "w": 72,
+   "h": 60,
+   "across": 6,
+   "down": 4,
+   "squares": 24
+  },
+  {
+   "series": "classic",
+   "op": "awning",
+   "w": 14,
+   "h": 13,
+   "across": 1,
+   "down": 1,
+   "squares": 1
+  },
+  {
+   "series": "classic",
+   "op": "single_slider",
+   "w": 24,
+   "h": 36,
+   "across": 2,
+   "down": 2,
+   "squares": 4
+  },
+  {
+   "series": "classic",
+   "op": "single_slider",
+   "w": 30,
+   "h": 48,
+   "across": 2,
+   "down": 3,
+   "squares": 6
+  },
+  {
+   "series": "classic",
+   "op": "single_slider",
+   "w": 47.5,
+   "h": 59.25,
+   "across": 4,
+   "down": 4,
+   "squares": 16
+  },
+  {
+   "series": "classic",
+   "op": "single_slider",
+   "w": 36,
+   "h": 20,
+   "across": 2,
+   "down": 1,
+   "squares": 2
+  },
+  {
+   "series": "classic",
+   "op": "single_slider",
+   "w": 72,
+   "h": 60,
+   "across": 6,
+   "down": 4,
+   "squares": 24
+  },
+  {
+   "series": "classic",
+   "op": "single_slider",
+   "w": 14,
+   "h": 13,
+   "across": 2,
+   "down": 1,
+   "squares": 2
+  },
+  {
+   "series": "classic",
+   "op": "single_hung",
+   "w": 24,
+   "h": 36,
+   "across": 2,
+   "down": 2,
+   "squares": 4
+  },
+  {
+   "series": "classic",
+   "op": "single_hung",
+   "w": 30,
+   "h": 48,
+   "across": 2,
+   "down": 4,
+   "squares": 8
+  },
+  {
+   "series": "classic",
+   "op": "single_hung",
+   "w": 47.5,
+   "h": 59.25,
+   "across": 3,
+   "down": 4,
+   "squares": 12
+  },
+  {
+   "series": "classic",
+   "op": "single_hung",
+   "w": 36,
+   "h": 20,
+   "across": 2,
+   "down": 2,
+   "squares": 4
+  },
+  {
+   "series": "classic",
+   "op": "single_hung",
+   "w": 72,
+   "h": 60,
+   "across": 6,
+   "down": 4,
+   "squares": 24
+  },
+  {
+   "series": "classic",
+   "op": "single_hung",
+   "w": 14,
+   "h": 13,
+   "across": 1,
+   "down": 2,
+   "squares": 2
+  },
+  {
+   "series": "heritage",
+   "op": "fixed",
+   "w": 24,
+   "h": 36,
+   "across": 2,
+   "down": 2,
+   "squares": 4
+  },
+  {
+   "series": "heritage",
+   "op": "fixed",
+   "w": 30,
+   "h": 48,
+   "across": 2,
+   "down": 3,
+   "squares": 6
+  },
+  {
+   "series": "heritage",
+   "op": "fixed",
+   "w": 47.5,
+   "h": 59.25,
+   "across": 4,
+   "down": 4,
+   "squares": 16
+  },
+  {
+   "series": "heritage",
+   "op": "fixed",
+   "w": 36,
+   "h": 20,
+   "across": 3,
+   "down": 2,
+   "squares": 6
+  },
+  {
+   "series": "heritage",
+   "op": "fixed",
+   "w": 72,
+   "h": 60,
+   "across": 6,
+   "down": 4,
+   "squares": 24
+  },
+  {
+   "series": "heritage",
+   "op": "fixed",
+   "w": 14,
+   "h": 13,
+   "across": 1,
+   "down": 1,
+   "squares": 1
+  },
+  {
+   "series": "heritage",
+   "op": "casement",
+   "w": 24,
+   "h": 36,
+   "across": 2,
+   "down": 2,
+   "squares": 4
+  },
+  {
+   "series": "heritage",
+   "op": "casement",
+   "w": 30,
+   "h": 48,
+   "across": 2,
+   "down": 3,
+   "squares": 6
+  },
+  {
+   "series": "heritage",
+   "op": "casement",
+   "w": 47.5,
+   "h": 59.25,
+   "across": 3,
+   "down": 4,
+   "squares": 12
+  },
+  {
+   "series": "heritage",
+   "op": "casement",
+   "w": 36,
+   "h": 20,
+   "across": 2,
+   "down": 1,
+   "squares": 2
+  },
+  {
+   "series": "heritage",
+   "op": "casement",
+   "w": 72,
+   "h": 60,
+   "across": 5,
+   "down": 4,
+   "squares": 20
+  },
+  {
+   "series": "heritage",
+   "op": "casement",
+   "w": 14,
+   "h": 13,
+   "across": 1,
+   "down": 1,
+   "squares": 1
+  },
+  {
+   "series": "heritage",
+   "op": "awning",
+   "w": 24,
+   "h": 36,
+   "across": 2,
+   "down": 2,
+   "squares": 4
+  },
+  {
+   "series": "heritage",
+   "op": "awning",
+   "w": 30,
+   "h": 48,
+   "across": 2,
+   "down": 3,
+   "squares": 6
+  },
+  {
+   "series": "heritage",
+   "op": "awning",
+   "w": 47.5,
+   "h": 59.25,
+   "across": 3,
+   "down": 4,
+   "squares": 12
+  },
+  {
+   "series": "heritage",
+   "op": "awning",
+   "w": 36,
+   "h": 20,
+   "across": 2,
+   "down": 1,
+   "squares": 2
+  },
+  {
+   "series": "heritage",
+   "op": "awning",
+   "w": 72,
+   "h": 60,
+   "across": 5,
+   "down": 4,
+   "squares": 20
+  },
+  {
+   "series": "heritage",
+   "op": "awning",
+   "w": 14,
+   "h": 13,
+   "across": 1,
+   "down": 1,
+   "squares": 1
+  },
+  {
+   "series": "heritage",
+   "op": "single_slider",
+   "w": 24,
+   "h": 36,
+   "across": 2,
+   "down": 2,
+   "squares": 4
+  },
+  {
+   "series": "heritage",
+   "op": "single_slider",
+   "w": 30,
+   "h": 48,
+   "across": 2,
+   "down": 3,
+   "squares": 6
+  },
+  {
+   "series": "heritage",
+   "op": "single_slider",
+   "w": 47.5,
+   "h": 59.25,
+   "across": 4,
+   "down": 4,
+   "squares": 16
+  },
+  {
+   "series": "heritage",
+   "op": "single_slider",
+   "w": 36,
+   "h": 20,
+   "across": 2,
+   "down": 1,
+   "squares": 2
+  },
+  {
+   "series": "heritage",
+   "op": "single_slider",
+   "w": 72,
+   "h": 60,
+   "across": 6,
+   "down": 4,
+   "squares": 24
+  },
+  {
+   "series": "heritage",
+   "op": "single_slider",
+   "w": 14,
+   "h": 13,
+   "across": 2,
+   "down": 1,
+   "squares": 2
+  },
+  {
+   "series": "heritage",
+   "op": "single_hung",
+   "w": 24,
+   "h": 36,
+   "across": 2,
+   "down": 2,
+   "squares": 4
+  },
+  {
+   "series": "heritage",
+   "op": "single_hung",
+   "w": 30,
+   "h": 48,
+   "across": 2,
+   "down": 4,
+   "squares": 8
+  },
+  {
+   "series": "heritage",
+   "op": "single_hung",
+   "w": 47.5,
+   "h": 59.25,
+   "across": 3,
+   "down": 4,
+   "squares": 12
+  },
+  {
+   "series": "heritage",
+   "op": "single_hung",
+   "w": 36,
+   "h": 20,
+   "across": 2,
+   "down": 2,
+   "squares": 4
+  },
+  {
+   "series": "heritage",
+   "op": "single_hung",
+   "w": 72,
+   "h": 60,
+   "across": 6,
+   "down": 4,
+   "squares": 24
+  },
+  {
+   "series": "heritage",
+   "op": "single_hung",
+   "w": 14,
+   "h": 13,
+   "across": 1,
+   "down": 2,
+   "squares": 2
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "fixed",
+   "w": 24,
+   "h": 36,
+   "across": 2,
+   "down": 2,
+   "squares": 4
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "fixed",
+   "w": 30,
+   "h": 48,
+   "across": 2,
+   "down": 3,
+   "squares": 6
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "fixed",
+   "w": 47.5,
+   "h": 59.25,
+   "across": 4,
+   "down": 4,
+   "squares": 16
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "fixed",
+   "w": 36,
+   "h": 20,
+   "across": 3,
+   "down": 2,
+   "squares": 6
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "fixed",
+   "w": 72,
+   "h": 60,
+   "across": 6,
+   "down": 4,
+   "squares": 24
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "fixed",
+   "w": 14,
+   "h": 13,
+   "across": 1,
+   "down": 1,
+   "squares": 1
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "casement",
+   "w": 24,
+   "h": 36,
+   "across": 2,
+   "down": 2,
+   "squares": 4
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "casement",
+   "w": 30,
+   "h": 48,
+   "across": 2,
+   "down": 3,
+   "squares": 6
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "casement",
+   "w": 47.5,
+   "h": 59.25,
+   "across": 4,
+   "down": 4,
+   "squares": 16
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "casement",
+   "w": 36,
+   "h": 20,
+   "across": 3,
+   "down": 2,
+   "squares": 6
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "casement",
+   "w": 72,
+   "h": 60,
+   "across": 6,
+   "down": 4,
+   "squares": 24
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "casement",
+   "w": 14,
+   "h": 13,
+   "across": 1,
+   "down": 1,
+   "squares": 1
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "awning",
+   "w": 24,
+   "h": 36,
+   "across": 2,
+   "down": 2,
+   "squares": 4
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "awning",
+   "w": 30,
+   "h": 48,
+   "across": 2,
+   "down": 3,
+   "squares": 6
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "awning",
+   "w": 47.5,
+   "h": 59.25,
+   "across": 4,
+   "down": 4,
+   "squares": 16
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "awning",
+   "w": 36,
+   "h": 20,
+   "across": 3,
+   "down": 2,
+   "squares": 6
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "awning",
+   "w": 72,
+   "h": 60,
+   "across": 6,
+   "down": 4,
+   "squares": 24
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "awning",
+   "w": 14,
+   "h": 13,
+   "across": 1,
+   "down": 1,
+   "squares": 1
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "single_slider",
+   "w": 24,
+   "h": 36,
+   "across": 2,
+   "down": 2,
+   "squares": 4
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "single_slider",
+   "w": 30,
+   "h": 48,
+   "across": 2,
+   "down": 3,
+   "squares": 6
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "single_slider",
+   "w": 47.5,
+   "h": 59.25,
+   "across": 4,
+   "down": 4,
+   "squares": 16
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "single_slider",
+   "w": 36,
+   "h": 20,
+   "across": 2,
+   "down": 1,
+   "squares": 2
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "single_slider",
+   "w": 72,
+   "h": 60,
+   "across": 6,
+   "down": 4,
+   "squares": 24
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "single_slider",
+   "w": 14,
+   "h": 13,
+   "across": 2,
+   "down": 1,
+   "squares": 2
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "single_hung",
+   "w": 24,
+   "h": 36,
+   "across": 2,
+   "down": 2,
+   "squares": 4
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "single_hung",
+   "w": 30,
+   "h": 48,
+   "across": 2,
+   "down": 4,
+   "squares": 8
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "single_hung",
+   "w": 47.5,
+   "h": 59.25,
+   "across": 3,
+   "down": 4,
+   "squares": 12
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "single_hung",
+   "w": 36,
+   "h": 20,
+   "across": 2,
+   "down": 2,
+   "squares": 4
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "single_hung",
+   "w": 72,
+   "h": 60,
+   "across": 6,
+   "down": 4,
+   "squares": 24
+  },
+  {
+   "series": "heritage_maximum",
+   "op": "single_hung",
+   "w": 14,
+   "h": 13,
+   "across": 1,
+   "down": 2,
+   "squares": 2
+  }
+ ]
+}

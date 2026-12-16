@@ -2,7 +2,7 @@ import { DoorGeometryDrawing } from "@/components/DoorDrawing";
 import { doorCardHeading } from "@/components/estimate/DoorOpeningCard";
 import type { DoorOptionOpening, DoorOptions, TierSummary } from "@/lib/api";
 
-type OptionTier = Pick<TierSummary, "id" | "name" | "description" | "subtotal" | "hst" | "total"> & { error?: string };
+type OptionTier = Pick<TierSummary, "id" | "name" | "description" | "subtotal" | "hst" | "total"> & { error?: string; customer_note?: string };
 
 /** The doors only one option has (what the customer is choosing between), for each door option. */
 export function doorOptionCards(doorOptions: DoorOptions, tiers: OptionTier[]) {
@@ -85,7 +85,7 @@ export function OptionsPricingTable({ tiers, taxLabel, money, quotedId, differen
       <tbody>
         {rows.map((tier) => (
           <tr key={tier.id}>
-            <td data-label="Option"><strong>{tier.name}</strong>{tier.description ? <> — {tier.description}</> : null}{quotedId === tier.id ? <span className="block text-xs text-slate-500">Main price</span> : null}<OptionDifferences lines={differences?.[tier.id]} /></td>
+            <td data-label="Option"><strong>{tier.name}</strong>{tier.description ? <> — {tier.description}</> : null}{quotedId === tier.id ? <span className="block text-xs text-slate-500">Main price</span> : null}<OptionDifferences lines={[...(tier.customer_note ? [tier.customer_note] : []), ...(differences?.[tier.id] ?? [])]} /></td>
             <td data-label="Subtotal" className="text-right">{money(tier.subtotal)}</td>
             <td data-label={taxLabel} className="text-right">{money(tier.hst)}</td>
             <td data-label="Total" className="text-right font-semibold">{money(tier.total)}</td>

@@ -282,7 +282,8 @@ def catalog_payload() -> dict[str, Any]:
     }
 
 
-COLOUR_OPTIONS = ["white", "black", "dark bronze", "charcoal", "sandstone"]
+# Sandalwood is made in the Classic series only; the engine refuses it elsewhere.
+COLOUR_OPTIONS = ["white", "black", "dark bronze", "charcoal", "sandstone", "sandalwood"]
 
 
 def _colour_payload(windows: dict) -> dict[str, Any]:
@@ -329,11 +330,17 @@ def check_line(line: dict[str, Any], cfg: dict[str, Any] | None = None) -> tuple
     Used to test a product change line by line before it is applied, so one
     window that can't take an upgrade doesn't fail the whole estimate option.
     """
+    error, messages = line_messages(line, cfg)
+    return error, frozenset(str(m) for m in messages if not isinstance(m, Advisory))
+
+
+def line_messages(line: dict[str, Any], cfg: dict[str, Any] | None = None) -> tuple[str | None, list[str]]:
+    """One line's hard error, if any, and every warning it carries (an Advisory doesn't hold up finalizing)."""
     try:
         result = _price_quote({"defaults": {}, "lines": [line]}, cfg or load_config())
     except (CatalogError, KeyError, TypeError, ValueError) as exc:
-        return str(exc).strip("'\"") or type(exc).__name__, frozenset()
-    return None, frozenset(str(m) for m in result.get("warnings", []) if not isinstance(m, Advisory))
+        return str(exc).strip("'\"") or type(exc).__name__, []
+    return None, list(result.get("warnings", []))
 
 
 def catalog_cost(spec: dict[str, Any]) -> float:

@@ -1,0 +1,981 @@
+"use client";
+
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react";
+import WindowUnitDrawing from "@/components/WindowUnitDrawing";
+import { money } from "@/components/configurator/parts";
+import { isDoorOption, tierIsAsQuoted } from "@/components/estimate/OptionTiersCard";
+import { GoodToKnow, Icon, type IconName, Note, Pill, pickClass, Segments, Step, Swatch } from "@/components/walkthrough/controls";
+import { GlassCutaway } from "@/components/walkthrough/Cutaways";
+import DesignerShell, { ChoiceCard, difference, Part } from "@/components/walkthrough/DesignerShell";
+import WindowStage, { frameMarks, GLASS_VIEWS, isGlassView, type StageView } from "@/components/walkthrough/WindowStage";
+import {
+  BREAK_NOTES, COAT_NOTES, Counter, FrameTable, GlassBars, GOOD_TO_KNOW, NumberedList, SectionIcon, SizeBox, TextBox, TINT_NOTES, TypeIcon,
+} from "@/components/walkthrough/windowParts";
+import MeasureHelp from "@/components/windowDesigner/MeasureHelp";
+import {
+  coatsFor, colourOf, coloursFor, frameOf, glassOf, insidesFor, OLD_GLASS, PANES, type Safety, SAFETY, SIDES, TINTS, typeOf, type VinylType, type Wall, WALLS,
+} from "@/components/windowDesigner/windowOptions";
+import { layersOf } from "@/components/windowDesigner/windowSections";
+import {
+  appendCustomerEstimateLines, compareWindows, type CustomerEstimate, type EstimateTier, fetchCustomerEstimate, fetchQuoteCatalog, isLockedStatus,
+  priceCustomerEstimate, type QuoteCatalog, updateCustomerEstimate, type WindowComparison,
+} from "@/lib/api";
+import { freshOptionNames, optionName } from "@/lib/doorWalkthrough";
+import { jambDepthOptions } from "@/lib/productOptions";
+import { estimateToDraft, newEstimateLineId } from "@/lib/quoteHandoff";
+import type { LayoutNode } from "@/lib/windowLayout";
+import {
+  countWindows, designFor, exceptionsTo, inRange, lineFor, type Look, LOOK_FRAMES, LOOK_GRILLES, type LookFrame, lookLine, lookNotes, newWindow, optionLine, optionLineWith, rangeText,
+  settleLook, type SizeRange, sizeRange, sizeText, specFor, START_LOOK, START_TRIM, START_WALL, THREE_WAYS, tierBetween, walkAssumptions, type WalkTrim, type WalkWindow, websiteDesign,
+} from "@/lib/windowWalkthrough";
+
+/**
+ * Design the house's windows with the customer: the website's 3D window designer, with the exact price on it. The
+ * window fills one side with the rooms under it, and the other side asks one thing at a time (the approved mockup:
+ * docs/mockups/mockup-windows.webp). Each window has its room, style and size; one look (frame, colour, glass, grilles)
+ * goes on them all, and beside every choice is what it would add to this house, priced as the estimate will price it.
+ * The looks the customer likes become the estimate's options.
+ */
+
+type SavedLook = { id: string; look: Look };
+type Phase = "design" | "check";
+type Kept = { look: Look; windows: WalkWindow[]; active: string; trim: WalkTrim; wall: Wall; saved: SavedLook[]; editing: string | null; phase: Phase; toMeasure: boolean; prices: boolean; step?: string; seen?: string[] };
+type Answer = { data?: WindowComparison; error?: string };
+
+type StepId = "windows" | "frame" | "colour" | "glass" | "grilles" | "house" | "price";
+const STEPS: Array<{ id: StepId; name: string }> = [
+  { id: "windows", name: "Windows" }, { id: "frame", name: "Frame" }, { id: "colour", name: "Colour" }, { id: "glass", name: "Glass" },
+  { id: "grilles", name: "Grilles" }, { id: "house", name: "House" }, { id: "price", name: "Your windows" },
+];
+const GRILLE_LINES: Record<Look["grille"], string> = { none: "The clearest view", grid: "Flat bars sealed between the panes", bars: "Raised bars, like an old wood window" };
+/** A hint of each wall; the picture shows the real one. */
+const WALL_LOOK: Record<Wall, CSSProperties> = {
+  brick: { background: "repeating-linear-gradient(0deg, #d8cfc4 0 1px, transparent 1px 9px), repeating-linear-gradient(90deg, #d8cfc4 0 1px, transparent 1px 16px), #9a5a45" },
+  stone: { background: "repeating-linear-gradient(0deg, #8d857a 0 1px, transparent 1px 12px), repeating-linear-gradient(90deg, #8d857a 0 1px, transparent 1px 22px), #bdb3a4" },
+  stucco: { background: "#f1efe9" },
+  dark: { background: "repeating-linear-gradient(0deg, #23292e 0 1px, transparent 1px 9px), #3c444a" },
+};
+
+const FIRST_ID = "w1";
+const TYPES: VinylType[] = ["picture", "casement", "twin", "three", "awning", "over", "slider", "hung"];
+const ROOMS = ["Living room", "Kitchen", "Dining room", "Primary bedroom", "Bedroom 2", "Bedroom 3", "Bathroom", "Family room", "Office", "Stairs", "Basement"];
+const WET_OR_STAIRS = /bath|shower|tub|ensuite|stair|landing|door|entry/i;
+
+const keptKey = (projectId: string) => `window-walkthrough:${projectId}`;
+
+function readKept(projectId: string): Kept | null {
+  try {
+    const kept = JSON.parse(window.sessionStorage.getItem(keptKey(projectId)) || "null") as Kept | null;
+    if (!kept?.look || !kept.windows?.length || !Array.isArray(kept.saved)) return null;
+    const known = [kept.look, ...kept.saved.map((option) => option.look)].every((look) => LOOK_FRAMES.includes(look.frame)) && kept.windows.every((win) => TYPES.includes(win.type));
+    return known ? kept : null;
+  } catch {
+    return null;
+  }
+}
+
+const sameLook = (a: Look, b: Look) => JSON.stringify(settleLook(a)) === JSON.stringify(settleLook(b));
+const energyText = (text?: string) => (text || "").replace(/ - /g, " · ");
+
+/** The first usual room that has no window yet, here or on the estimate. */
+function freeRoom(taken: Array<{ location: string }>): string {
+  const names = new Set(taken.map((item) => item.location.trim().toLowerCase()));
+  return ROOMS.find((room) => !names.has(room.toLowerCase())) || "Window";
+}
+/** An option that changes every window on the estimate, so also the ones added later. */
+const changesEvery = (tier: EstimateTier) => !tierIsAsQuoted({ ...tier, line_groups: [], door_ids: undefined });
+/** Still the window the page opened on. */
+const untouched = (win: WalkWindow) => { const { id, location } = win; return JSON.stringify(win) === JSON.stringify(newWindow(id, "three", location)); };
+
+/** The size a window has in another style: one nobody has typed yet follows the style; a real one stays. */
+function sizeFor(win: WalkWindow, type: VinylType) {
+  const [w, h] = typeOf(win.type).start;
+  const start = typeOf(type).start;
+  return win.w === w && win.h === h ? { w: start[0], h: start[1] } : { w: win.w, h: win.h };
+}
+
+/** A room's name inside a sentence: "the living room", but "Bedroom 2" and "Emma's room". */
+const roomName = (name: string) => (ROOMS.includes(name) && !/\d/.test(name) ? `the ${name.toLowerCase()}` : name);
+
+/** The nearest size the style is made in, to the quarter inch. */
+function nearest(range: SizeRange, win: Pick<WalkWindow, "w" | "h">) {
+  const into = (value: number, low: number, high: number) => (value < low ? Math.ceil(low * 4) / 4 : value > high ? Math.floor(high * 4) / 4 : value);
+  return { w: into(win.w, range.minW, range.maxW), h: into(win.h, range.minH, range.maxH) };
+}
+
+export default function WindowWalkthrough({ projectId, start }: { projectId: string; start?: string }) {
+  const [catalog, setCatalog] = useState<QuoteCatalog | null>(null);
+  const [project, setProject] = useState<CustomerEstimate | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [restored, setRestored] = useState(false);
+
+  const [look, setLook] = useState<Look>(START_LOOK);
+  const [windows, setWindows] = useState<WalkWindow[]>(() => [newWindow(FIRST_ID)]);
+  const [active, setActive] = useState(FIRST_ID);
+  const [trim, setTrim] = useState<WalkTrim>(START_TRIM);
+  const [wall, setWall] = useState<Wall>(START_WALL);
+  const [saved, setSaved] = useState<SavedLook[]>([]);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [phase, setPhase] = useState<Phase>("design");
+  const [toMeasure, setToMeasure] = useState(true);
+  const [prices, setPrices] = useState(true);
+
+  const [step, setStep] = useState<StepId>("windows");
+  const [seen, setSeen] = useState<string[]>(["windows"]);
+  const [view, setView] = useState<StageView>("outside");
+  const [measuring, setMeasuring] = useState(false);
+  const [link, setLink] = useState<string | null>(null);
+  const [linkNote, setLinkNote] = useState<string[]>([]);
+  const [answers, setAnswers] = useState<Record<string, Answer>>({}); // by what was asked
+  const [latest, setLatest] = useState<{ windows: string; data: WindowComparison } | null>(null);
+  const [tries, setTries] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [madeId, setMadeId] = useState<string | null>(null); // the estimate, once the windows are on it
+
+  useEffect(() => {
+    Promise.all([fetchQuoteCatalog(), fetchCustomerEstimate(projectId)])
+      .then(([nextCatalog, loaded]) => {
+        setCatalog(nextCatalog);
+        setProject(loaded);
+        // A refresh mid-visit picks up where it was: kept in this browser tab only.
+        const kept = readKept(projectId);
+        if (kept) {
+          setLook(kept.look);
+          setWindows(kept.windows);
+          setActive(kept.active);
+          setTrim(kept.trim);
+          setWall(kept.wall);
+          setSaved(kept.saved);
+          setEditing(kept.editing);
+          setPhase(kept.phase === "check" && kept.saved.length ? "check" : "design");
+          setToMeasure(kept.toMeasure);
+          setPrices(kept.prices);
+          if (STEPS.some((item) => item.id === kept.step)) setStep(kept.step as StepId);
+          if (Array.isArray(kept.seen)) setSeen(kept.seen);
+        } else {
+          const first = newWindow(FIRST_ID, "three", freeRoom(loaded.windows));
+          setWindows([first]);
+          if (start) openWebsiteDesign(start, [first]);
+        }
+        setRestored(true);
+      })
+      .catch((reason) => setLoadError(reason instanceof Error ? reason.message : "Could not load the price book or the project."));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!restored || madeId) return;
+    try {
+      const kept: Kept = { look, windows, active, trim, wall, saved, editing, phase, toMeasure, prices, step, seen };
+      window.sessionStorage.setItem(keptKey(projectId), JSON.stringify(kept));
+    } catch {
+      // Private browsing or a full store: the walkthrough still works, it just won't survive a refresh.
+    }
+  }, [restored, madeId, projectId, look, windows, active, trim, wall, saved, editing, phase, toMeasure, prices, step, seen]);
+
+  // ------------------------------------------------ the price, and what every other choice would cost
+
+  const shown = useMemo(() => settleLook(look), [look]);
+  const win = windows.find((item) => item.id === active) || windows[0];
+
+  const request = useMemo(() => {
+    if (!catalog || !project) return null;
+    const checking = phase === "check" && saved.length > 0;
+    const base = checking ? saved[0].look : look;
+    const specs = (nextLook: Look, list: WalkWindow[]) => list.map((item) => ({ id: item.id, location: item.location, spec: specFor(nextLook, item, trim, catalog) }));
+    const lines = specs(base, windows);
+    const options: EstimateTier[] = [];
+    const swaps: Array<{ id: string; line_id: string; spec: (typeof lines)[number]["spec"] }> = [];
+    const asked = new Set<string>();
+    const add = (id: string, nextLook: Look, list: WalkWindow[] = windows) => {
+      asked.add(id);
+      const tier = tierBetween(lines, specs(nextLook, list), { id, name: id, description: "" });
+      if (tier.line_groups?.length && options.length < 40) options.push(tier);
+    };
+    saved.forEach((option) => add(`saved:${option.id}`, option.look));
+    // Beside the saved looks, only what the step on screen offers.
+    if (checking) {
+      // The saved looks are all it shows.
+    } else if (step === "windows") {
+      const swap = (patch: Partial<WalkWindow>) => windows.map((item) => (item.id === win.id ? { ...item, ...patch } : item));
+      SAFETY.forEach(([key]) => add(`safe:${key}`, look, swap({ safe: key })));
+      add("frosted", look, swap({ frosted: true }));
+      if (shown.grille !== "none") add("plain", look, swap({ plain: true }));
+      TYPES.forEach((type) => {
+        asked.add(`type:${type}`);
+        if (type !== win.type) swaps.push({ id: `type:${type}`, line_id: win.id, spec: specFor(look, { ...win, type, ...sizeFor(win, type) }, trim, catalog) });
+      });
+    } else if (step === "frame") {
+      LOOK_FRAMES.forEach((frame) => add(`frame:${frame}`, { ...look, frame }));
+    } else if (step === "colour") {
+      coloursFor({ frame: shown.frame, type: "picture" }).forEach((colour) => add(`out:${colour.id}`, { ...look, out: colour.id }));
+      insidesFor({ frame: shown.frame, type: "picture", out: shown.out }).forEach(([key]) => add(`in:${key}`, { ...look, in: key === "black" ? "black" : "white" }));
+    } else if (step === "glass") {
+      PANES.forEach(([key]) => add(`panes:${key}`, { ...look, panes: key }));
+      coatsFor(shown).forEach(([key]) => add(`coat:${key}`, { ...look, coat: key }));
+      TINTS.forEach(([key]) => add(`tint:${key}`, { ...look, tint: key }));
+    } else if (step === "grilles") {
+      LOOK_GRILLES.forEach(([key]) => add(`grille:${key}`, { ...look, grille: key }));
+    } else if (step === "price") {
+      THREE_WAYS.forEach((way) => add(`way:${way.key}`, { ...look, ...way.change }));
+    }
+    const asDesigned = JSON.stringify(lines);
+    return { key: JSON.stringify([asDesigned, options, swaps, tries]), asDesigned, lines, options, swaps, asked };
+  }, [catalog, project, phase, saved, look, shown, windows, win, trim, tries, step]);
+
+  const answer = request ? answers[request.key] : undefined;
+  useEffect(() => {
+    if (!request || !project) return undefined;
+    if (answer) {
+      if (answer.data) setLatest({ windows: request.asDesigned, data: answer.data });
+      return undefined;
+    }
+    const stop = new AbortController();
+    const timer = setTimeout(() => {
+      compareWindows({
+        windows: request.lines,
+        options: request.options,
+        swaps: request.swaps,
+        commercial: { ...project.commercial, presentation_mode: "internal" },
+        cost_context: { project_id: projectId, scope: "append" },
+      }, stop.signal)
+        .then((data) => setAnswers((all) => ({ ...all, [request.key]: { data } })))
+        .catch((reason) => { if (!stop.signal.aborted) setAnswers((all) => ({ ...all, [request.key]: { error: reason instanceof Error ? reason.message : "Could not price the windows." } })); });
+    }, 300);
+    return () => { clearTimeout(timer); stop.abort(); };
+    // `request.key` is everything that is sent.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request?.key, answer, project, projectId]);
+
+  // These windows' own price stays on screen while another step's choices are priced.
+  const data = answer?.data;
+  const own = data ?? (request && latest?.windows === request.asDesigned ? latest.data : undefined);
+  const priceError = answer?.error || own?.error || null;
+
+  /** What a choice costs against the house as designed: its total, or why there is none. */
+  function priced(id: string): { total: number | null; project?: number | null; change: string; energy: (lineId: string) => string } | null {
+    if (!data || !request?.asked.has(id)) return null;
+    const option = data.options.find((item) => item.id === id);
+    const ownEnergy = (lineId: string) => data.lines.find((line) => line.id === lineId)?.energy || "";
+    // Not sent: it makes exactly the windows on screen.
+    if (!option) return { total: data.total, project: data.project_total, change: "Same price", energy: ownEnergy };
+    if (option.error || option.total == null || data.total == null || option.kept.length) return { total: null, change: "Not at this size", energy: ownEnergy };
+    // With other products on the project, what it adds is the change in the whole project's total: they share the margin.
+    const added = option.project_total != null && data.project_total != null ? option.project_total - data.project_total : option.total - data.total;
+    return { total: option.total, project: option.project_total, change: difference(added), energy: (lineId) => option.energy[lineId] ?? ownEnergy(lineId) };
+  }
+
+  /** The small price under a choice. Nothing for the one already picked. */
+  function cost(id: string, on: boolean, inline = false) {
+    if (!prices) return null;
+    const text = on ? (inline ? "" : "Picked") : priced(id)?.change ?? "…";
+    return text ? <span className={`${inline ? "ml-0.5" : "block"} whitespace-nowrap text-[0.72rem] font-normal tabular-nums ${on ? "text-[#4d6577]" : "opacity-80"}`}>{text}</span> : null;
+  }
+
+  // ------------------------------------------------ changing it
+
+  function pick<K extends keyof Look>(key: K, value: Look[K]) {
+    setLook((current) => ({ ...current, [key]: value }));
+    // The picture follows the choice: to a view that shows it, if this one doesn't.
+    const stay: Partial<Record<StageView, Array<keyof Look>>> = { cut: ["frame", "panes", "coat", "tint", "out"], line: ["frame", "out", "panes"], see: ["frame", "panes", "coat", "tint"], layers: ["frame", "panes", "coat", "tint"], brk: ["frame", "panes", "coat", "tint"] };
+    if (key === "in") setView("inside");
+    else if (stay[view] && !stay[view]?.includes(key)) setView("outside");
+  }
+
+  function change(patch: Partial<WalkWindow>) {
+    setWindows((list) => list.map((item) => (item.id === win.id ? { ...item, ...patch } : item)));
+    if (patch.safe && view !== "brk") setView("brk");
+    else if (!patch.safe && view !== "outside" && view !== "inside" && !("location" in patch) && !("qty" in patch)) setView("outside");
+  }
+
+  const pickType = (type: VinylType) => change({ type, ...sizeFor(win, type) });
+
+  function goTo(id: string) {
+    setStep(id as StepId);
+    setSeen((list) => (list.includes(id) ? list : [...list, id]));
+    // The close-up views belong to one step: the frame's and the glass's.
+    if ((isGlassView(view) && id !== "glass") || ((view === "cut" || view === "line") && id !== "frame")) setView("outside");
+  }
+
+  const nextRoom = (list = windows) => freeRoom([...list, ...(project?.windows || [])]);
+
+  function addWindow(from?: WalkWindow) {
+    const id = newEstimateLineId("window");
+    const next = from ? { ...from, id, location: nextRoom() } : newWindow(id, "casement", nextRoom());
+    setWindows((list) => [...list, next]);
+    setActive(id);
+    setView("outside");
+  }
+
+  function removeWindow(id: string) {
+    const left = windows.filter((item) => item.id !== id);
+    if (!left.length) return;
+    setWindows(left);
+    if (active === id) setActive(left[0].id);
+  }
+
+  function openWebsiteDesign(text: string, list = windows) {
+    if (/design\/(entry-)?doors?|[?&]d=/i.test(text)) {
+      setLinkNote(["That link is a door design. Open “Design with the customer” on the doors card for it."]);
+      return;
+    }
+    const design = websiteDesign(text);
+    if (!design) {
+      setLinkNote(["That isn’t a window design from the website. Copy the link from the customer’s design page."]);
+      return;
+    }
+    const { look: nextLook, wall: nextWall, notes, ...shape } = design;
+    const replace = list.length === 1 && untouched(list[0]);
+    const id = replace ? list[0].id : newEstimateLineId("window");
+    const added: WalkWindow = { ...newWindow(id, shape.type, replace ? list[0].location : nextRoom(list)), ...shape };
+    setWindows(replace ? [added] : [...list, added]);
+    setActive(id);
+    setLook(nextLook);
+    setWall(nextWall);
+    setView("outside");
+    setLink(null);
+    setLinkNote(["This is the design from the website. Its look is on every window here.", ...notes]);
+  }
+
+  function startOver() {
+    setLook(START_LOOK);
+    setWindows([newWindow(FIRST_ID, "three", nextRoom([]))]);
+    setActive(FIRST_ID);
+    setTrim(START_TRIM);
+    setSaved([]);
+    setEditing(null);
+    setPhase("design");
+    setView("outside");
+    setLinkNote([]);
+    setSeen(["windows"]);
+    setStep("windows");
+  }
+
+  /** Keeps the look on screen as another option. */
+  function saveLook() {
+    const id = newEstimateLineId("tier");
+    setSaved([...saved, { id, look: shown }]);
+    setEditing(id);
+  }
+
+  /** Puts the look on screen in place of the saved one it started from. */
+  function updateLook() {
+    setSaved(saved.map((option) => (option.id === editing ? { ...option, look: shown } : option)));
+  }
+
+  function saveThreeWays() {
+    const next = THREE_WAYS.map((way) => ({ id: newEstimateLineId("tier"), look: settleLook({ ...look, ...way.change }) }));
+    setSaved(next);
+    setEditing(next.find((option) => sameLook(option.look, look))?.id || null);
+  }
+
+  function removeSaved(id: string) {
+    setSaved((list) => list.filter((option) => option.id !== id));
+    if (editing === id) setEditing(null);
+  }
+
+  function openSaved(option: SavedLook) {
+    setLook(option.look);
+    setEditing(option.id);
+    setPhase("design");
+    setView("outside");
+  }
+
+  function finish() {
+    if (!saved.length) saveLook(); // one look is enough: nothing to save first
+    setError(null);
+    setPhase("check");
+    window.scrollTo({ top: 0 });
+  }
+
+  /** What the saved looks are called on the estimate. An option there that changes nothing is already the first look's. */
+  function namesFor(existing: EstimateTier[]): string[] {
+    const taken = existing.map((tier) => tier.name);
+    const quotedTier = existing.find(tierIsAsQuoted);
+    return quotedTier ? [quotedTier.name, ...freshOptionNames(taken, saved.length - 1)] : freshOptionNames(taken, saved.length);
+  }
+
+  async function makeEstimate(then: "estimate" | "door") {
+    if (!project || !catalog || !saved.length || madeId || isLockedStatus(project.status)) return;
+    setBusy(true);
+    setError(null);
+    let added = false;
+    try {
+      const ids = windows.map(() => newEstimateLineId("window"));
+      const linesIn = (option: Look) => windows.map((item, index) => lineFor(option, item, trim, catalog, ids[index], String(project.windows.length + index + 1)));
+      const quoted = linesIn(saved[0].look);
+      let estimate = await appendCustomerEstimateLines(projectId, { windows: quoted, doors: [] });
+      // From here the windows are on the estimate: never add them twice, and keep nothing for a refresh.
+      added = true;
+      setMadeId(estimate.id);
+      window.sessionStorage.removeItem(keptKey(projectId));
+      const patch: { tiers?: EstimateTier[]; is_preliminary?: boolean } = {};
+      // Beside other windows, an option says which rooms its look is for. An option already there has
+      // these windows in the first look, unless it changes every window on the estimate: then it changes these too.
+      const rooms = project.windows.length ? windows.map((item) => item.location) : [];
+      const existing = (estimate.tiers || []).map((tier) => (
+        rooms.length && tier.description && !isDoorOption(tier) && !changesEvery(tier) ? { ...tier, description: optionLineWith(tier.description, saved[0].look, rooms) } : tier
+      ));
+      if (existing.length) patch.tiers = existing;
+      if (saved.length > 1) {
+        // The first look is the estimate as quoted; the others are the changes that turn it into theirs.
+        const names = namesFor(existing);
+        const others = saved.slice(1).map((option, index) => tierBetween(quoted, linesIn(option.look), {
+          id: newEstimateLineId("tier"), name: names[index + 1], description: sentence(optionLine(option.look, rooms)), whole: project.windows.length === 0,
+        }));
+        const first = existing.some(tierIsAsQuoted) ? [] : [{ id: newEstimateLineId("tier"), name: names[0], description: sentence(optionLine(saved[0].look, rooms)), window_overrides: { glazing: {} }, line_groups: [] }];
+        patch.tiers = [...existing, ...first, ...others];
+      }
+      if (toMeasure && !estimate.is_preliminary) patch.is_preliminary = true;
+      if (Object.keys(patch).length) estimate = await updateCustomerEstimate(estimate.id, estimateToDraft(estimate, patch));
+      await priceCustomerEstimate(estimate.id);
+      window.location.href = then === "door" ? `/doors/walkthrough?projectId=${estimate.id}` : `/projects/${estimate.id}${estimate.tiers?.length ? "#options" : ""}`;
+    } catch (reason) {
+      const why = reason instanceof Error ? reason.message : "";
+      setError(added ? `The windows are on the estimate, but it needs attention: ${why || "open it to price it"}` : why || "Could not add the windows to the estimate.");
+      setBusy(false);
+    }
+  }
+
+  // ------------------------------------------------ the page
+
+  if (loadError) return <p className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-700">{loadError}</p>;
+  if (!catalog || !project || !restored) return <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">Loading the window designer…</p>;
+
+  const locked = isLockedStatus(project.status);
+  const editingIndex = saved.findIndex((option) => option.id === editing);
+  /** A window the price book has no such size for. It may still get a price, but it can't be ordered like this. */
+  const misfit = (item: WalkWindow) => !inRange(sizeRange(catalog, settleLook(look).frame, item.type, designFor(look, item).design.panes, item.safe), item.w, item.h);
+  const misfits = windows.filter((item) => misfit(item) || own?.lines.some((line) => line.id === item.id && (line.error || line.review.length)));
+  const misfitText = misfits.length ? `${misfits.length === 1 ? `${misfits[0].location || "One window"} isn’t` : `${misfits.length} windows aren’t`} made at this size` : "";
+  const savedAs = saved.findIndex((option) => sameLook(option.look, look));
+  const count = countWindows(windows);
+  const plural = `${count} window${count === 1 ? "" : "s"}`;
+  const touched = saved.length > 0 || windows.length > 1 || !untouched(windows[0]) || JSON.stringify(look) !== JSON.stringify(START_LOOK);
+
+  const header = (title: string, line: string) => (
+    <div className="mb-6 grid gap-3 px-1 lg:mb-9 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-end lg:gap-12">
+      <h2 className="text-[2rem] font-bold leading-[1.08] tracking-[-0.02em] text-[#08243a] [text-wrap:balance] sm:text-[2.6rem]">{title}</h2>
+      <div>
+        <p className="max-w-[56ch] text-[1.02rem] leading-relaxed text-[#4d6577]">{line}</p>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.85rem] font-semibold">
+          {touched ? <button type="button" className="text-[#4d6577] hover:text-[#b42318]" onClick={() => { if (window.confirm("Start over? The windows here are cleared (nothing is on the estimate yet).")) startOver(); }}>Start over</button> : null}
+          <a href={`/doors/walkthrough?projectId=${projectId}`} className="text-[#0a5f96] hover:underline">Design a door</a>
+          <a href={`/projects/${projectId}`} className="text-[#0a5f96] hover:underline">Back to the estimate</a>
+        </div>
+      </div>
+    </div>
+  );
+  const backdrop = <div aria-hidden="true" className="fixed inset-0 -z-10 bg-[#eaf2f9]" />;
+
+  if (phase === "check" && saved.length) {
+    const unsaved = savedAs < 0;
+    const windowOptions = (project.tiers || []).filter((tier) => !isDoorOption(tier) && changesEvery(tier));
+    const names = namesFor(project.tiers || []);
+    const renamed = saved.length > 1 && names.some((name, index) => name !== optionName(index));
+    const agreed = project.commercial.agreed_customer_total;
+    return (
+      <section className="pb-8 text-[#08243a] xl:-mx-12">
+        {backdrop}
+        {header("Check it, then make the estimate", "For the rep: what the customer doesn’t choose, and anything the price book wants checked. The trim goes on every window and every option.")}
+        <div className="bg-white shadow-[0_18px_50px_rgba(8,36,58,0.12)] lg:rounded-2xl">
+          <div className="grid gap-8 px-5 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:px-8 lg:py-8">
+            <div className="space-y-7">
+              <Step id="check-trim" n={1} title="Trim" now="On every window">
+                <Choice label="Wood jamb, primed">
+                  {jambDepthOptions(catalog).map((depth) => <Pill key={depth.name} on={trim.jamb_depth === depth.name} onClick={() => setTrim({ ...trim, jamb_depth: depth.name })}>{depth.name.replace('"', "″")}</Pill>)}
+                  <Pill on={!trim.jamb_depth} onClick={() => setTrim({ ...trim, jamb_depth: "" })}>No jamb</Pill>
+                </Choice>
+                <Choice label="Brickmould outside">
+                  <Pill on={!trim.brickmould} onClick={() => setTrim({ ...trim, brickmould: false })}>None</Pill>
+                  <Pill on={trim.brickmould} onClick={() => setTrim({ ...trim, brickmould: true })}>{catalog.accessories.brickmould?.[0]?.name || "Brickmould"}</Pill>
+                </Choice>
+              </Step>
+              <Step id="check-sizes" n={2} title="Sizes">
+                <Choice label="Were these measured on site?">
+                  <Pill on={toMeasure} onClick={() => setToMeasure(true)}>Not yet</Pill>
+                  <Pill on={!toMeasure} onClick={() => setToMeasure(false)}>Yes, measured</Pill>
+                </Choice>
+                <Note>{toMeasure ? "The estimate prints as preliminary, subject to a site measure." : project.is_preliminary ? "This project is already marked preliminary; change that on the project page." : "The estimate prints as final sizes."}</Note>
+              </Step>
+              <Step id="check-know" n={3} title="Worth knowing">
+                <ul className="list-disc space-y-1.5 pl-5 text-[0.84rem] leading-snug text-[#4d6577]">
+                  {Array.from(new Set(saved.flatMap((option) => walkAssumptions(option.look, windows)))).map((line) => <li key={line}>{line}</li>)}
+                </ul>
+              </Step>
+            </div>
+            <div className="space-y-7">
+              <Step id="check-windows" n={4} title="Windows" now={`${plural}, seen from outside`}>
+                <ul className="divide-y divide-[#dfe9f1] rounded-xl border border-[#dfe9f1]">
+                  {windows.map((item) => {
+                    const report = own?.lines.find((line) => line.id === item.id);
+                    const spec = specFor(saved[0].look, item, trim, catalog) as unknown as { layout: LayoutNode; colour_ext: string; grilles?: unknown };
+                    const warn = [report?.error || "", ...(report?.review || [])].filter(Boolean);
+                    return (
+                      <li key={item.id} className="flex gap-4 p-3.5">
+                        <span className="flex w-24 shrink-0 items-center justify-center rounded-lg bg-[#e3edf5] p-2"><WindowUnitDrawing layout={spec.layout} width={item.w} height={item.h} grilles={spec.grilles} colour={spec.colour_ext} size={76} showDimensions={false} showIndexes={false} /></span>
+                        <div className="min-w-0 flex-1 text-[0.84rem] leading-snug text-[#4d6577]">
+                          <p className="text-[0.95rem] font-bold text-[#08243a]">{item.location || "Window"}{item.qty > 1 ? ` × ${item.qty}` : ""}</p>
+                          <p>{typeOf(item.type).name}, {sizeText(item)}{extras(item)}</p>
+                          {warn.map((line) => <p key={line} className="mt-1 font-semibold text-[#b42318]">{line}</p>)}
+                          {(report?.advice || []).map((line) => <p key={line} className="mt-1 text-[#7a4a00]">{line}</p>)}
+                          <button type="button" className="mt-1 font-semibold text-[#0a5f96] hover:underline" onClick={() => { setActive(item.id); setPhase("design"); setView("outside"); goTo("windows"); }}>Change</button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </Step>
+              <Step id="check-options" n={5} title={saved.length > 1 ? "Options" : "The look"} now={saved.length > 1 ? "The customer picks one" : undefined}>
+                <ul className="space-y-2.5">
+                  {saved.map((option, index) => {
+                    const found = priced(`saved:${option.id}`);
+                    const notes = exceptionsTo(option.look, windows);
+                    return (
+                      <li key={option.id} className="rounded-xl border border-[#dfe9f1] p-3.5">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <p className="min-w-0 flex-1 basis-56 text-[0.9rem] leading-snug text-[#4d6577]">{saved.length > 1 ? <b className="text-[#08243a]">{optionName(index)} · </b> : null}{sentence(lookLine(option.look))}{renamed ? <span className="block text-[0.8rem]">{names[index]} on the estimate</span> : null}</p>
+                          <p className="text-lg font-bold tabular-nums text-[#08243a]">{found ? (found.total == null ? <span className="text-sm text-[#b42318]">Not priced</span> : money(found.total)) : "…"}</p>
+                        </div>
+                        {found?.project != null ? <p className="text-right text-[0.8rem] tabular-nums text-[#4d6577]">Whole project with these: {money(found.project)}</p> : null}
+                        {notes.map((item) => <p key={item.id} className="mt-1 text-[0.8rem] leading-snug text-[#7a4a00]">{item.location}: {item.notes.join(" ")}</p>)}
+                        <p className="mt-1.5 flex gap-4 text-[0.84rem] font-semibold">
+                          <button type="button" className="text-[#0a5f96] hover:underline" onClick={() => { openSaved(option); goTo("frame"); }}>Change this look</button>
+                          {saved.length > 1 ? <button type="button" className="text-[#4d6577] hover:text-[#b42318]" onClick={() => removeSaved(option.id)}>Remove</button> : null}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {unsaved ? <p className="rounded-lg bg-[#fff6e5] px-3 py-2.5 text-[0.84rem] leading-snug text-[#7a4a00]">The last look on screen ({lookLine(look)}) isn’t saved, so it won’t be on the estimate. <button type="button" className="font-bold underline" onClick={saveLook}>Add it as an option</button></p> : null}
+                {priceError ? <PriceProblem text={priceError} onRetry={answer?.error ? () => setTries(tries + 1) : undefined} /> : null}
+              </Step>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-b-2xl border-t border-[#dfe9f1] bg-[#f6fafd] px-5 py-4 lg:px-8">
+            <button type="button" onClick={() => makeEstimate("estimate")} disabled={busy || locked || Boolean(madeId) || Boolean(priceError)}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#1b74ae] px-6 text-sm font-bold text-white hover:bg-[#0a5f96] disabled:opacity-60">
+              {busy ? "Making the estimate…" : saved.length > 1 ? `Make estimate with ${saved.length} options` : "Make estimate"}<Icon name="arrow" size={16} />
+            </button>
+            <button type="button" onClick={() => makeEstimate("door")} disabled={busy || locked || Boolean(madeId) || Boolean(priceError)}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#cfdce6] bg-white px-6 text-sm font-bold text-[#08243a] hover:border-[#248fd0] disabled:opacity-40"><Icon name="door" size={16} />Make it, then design a door</button>
+            <button type="button" className="text-[0.85rem] font-semibold text-[#0a5f96] hover:underline" onClick={() => setPhase("design")}>Back to designing</button>
+            <p className="w-full text-[0.8rem] leading-snug text-[#4d6577]">
+              Any window opens in the full builder afterwards.
+              {saved.length > 1 && (project.tiers || []).some(isDoorOption) ? " This estimate already has door options: on its page, pick which doors go with each window option, or they’ll all be counted." : ""}
+              {saved.length > 1 && project.windows.length ? ` The ${project.windows.length} window line${project.windows.length === 1 ? "" : "s"} already on it stay${project.windows.length === 1 ? "s" : ""} the same in these options.` : ""}
+              {windowOptions.length ? ` Its options so far (${windowOptions.map((tier) => tier.name).join(", ")}) will change these windows too.` : ""}
+            </p>
+            {agreed != null ? <p className="w-full rounded-lg bg-[#fff6e5] px-3 py-2.5 text-sm text-[#7a4a00]">This project has an agreed total of {money(agreed)}. Adding windows doesn’t raise it: set a new total on the project page afterwards.</p> : null}
+            {locked ? <p className="w-full rounded-lg bg-[#fff6e5] px-3 py-2.5 text-sm text-[#7a4a00]">This estimate is finalized: make a revision on the project page to add windows.</p> : null}
+            {error ? <p className="w-full text-sm font-bold text-[#b42318]" role="alert">{error}{madeId ? <a href={`/projects/${madeId}`} className="ml-2 underline">Open the estimate</a> : null}</p> : null}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // ------------------------------------------------ what is on screen now
+  const { design, notes: windowNotes } = designFor(look, win, wall);
+  const type = typeOf(win.type);
+  const frame = frameOf(shown.frame);
+  const outName = colourOf(shown.out).name;
+  const range = sizeRange(catalog, shown.frame, win.type, design.panes, win.safe);
+  const fits = inRange(range, win.w, win.h);
+  const fixed = range ? nearest(range, win) : null;
+  const report = own?.lines.find((line) => line.id === win.id);
+  const energy = energyText(report?.energy);
+  const plainWindow = { ...win, safe: "std" as const, frosted: false };
+  const glassDesign = designFor(look, plainWindow, wall).design;
+  const drawn = (option: Look, item: WalkWindow) => specFor(option, item, trim, catalog) as unknown as { layout: LayoutNode; colour_ext: string; grilles?: unknown };
+  const flatSpec = drawn(look, win);
+  const houseNotes = lookNotes(look);
+  const others = exceptionsTo(look, windows).filter((item) => item.id !== win.id);
+  // The three ways quote one window's certified rating: one that has a rating in most of them.
+  const ratings = (item: WalkWindow) => THREE_WAYS.filter((way) => priced(`way:${way.key}`)?.energy(item.id)).length;
+  const rated = windows.reduce((best, item) => (ratings(item) > ratings(best) ? item : best), win);
+  const total = own?.total ?? null;
+  const whole = own?.project_total != null && total != null && Math.abs(own.project_total - total) >= 0.01 ? own.project_total : null;
+  const colours = coloursFor({ frame: shown.frame, type: "picture" });
+  const insides = insidesFor({ frame: shown.frame, type: "picture", out: shown.out });
+  const everyone = count > 1 ? `On all ${count} windows.` : "On every window you add.";
+  const pricesSay = prices ? " Prices are what each choice adds to the whole job, with tax." : "";
+  const saveWords = savedAs >= 0 ? `Saved as ${optionName(savedAs)}` : `Save as ${optionName(saved.length)}`;
+
+  const roomCards = (
+    <ul className={`flex shrink-0 gap-2 overflow-x-auto border-t border-[#dfe9f1] bg-white px-3 py-2 [scrollbar-width:thin] lg:gap-3 lg:px-4 lg:py-3 ${step === "windows" || step === "price" ? "" : "max-lg:hidden"}`} aria-label="The windows">
+      {windows.map((item) => {
+        const on = item.id === win.id;
+        const wrong = misfits.includes(item);
+        const spec = drawn(look, item);
+        return (
+          <li key={item.id} className="shrink-0">
+            <button type="button" aria-pressed={on} onClick={() => { setActive(item.id); if (view !== "inside") setView("outside"); }}
+              className={`flex h-full items-center gap-2 rounded-xl border p-1.5 text-left lg:w-[9.5rem] lg:flex-col lg:items-stretch lg:gap-1.5 lg:p-2 ${on ? "border-[#1b74ae] bg-[#f3f8fc] shadow-[inset_0_0_0_1px_#1b74ae]" : "border-[#d5e2ec] bg-white hover:border-[#248fd0]"}`}>
+              <span className="flex h-10 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#dfe8ef] max-lg:[&>*]:scale-[0.6] lg:h-[4.25rem] lg:w-full"><WindowUnitDrawing layout={spec.layout} width={item.w} height={item.h} grilles={spec.grilles} colour={spec.colour_ext} size={58} showDimensions={false} showIndexes={false} /></span>
+              <span className="min-w-0 pr-1.5 lg:pr-0">
+                <span className="block max-w-[8rem] truncate text-[0.84rem] font-bold leading-tight text-[#08243a]">{item.location || "Window"}{item.qty > 1 ? ` × ${item.qty}` : ""}</span>
+                <span className={`block max-w-[8.5rem] truncate text-[0.74rem] ${wrong ? "font-semibold text-[#b42318]" : "text-[#4d6577]"}`}>{wrong ? "Check the size" : sizeText(item)}</span>
+              </span>
+            </button>
+          </li>
+        );
+      })}
+      <li className="shrink-0">
+        <button type="button" onClick={() => { addWindow(); goTo("windows"); }} className="flex h-full min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-dashed border-[#9cc4de] px-3 text-[0.84rem] font-bold text-[#0a5f96] hover:bg-[#eef5fb] lg:w-[9.5rem] lg:flex-col"><Icon name="plus" size={18} />Add a window</button>
+      </li>
+    </ul>
+  );
+
+  const pickCard = (on: boolean) => `flex h-full w-full min-w-0 flex-col items-center rounded-xl px-1.5 py-2.5 text-center text-[0.82rem] font-semibold leading-tight text-[#08243a] ${pickClass(on)}`;
+
+  const body: Record<StepId, { title: string; line?: ReactNode; content: ReactNode }> = {
+    windows: {
+      title: win.location ? `Which window for ${roomName(win.location)}?` : "Which kind of window?",
+      line: "Pick a style and a rough size for each room. Every window is measured before it’s ordered.",
+      content: (
+        <>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+            <TextBox label="Room" value={win.location} onChange={(location) => change({ location })} list="walk-rooms" />
+            <Counter label="How many" value={win.qty} onChange={(qty) => change({ qty })} />
+          </div>
+          <datalist id="walk-rooms">{ROOMS.map((room) => <option key={room} value={room} />)}</datalist>
+          <Part title="Style" now={type.name}>
+            <div className="grid grid-cols-4 items-stretch gap-2" role="group" aria-label="Window style">
+              {TYPES.map((key) => {
+                const on = win.type === key;
+                const size = sizeFor(win, key);
+                const made = inRange(sizeRange(catalog, shown.frame, key, designFor(look, { ...win, type: key }).design.panes, win.safe), size.w, size.h);
+                return (
+                  <button key={key} type="button" aria-pressed={on} onClick={() => pickType(key)} className={pickCard(on)}>
+                    <span className={`flex h-11 items-center justify-center ${made ? "" : "opacity-40"}`}><TypeIcon type={key} /></span>
+                    <span className="mt-1.5">{typeOf(key).name}</span>
+                    <span className="mt-auto pt-1">{made ? cost(`type:${key}`, on) : <span className="block text-[0.72rem] font-normal text-[#7a4a00]">Not this size</span>}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <Note>{type.line}{prices && win.w === type.start[0] && win.h === type.start[1] ? " Prices here are for each style in its usual size, until you type yours." : ""}</Note>
+            {type.side ? <Segments label="Which side opens" options={SIDES} value={win.side} onChange={(side) => change({ side })} /> : null}
+          </Part>
+          <Part title="Size" now={range ? `Made ${rangeText(range)}` : undefined}>
+            <div className="grid grid-cols-2 gap-2">
+              <SizeBox key={`w-${win.id}`} label="Width" value={win.w} onChange={(w) => change({ w })} />
+              <SizeBox key={`h-${win.id}`} label="Height" value={win.h} onChange={(h) => change({ h })} />
+            </div>
+            {!fits && range && fixed ? (
+              <div className="rounded-lg bg-[#fff6e5] px-3 py-2.5 text-[0.84rem] leading-snug text-[#7a4a00]">
+                <p>A {type.name.toLowerCase()} window{shown.panes === "triple" ? " with triple glass" : ""} is made {rangeText(range)}.</p>
+                <button type="button" className="mt-1 font-bold underline" onClick={() => change(fixed)}>Use {sizeText(fixed)}</button>
+              </div>
+            ) : report && (report.error || report.review.length) ? <p className="rounded-lg bg-[#fff6e5] px-3 py-2.5 text-[0.84rem] leading-snug text-[#7a4a00]">{[report.error, ...report.review].filter(Boolean).join(" ")}</p> : null}
+            <button type="button" aria-expanded={measuring} onClick={() => setMeasuring(!measuring)} className="inline-flex min-h-9 items-center gap-1.5 text-[0.84rem] font-semibold text-[#0a5f96] hover:underline"><Icon name="ruler" />How to measure</button>
+            {measuring ? <MeasureHelp kind="window" /> : null}
+          </Part>
+          <Part title="Glass for this window only">
+            <div className="flex flex-wrap gap-2">
+              {SAFETY.map(([key, text]) => <Pill key={key} on={win.safe === key} onClick={() => change({ safe: key, ...(key === "lam" ? { frosted: false } : {}) })}>{text}{cost(`safe:${key}`, win.safe === key, true)}</Pill>)}
+              {win.safe === "lam" ? null : <Pill on={win.frosted} onClick={() => change({ frosted: !win.frosted })}><Icon name={win.frosted ? "check" : "plus"} />Frosted{cost("frosted", win.frosted, true)}</Pill>}
+              {shown.grille === "none" ? null : <Pill on={win.plain} onClick={() => change({ plain: !win.plain })}><Icon name={win.plain ? "check" : "plus"} />No grilles here{cost("plain", win.plain, true)}</Pill>}
+            </div>
+            {win.safe !== "std" ? <Note>{BREAK_NOTES[win.safe]}</Note> : WET_OR_STAIRS.test(win.location) ? <Note>Beside a tub, a shower, stairs or a door, the code often asks for safety glass. <button type="button" className="font-bold text-[#0a5f96] underline" onClick={() => change({ safe: "temp" })}>Use tempered</button></Note> : null}
+            {windowNotes.map((note) => <Note key={note}><b>{note}</b></Note>)}
+          </Part>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => addWindow()} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#eaf2f9] px-5 text-[0.88rem] font-bold text-[#0a5f96] hover:bg-[#dbe8f2]"><Icon name="plus" size={16} />Add a window</button>
+            <button type="button" onClick={() => addWindow(win)} className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#c3d6e4] bg-white px-5 text-[0.88rem] font-bold text-[#08243a] hover:border-[#248fd0]">Copy this one</button>
+            {windows.length > 1 ? <button type="button" onClick={() => removeWindow(win.id)} className="inline-flex min-h-11 items-center justify-center rounded-full px-4 text-[0.88rem] font-semibold text-[#4d6577] hover:text-[#b42318]">Remove it</button> : null}
+          </div>
+          <GoodToKnow tips={GOOD_TO_KNOW.windows} />
+        </>
+      ),
+    },
+    frame: {
+      title: "Which frame?",
+      line: `${everyone}${pricesSay}`,
+      content: (
+        <>
+          <div className="grid grid-cols-3 items-stretch gap-2 lg:gap-3">
+            {LOOK_FRAMES.map((id) => (
+              <button key={id} type="button" aria-pressed={shown.frame === id} onClick={() => pick("frame", id)} className={pickCard(shown.frame === id)}>
+                <SectionIcon id={id} /><span className="mt-2 text-[0.95rem] font-bold">{frameOf(id).name}</span><span className="text-[0.76rem] font-normal text-[#4d6577]">{frameOf(id).deep}</span><span className="mt-auto pt-1.5">{cost(`frame:${id}`, shown.frame === id)}</span>
+              </button>
+            ))}
+          </div>
+          <div className="rounded-xl bg-[#f1f7fb] px-4 py-3">
+            <p className="text-[0.95rem] font-bold text-[#08243a]">{frame.name}: {frame.line.charAt(0).toLowerCase() + frame.line.slice(1)}</p>
+            <ul className="mt-1.5 space-y-1">
+              {frame.good.map((good) => <li key={good} className="flex gap-2 text-[0.88rem] leading-snug text-[#24435a]"><Icon name="check" size={16} className="mt-0.5 text-[#1f7a3a]" />{good.replace(/, with an energy rating of \d+/, "")}</li>)}
+            </ul>
+            {frame.good.some((good) => good.endsWith("*")) ? <p className="mt-1.5 text-[0.76rem] text-[#4d6577]">* The maker’s figure.</p> : null}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <ViewButton on={view === "line"} onClick={() => setView(view === "line" ? "outside" : "line")} icon="layers">Compare the frames</ViewButton>
+            <ViewButton on={view === "cut"} onClick={() => setView(view === "cut" ? "outside" : "cut")} icon="scissors">Cut it open</ViewButton>
+          </div>
+          {view === "line" ? <FrameTable frames={LOOK_FRAMES} picked={shown.frame} /> : null}
+          {view === "cut" ? <NumberedList items={frameMarks(design.frame, design.panes)} /> : null}
+          <GoodToKnow tips={GOOD_TO_KNOW.frame} />
+        </>
+      ),
+    },
+    colour: {
+      title: "What colour outside?",
+      line: `${everyone}${pricesSay}`,
+      content: (
+        <>
+          <div className="grid grid-cols-4 items-start gap-x-3 gap-y-3.5 sm:grid-cols-6">
+            {colours.map((colour) => (
+              <div key={colour.id} className="text-center">
+                <Swatch on={shown.out === colour.id} onClick={() => pick("out", colour.id)} name={colour.name} style={{ backgroundColor: colour.hex, ...(colour.img ? { backgroundImage: `url(${colour.img})` } : {}) }} />
+                <span className="text-[#4d6577]">{cost(`out:${colour.id}`, shown.out === colour.id)}</span>
+              </div>
+            ))}
+          </div>
+          <Part title="Inside">
+            <div className="flex flex-wrap gap-2">
+              {insides.map(([key, text]) => <Pill key={key} on={shown.in === key} onClick={() => pick("in", key === "black" ? "black" : "white")}>{text}{cost(`in:${key}`, shown.in === key, true)}</Pill>)}
+            </div>
+            {insides.length > 1 ? null : <Note>With {outName.toLowerCase()} outside, the inside is white too.</Note>}
+          </Part>
+          <GoodToKnow tips={GOOD_TO_KNOW.colour} />
+        </>
+      ),
+    },
+    glass: {
+      title: "Double or triple glass?",
+      line: "Both come with a Low-E coating and argon gas between the panes.",
+      content: (
+        <>
+          <div className="grid grid-cols-2 items-stretch gap-3 lg:gap-4">
+            {PANES.map(([key, text]) => {
+              const facts = glassOf(designFor({ ...look, panes: key }, plainWindow, wall).design);
+              const on = shown.panes === key;
+              return (
+                <ChoiceCard key={key} on={on} onClick={() => pick("panes", key)} title={text} art={<GlassCutaway panes={key} frame={colourOf(shown.out).hex} />}
+                  points={[key === "triple" ? "The warmest glass to sit beside" : "Right for most homes", `${facts.feels} °C beside the glass when it’s −18 °C out`, `Loses ${facts.lost}% of the heat old glass does`]}
+                  price={prices && !on ? priced(`panes:${key}`)?.change ?? "…" : undefined} />
+              );
+            })}
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {GLASS_VIEWS.map(([key, text, icon]) => <ViewButton key={key} on={view === key} onClick={() => setView(view === key ? "outside" : key)} icon={icon}>{text}</ViewButton>)}
+          </div>
+          {view === "layers" ? <NumberedList items={layersOf(design)} /> : null}
+          <Part title="Low-E coating" now="Invisible, in every window">
+            <div className="flex flex-wrap gap-2">{coatsFor(shown).map(([key, text]) => <Pill key={key} on={shown.coat === key} onClick={() => pick("coat", key)}>{text}{cost(`coat:${key}`, shown.coat === key, true)}</Pill>)}</div>
+            <Note>{COAT_NOTES[shown.coat]}</Note>
+          </Part>
+          <Part title="Tint">
+            <div className="flex flex-wrap gap-2">{TINTS.map(([key, text]) => <Pill key={key} on={shown.tint === key} onClick={() => pick("tint", key)}>{text}{cost(`tint:${key}`, shown.tint === key, true)}</Pill>)}</div>
+            {TINT_NOTES[shown.tint] ? <Note>{TINT_NOTES[shown.tint]}</Note> : null}
+          </Part>
+          <GlassBars design={glassDesign} />
+          {energy ? <Note>Certified rating of the window for {roomName(win.location) || "this room"}: <b className="text-[#08243a]">{energy}</b>. A higher ER and a lower U-factor keep more heat in.</Note> : own ? <Note>No certified rating is on file for this exact window, so the estimate won’t print one.</Note> : null}
+          <GoodToKnow tips={GOOD_TO_KNOW.glass} />
+        </>
+      ),
+    },
+    grilles: {
+      title: "Any grilles?",
+      line: `Bars that divide the glass into squares.${pricesSay}`,
+      content: (
+        <>
+          <div className="grid grid-cols-3 items-stretch gap-2 lg:gap-3">
+            {LOOK_GRILLES.map(([key, text]) => {
+              const on = shown.grille === key;
+              const spec = drawn({ ...look, grille: key }, { ...win, plain: false });
+              return (
+                <button key={key} type="button" aria-pressed={on} onClick={() => pick("grille", key)} className={pickCard(on)}>
+                  <span className="flex h-28 w-full items-center justify-center rounded-lg bg-[#dfe8ef] p-2"><WindowUnitDrawing layout={spec.layout} width={win.w} height={win.h} grilles={spec.grilles} colour={spec.colour_ext} size={110} showDimensions={false} showIndexes={false} /></span>
+                  <span className="mt-2 text-[0.95rem] font-bold">{text}</span>
+                  <span className="mt-0.5 text-[0.76rem] font-normal leading-snug text-[#4d6577]">{GRILLE_LINES[key]}</span>
+                  <span className="mt-auto pt-1.5">{cost(`grille:${key}`, on)}</span>
+                </button>
+              );
+            })}
+          </div>
+          <GoodToKnow tips={GOOD_TO_KNOW.grilles} />
+        </>
+      ),
+    },
+    house: {
+      title: project.customer_name ? `What is ${project.customer_name}’s house like?` : "What is the house like?",
+      line: "So the windows are seen against a similar wall. Only the picture changes, not the price.",
+      content: (
+        <div className="grid grid-cols-2 gap-3">
+          {WALLS.map(([key, text]) => (
+            <button key={key} type="button" aria-pressed={wall === key} onClick={() => { setWall(key); if (view !== "outside") setView("outside"); }} className={`flex min-h-16 items-center justify-between gap-2 rounded-xl px-4 text-left text-[0.95rem] font-semibold text-[#08243a] ${pickClass(wall === key)}`}>
+              <span className="flex items-center gap-3"><span aria-hidden="true" className="h-9 w-12 rounded-md ring-1 ring-black/10" style={WALL_LOOK[key]} />{text}</span>{wall === key ? <Icon name="check" size={18} className="text-[#1b74ae]" /> : null}
+            </button>
+          ))}
+        </div>
+      ),
+    },
+    price: {
+      title: editing && savedAs >= 0 ? `${optionName(savedAs)}, installed` : `Your ${count > 1 ? `${count} windows` : "window"}, installed`,
+      line: sentence(lookLine(look)),
+      content: (
+        <>
+          <div className="rounded-xl bg-[#08243a] p-5 text-white lg:p-6">
+            <p className={`text-[2.4rem] font-bold leading-none tracking-tight tabular-nums ${total == null ? "opacity-60" : ""}`}>{total != null ? money(total) : priceError ? "Not priced" : "Pricing…"}</p>
+            {priceError ? <p className="mt-2 text-sm text-[#ffd5a8]" role="alert">{priceError}{answer?.error ? <button type="button" className="ml-2 font-bold underline" onClick={() => setTries(tries + 1)}>Try again</button> : null}</p> : null}
+            {total != null ? <p className="mt-2 text-[0.9rem] text-[#b9d3e6]">{money(own?.subtotal)} + {money(own?.hst)} tax. The windows and professional installation.</p> : null}
+            {whole != null ? <p className="mt-1 text-[0.9rem] text-[#b9d3e6]">With everything else on this estimate: <b className="text-white">{money(whole)}</b></p> : null}
+            {misfitText ? <p className="mt-2 text-[0.9rem] font-bold text-[#ffd5a8]">{misfitText}.</p> : null}
+            {others.map((item) => <p key={item.id} className="mt-2 text-[0.86rem] text-[#ffd5a8]">{item.location}: {item.notes.join(" ")}</p>)}
+            <div className="mt-4 flex flex-wrap gap-2.5">
+              <button type="button" onClick={saveLook} disabled={savedAs >= 0 || Boolean(priceError)} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-6 text-[0.92rem] font-bold text-[#08243a] hover:bg-[#e8f0f6] disabled:bg-white/15 disabled:text-white"><Icon name={savedAs >= 0 ? "check" : "plus"} size={17} />{saveWords}</button>
+              {editingIndex >= 0 && savedAs < 0 ? <button type="button" onClick={updateLook} disabled={Boolean(priceError)} className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-5 text-[0.92rem] font-bold text-white hover:bg-white/10">Update {optionName(editingIndex)}</button> : null}
+              {savedAs >= 0 ? <button type="button" onClick={() => goTo("frame")} className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-5 text-[0.92rem] font-bold text-white hover:bg-white/10">Try another look</button> : null}
+            </div>
+          </div>
+          {saved.length ? (
+            <Part title={saved.length > 1 ? "Saved, side by side" : "Saved"}>
+              <div className={`grid items-stretch gap-3 ${saved.length > 2 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2"}`}>
+                {saved.map((option, index) => {
+                  const found = priced(`saved:${option.id}`);
+                  const spec = drawn(option.look, win);
+                  return (
+                    <div key={option.id} className={`relative flex flex-col rounded-xl p-3 ${pickClass(index === savedAs)}`}>
+                      <button type="button" onClick={() => openSaved(option)} className="flex flex-1 flex-col text-left">
+                        <span className="flex h-28 w-full items-center justify-center rounded-lg bg-[#dfe8ef] p-2"><WindowUnitDrawing layout={spec.layout} width={win.w} height={win.h} grilles={spec.grilles} colour={spec.colour_ext} size={110} showDimensions={false} showIndexes={false} /></span>
+                        <span className="mt-2 block font-bold text-[#08243a]">{optionName(index)}</span>
+                        <span className="block text-[0.8rem] leading-snug text-[#4d6577]">{sentence(lookLine(option.look))}</span>
+                        <span className="mt-auto block pt-1.5 text-[1.05rem] font-bold tabular-nums text-[#08243a]">{found ? (found.total == null ? "Not at these sizes" : money(found.total)) : "…"}</span>
+                      </button>
+                      <button type="button" className="absolute right-1.5 top-1.5 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#4d6577] hover:text-[#b42318]" onClick={() => removeSaved(option.id)} aria-label={`Remove ${optionName(index)}`}><Icon name="close" size={15} /></button>
+                    </div>
+                  );
+                })}
+              </div>
+            </Part>
+          ) : null}
+          <Part title="Three ways to do the house" now="Same windows and colours">
+            <ul className="space-y-2">
+              {THREE_WAYS.map((way) => {
+                const wayLook = { ...look, ...way.change };
+                const glass = glassOf(designFor(wayLook, plainWindow).design);
+                const found = priced(`way:${way.key}`);
+                const on = sameLook(wayLook, look);
+                const rating = energyText(found?.energy(rated.id));
+                return (
+                  <li key={way.key}>
+                    <button type="button" aria-pressed={on} onClick={() => { setLook(wayLook); setEditing(null); }} className={`flex w-full items-start justify-between gap-4 rounded-xl p-3.5 text-left ${pickClass(on)}`}>
+                      <span className="min-w-0">
+                        <span className="block text-[1rem] font-bold text-[#08243a]">{way.name} <span className="text-[0.88rem] font-semibold text-[#24435a]">· {way.line}</span></span>
+                        <span className="mt-0.5 block text-[0.84rem] leading-snug text-[#4d6577]">{way.why}</span>
+                        <span className="mt-1 block text-[0.8rem] leading-snug text-[#4d6577]">{glass.feels} °C beside the glass at −18 °C · {glass.light}% daylight{rating ? ` · ${rating}` : ""}</span>
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span className="block text-[1.1rem] font-bold tabular-nums text-[#08243a]">{found ? (found.total == null ? <span className="text-sm text-[#7a4a00]">Not at these sizes</span> : money(found.total)) : "…"}</span>
+                        {on ? <span className="block text-[0.76rem] font-semibold text-[#0a5f96]">On screen</span> : null}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <button type="button" onClick={() => { if (!saved.length || window.confirm("Replace the saved options with these three?")) saveThreeWays(); }} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#248fd0] px-5 text-[0.88rem] font-bold text-[#0a5f96] hover:bg-[#eef5fb]"><Icon name="plus" size={16} />Save all three as options</button>
+            <Note>Old double glass is {OLD_GLASS.feels} °C to sit beside at −18 °C. Glass figures are typical, for the glass alone; the certified rating is for the window in {roomName(rated.location) || "the room on screen"}.</Note>
+          </Part>
+          <Part title="The windows" now={plural}>
+            <ul className="divide-y divide-[#e3ebf2] rounded-xl border border-[#dfe9f1]">
+              {windows.map((item) => (
+                <li key={item.id} className="flex items-baseline gap-3 px-3.5 py-2 text-[0.88rem]">
+                  <span className="w-32 shrink-0 truncate font-semibold text-[#08243a]">{item.location || "Window"}{item.qty > 1 ? ` × ${item.qty}` : ""}</span>
+                  <span className="min-w-0 flex-1 text-[#4d6577]">{typeOf(item.type).name}, {sizeText(item)}{extras(item)}</span>
+                  <button type="button" onClick={() => { setActive(item.id); goTo("windows"); }} aria-label={`Change the ${item.location || "window"}`} className="min-h-8 text-[0.82rem] font-semibold text-[#0a5f96] hover:underline">Change</button>
+                </li>
+              ))}
+            </ul>
+          </Part>
+        </>
+      ),
+    },
+  };
+
+  return (
+    <DesignerShell
+      label="Design the windows" steps={STEPS} step={step} seen={seen} onStep={goTo} exit={`/projects/${projectId}`}
+      title={body[step].title} line={body[step].line}
+      menu={[
+        ...(saved.length ? [{ text: "Check and make the estimate", onClick: finish }] : []),
+        { text: prices ? "Hide prices beside the choices" : "Show prices beside the choices", onClick: () => setPrices(!prices) },
+        { text: "Open a website design", onClick: () => { setLink(""); setLinkNote([]); } },
+        { text: "Design a door", href: `/doors/walkthrough?projectId=${projectId}` },
+        ...(touched ? [{ text: "Start over", onClick: () => { if (window.confirm("Start over? The windows here are cleared (nothing is on the estimate yet).")) startOver(); } }] : []),
+      ]}
+      picture={(
+        <WindowStage
+          design={design}
+          view={view}
+          onView={setView}
+          line={LOOK_FRAMES}
+          onFrame={(id) => pick("frame", id as LookFrame)}
+          onPanes={(key) => pick("panes", key)}
+          onTint={(key) => pick("tint", key)}
+          onSafety={(safe) => change({ safe })}
+          title={win.location || "Window"}
+          note={`${type.name}, ${sizeText(win)} · ${frame.name}, ${outName.toLowerCase()} outside${win.frosted && win.safe !== "lam" ? " · frosted glass isn’t shown here" : ""}`}
+          flat={<WindowUnitDrawing layout={flatSpec.layout} width={win.w} height={win.h} grilles={flatSpec.grilles} colour={flatSpec.colour_ext} size={420} showIndexes={false} />}
+        />
+      )}
+      foot={roomCards}
+      price={total != null ? money(total) : priceError ? "Not priced" : latest?.data.total != null ? <span className="opacity-50">{money(latest.data.total)}</span> : "Pricing…"}
+      priceNote={priceError ? <span className="font-semibold text-[#b42318]">{priceError}{answer?.error ? <button type="button" className="ml-1.5 underline" onClick={() => setTries(tries + 1)}>Try again</button> : null}</span>
+        : misfitText ? <span className="font-semibold text-[#b42318]">{misfitText}</span> : `${plural}, installed, tax included`}
+      action={step !== "price" ? undefined : savedAs < 0 && saved.length ? { text: saveWords, onClick: saveLook, disabled: Boolean(priceError) } : { text: "Make the estimate", onClick: finish, disabled: Boolean(priceError) }}
+    >
+      {link !== null ? (
+        <form className="flex flex-wrap items-end gap-2 rounded-xl bg-[#f1f7fb] p-3" onSubmit={(event) => { event.preventDefault(); openWebsiteDesign(link); }}>
+          <div className="min-w-0 flex-1 basis-60"><TextBox label="Link to the customer’s design on betterview.ca" value={link} onChange={setLink} /></div>
+          <button type="submit" disabled={!link.trim()} className="min-h-12 rounded-full bg-[#1b74ae] px-5 text-sm font-bold text-white hover:bg-[#0a5f96] disabled:opacity-50">Open it</button>
+          <button type="button" onClick={() => setLink(null)} className="min-h-12 px-2 text-sm font-semibold text-[#4d6577] hover:text-[#08243a]">Cancel</button>
+        </form>
+      ) : null}
+      {linkNote.length ? (
+        <div className="flex items-start justify-between gap-3 rounded-lg bg-[#eef5fb] px-4 py-3 text-sm text-[#08243a]" role="status">
+          <div>{linkNote.map((note) => <p key={note}>{note}</p>)}</div>
+          <button type="button" onClick={() => setLinkNote([])} aria-label="Dismiss" className="text-[#4d6577] hover:text-[#08243a]"><Icon name="close" size={16} /></button>
+        </div>
+      ) : null}
+      {houseNotes.length && step !== "windows" ? <div className="rounded-lg bg-[#fff6e5] px-3 py-2.5 text-[0.84rem] leading-snug text-[#7a4a00]">{houseNotes.map((note) => <p key={note}>{note}</p>)}</div> : null}
+      {body[step].content}
+    </DesignerShell>
+  );
+}
+
+// ---------------------------------------------------------------- small pieces
+
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** ", tempered, frosted": what this window has of its own. */
+function extras(win: WalkWindow): string {
+  const safety: Record<Safety, string> = { std: "", temp: ", tempered", lam: ", laminated" };
+  return `${safety[win.safe]}${win.frosted && win.safe !== "lam" ? ", frosted" : ""}${win.plain ? ", no grilles" : ""}`;
+}
+
+function Choice({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={label}>
+      <p className="mb-1.5 text-[0.8rem] font-semibold text-[#4d6577]">{label}</p>
+      <div className="flex flex-wrap gap-1.5">{children}</div>
+    </div>
+  );
+}
+
+function ViewButton({ on, onClick, icon, children }: { on: boolean; onClick: () => void; icon: IconName; children: ReactNode }) {
+  return (
+    <button type="button" aria-pressed={on} onClick={onClick} className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-[#248fd0] px-1.5 text-[0.84rem] font-bold leading-tight ${on ? "bg-[#248fd0] text-white" : "bg-white text-[#0a5f96] hover:bg-[#eef5fb]"}`}>
+      <Icon name={icon} className="max-sm:hidden" />{children}
+    </button>
+  );
+}
+
+function PriceProblem({ text, onRetry }: { text: string; onRetry?: () => void }) {
+  return (
+    <p className="mt-1 text-sm font-bold text-[#b42318]" role="alert">{text.endsWith(".") ? text : `${text}.`}{onRetry ? <button type="button" className="ml-2 underline" onClick={onRetry}>Try again</button> : null}</p>
+  );
+}

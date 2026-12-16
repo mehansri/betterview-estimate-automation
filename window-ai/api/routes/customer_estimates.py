@@ -583,6 +583,8 @@ def _is_as_quoted_tier(tier: dict) -> bool:
     if tier.get("line_groups") or is_door_option(tier):
         return False
     overrides = tier.get("window_overrides") or {}
+    if isinstance(overrides.get("grilles"), dict):  # {} takes the grilles off
+        return False
     return not any(value not in (None, "", {}, []) for value in overrides.values())
 
 

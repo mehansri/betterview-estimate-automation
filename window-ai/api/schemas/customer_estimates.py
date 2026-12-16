@@ -5,10 +5,10 @@ from datetime import date, timedelta
 from typing import Any, Literal, Optional
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer
 
 from api.schemas.doors import DoorOpeningSpec
-from api.schemas.quote import CommercialSettings, QuoteLineInput
+from api.schemas.quote import CommercialSettings, CostContext, QuoteLineInput
 from services.payment_schedule import normalize as normalize_payment_schedule
 
 
@@ -111,6 +111,17 @@ class TierOverrides(BaseModel):
     glazing: dict[str, Any] = Field(default_factory=dict)
     colour_ext: Optional[str] = None
     colour_int: Optional[str] = None
+    # Grilles for every section (services/windowcity/grilles.py with_grilles): {"style", "colour", "fit": true} fits the
+    # squares to each one, {} takes them off, None leaves them as quoted.
+    grilles: Optional[dict[str, Any]] = None
+
+    @model_serializer(mode="wrap")
+    def _without_unset_grilles(self, handler):
+        """Options saved before grilles could change keep the same stored form (and pricing hash)."""
+        data = handler(self)
+        if data.get("grilles") is None:
+            data.pop("grilles", None)
+        return data
 
 
 class TierLineGroup(BaseModel):
@@ -130,8 +141,66 @@ class EstimateTier(BaseModel):
     # instead of window_overrides (e.g. Heritage at the front, Classic elsewhere).
     line_groups: list[TierLineGroup] = Field(default_factory=list)
     # Doors offered as options: the door openings this option includes (the
-    # customer picks one option). None = every door on the estimate.
+    # customer picks one option). None = every door on the estimate, or the main
+    # price's door when other options name theirs.
     door_ids: Optional[list[str]] = None
+
+
+class CompareWindow(BaseModel):
+    """One window being designed: its line as the estimate would hold it."""
+
+    id: str
+    location: str = ""
+    spec: QuoteLineInput
+
+
+class CompareSwap(BaseModel):
+    """One of the windows made another way (a slider where the casement is), the rest as designed."""
+
+    id: str
+    line_id: str
+    spec: QuoteLineInput
+
+
+class CompareWindowsRequest(BaseModel):
+    """The windows as designed, and the whole-house looks to price beside them (see services/window_compare.py)."""
+
+    windows: list[CompareWindow] = Field(min_length=1, max_length=60)
+    options: list[EstimateTier] = Field(default_factory=list, max_length=40)
+    swaps: list[CompareSwap] = Field(default_factory=list, max_length=20)
+    commercial: CommercialSettings = Field(default_factory=CommercialSettings)
+    cost_context: Optional[CostContext] = None
+
+
+class CompareLine(BaseModel):
+    id: str
+    # Why the price book can't make it, what needs review before finalizing, and what is only advice.
+    error: Optional[str] = None
+    review: list[str] = Field(default_factory=list)
+    advice: list[str] = Field(default_factory=list)
+    energy: str = ""
+
+
+class ComparePrice(BaseModel):
+    subtotal: Optional[float] = None
+    hst: Optional[float] = None
+    total: Optional[float] = None
+    # The whole estimate's total with these windows on it, when the project already has other products.
+    project_total: Optional[float] = None
+    error: Optional[str] = None
+
+
+class CompareOption(ComparePrice):
+    id: str
+    kept: list[dict[str, Any]] = Field(default_factory=list)
+    adjusted: list[dict[str, Any]] = Field(default_factory=list)
+    changed_line_ids: list[str] = Field(default_factory=list)
+    energy: dict[str, str] = Field(default_factory=dict)
+
+
+class CompareWindowsResponse(ComparePrice):
+    lines: list[CompareLine]
+    options: list[CompareOption] = Field(default_factory=list)
 
 
 class CustomerEstimateDraft(BaseModel):

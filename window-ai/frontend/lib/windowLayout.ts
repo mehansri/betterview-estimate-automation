@@ -28,6 +28,8 @@ export type LayoutLeaf = {
   style?: string;
   glazing?: Record<string, unknown>;
   adders?: string[];
+  /** This section's own grilles, when they are fitted to each section (the window designer does that). */
+  grilles?: Record<string, unknown>;
 };
 
 export type LayoutSplit = {
@@ -408,24 +410,31 @@ export function fmtInches(value: number): string {
   return whole ? `${whole} ${num}/${den}` : `${num}/${den}`;
 }
 
+/** The layout with no section keeping grilles of its own, so the whole window's choice applies. */
+export function withoutSectionGrilles(node: LayoutNode): LayoutNode {
+  if (isSplit(node)) return { ...node, children: node.children.map(withoutSectionGrilles) };
+  const { grilles: _own, ...rest } = node;
+  return rest;
+}
+
 export function leafCount(node: LayoutNode): number {
   return isSplit(node) ? node.children.reduce((sum, child) => sum + leafCount(child), 0) : 1;
 }
 
-/** Layout tree for a legacy line (window / combination) so it can be drawn. */
-export function layoutFromLegacySpec(spec: Record<string, unknown>): { layout: LayoutNode; width: number; height: number } | null {
+/** Layout tree for a legacy line (window / combination) so it can be drawn. `grilles`: the line's, for sections without their own. */
+export function layoutFromLegacySpec(spec: Record<string, unknown>): { layout: LayoutNode; width: number; height: number; grilles?: unknown } | null {
   const opFor = (style: unknown): WindowOperation => STYLE_OPERATIONS[String(style || "").toUpperCase()] || "fixed";
   if (spec.type === "unit") {
     const width = Number(spec.width);
     const height = Number(spec.height);
-    return Number.isFinite(width) && Number.isFinite(height) ? { layout: (spec.layout as LayoutNode) || { op: "fixed" }, width, height } : null;
+    return Number.isFinite(width) && Number.isFinite(height) ? { layout: (spec.layout as LayoutNode) || { op: "fixed" }, width, height, grilles: spec.grilles } : null;
   }
   if (spec.type === "window") {
     const width = Number(spec.width);
     const height = Number(spec.height);
     if (!Number.isFinite(width) || !Number.isFinite(height)) return null;
     const op = opFor(spec.style);
-    return { layout: { op, ...(OPERATION_HINGES[op][0] ? { hinge: OPERATION_HINGES[op][0] } : {}) }, width, height };
+    return { layout: { op, ...(OPERATION_HINGES[op][0] ? { hinge: OPERATION_HINGES[op][0] } : {}) }, width, height, grilles: spec.grilles };
   }
   if (spec.type === "combination") {
     const layoutSpec = (spec.layout || {}) as Record<string, unknown>;
@@ -433,7 +442,11 @@ export function layoutFromLegacySpec(spec: Record<string, unknown>): { layout: L
     const rows = Number(layoutSpec.rows) || 1;
     const lites = (Array.isArray(spec.lites) ? spec.lites : []) as Array<Record<string, unknown>>;
     if (lites.length !== cols * rows) return null;
-    const leaf = (lite: Record<string, unknown>): LayoutLeaf => ({ op: opFor(lite.style) });
+    const defaults = (spec.defaults || {}) as Record<string, unknown>;
+    const leaf = (lite: Record<string, unknown>): LayoutLeaf => {
+      const grilles = ("grilles" in lite ? lite.grilles : defaults.grilles) as LayoutLeaf["grilles"];
+      return { op: opFor(lite.style), ...(grilles ? { grilles } : {}) };
+    };
     const row = (r: number): LayoutNode => {
       const items = lites.slice(r * cols, (r + 1) * cols);
       return cols === 1 ? leaf(items[0]) : { split: "cols", sizes: items.map((lite) => Number(lite.width)), children: items.map(leaf) };

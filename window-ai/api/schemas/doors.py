@@ -234,6 +234,41 @@ class DoorQuoteRequest(BaseModel):
     cost_context: Optional[CostContext] = None
 
 
+class DoorAlternative(BaseModel):
+    id: str = Field(min_length=1, max_length=80)
+    spec: DoorOpeningSpec
+
+
+class CompareDoorsRequest(BaseModel):
+    """The door as designed, and the doors to price beside it (see services/door_compare.py)."""
+
+    door: DoorOpeningSpec
+    options: list[DoorAlternative] = Field(default_factory=list, max_length=120)
+    commercial: CommercialSettings = Field(default_factory=CommercialSettings)
+    project_id: Optional[str] = None
+    # Designs that will be door options: the saved doors every option keeps. Left out, the door is bought with the rest.
+    with_door_ids: Optional[list[str]] = Field(default=None, max_length=60)
+
+
+class DoorPrice(BaseModel):
+    """What the customer pays, never a cost or a margin."""
+
+    subtotal: Optional[float] = None
+    hst: Optional[float] = None
+    total: Optional[float] = None
+    # The whole estimate's total with this door on it.
+    project_total: Optional[float] = None
+    error: Optional[str] = None
+
+
+class DoorOptionPrice(DoorPrice):
+    id: str
+
+
+class CompareDoorsResponse(DoorPrice):
+    options: list[DoorOptionPrice] = Field(default_factory=list)
+
+
 class DoorLineItem(BaseModel):
     row: str
     description: str

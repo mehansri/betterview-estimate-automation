@@ -84,14 +84,20 @@ function EditableArea({
 }
 
 /** Elevation of a window line: the priced snapshot's geometry, else drawn from the saved spec. */
-function WindowLineSketch({ line, estimate }: { line: NonNullable<CustomerEstimatePricing["sections"]>["windows"]["lines"][number]; estimate: CustomerEstimate }) {
+export function WindowLineSketch({ line, estimate, size = 128, plain = false }: {
+  line: Pick<NonNullable<CustomerEstimatePricing["sections"]>["windows"]["lines"][number], "id" | "drawing">;
+  estimate: CustomerEstimate;
+  size?: number;
+  /** Without its measurements (a small picture). */
+  plain?: boolean;
+}) {
   const spec = estimate.windows.find((item) => item.id === line.id)?.spec as Record<string, unknown> | undefined;
   // Snapshots priced before drawings carried a colour fall back to the saved line's.
   const colour = line.drawing?.exterior_colour || specExteriorColour(spec);
-  if (line.drawing) return <WindowUnitDrawing geometry={line.drawing} colour={colour} size={128} showDimensions labelPx={9} showIndexes={false} />;
+  if (line.drawing) return <WindowUnitDrawing geometry={line.drawing} colour={colour} size={size} showDimensions={!plain} labelPx={9} showIndexes={false} />;
   const drawable = spec ? layoutFromLegacySpec(spec) : null;
   if (!drawable) return null;
-  return <WindowUnitDrawing layout={drawable.layout} width={drawable.width} height={drawable.height} colour={colour} size={128} showDimensions labelPx={9} showIndexes={false} />;
+  return <WindowUnitDrawing layout={drawable.layout} width={drawable.width} height={drawable.height} grilles={drawable.grilles} colour={colour} size={size} showDimensions={!plain} labelPx={9} showIndexes={false} />;
 }
 
 /** Scope summary and standing features of one collection, after the totals. */

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CustomerEstimate,
   CustomerEstimateDraft,
@@ -36,6 +36,19 @@ import PaymentSchedulePicker from "@/components/estimate/PaymentSchedulePicker";
 import { PAYMENT_SCHEDULE_PRESETS, scheduleProblem } from "@/lib/paymentSchedule";
 import OrderChecklistImport from "@/components/estimate/OrderChecklistImport";
 import ProfitPanel from "@/components/estimate/ProfitPanel";
+import {
+  LivePreview,
+  PROJECT_STEPS,
+  ProductCard,
+  ReadyChecklist,
+  StepTabs,
+  doorThumbs,
+  quietAction,
+  stepFromHash,
+  windowThumbs,
+  type CheckItem,
+  type ProjectStep,
+} from "@/components/estimate/ProjectSteps";
 import { estimateToDraft, newEstimateLineId } from "@/lib/quoteHandoff";
 import { overrideReasonFor, useViewMode } from "@/lib/viewMode";
 
@@ -177,6 +190,21 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
   const [message, setMessage] = useState<string | null>(null);
   const [taxRates, setTaxRates] = useState<Record<string, TaxRateEntry>>({});
   const [packages, setPackages] = useState<SavedTemplate<EstimatePackage>[]>([]);
+  // Where the page opens is decided once, when the estimate loads: typing a name must not move it on.
+  const [current, setStep] = useState<ProjectStep>("customer");
+  /** The draft as the server has it, to know when there is something to save; null until it is saved once. */
+  const [savedDraft, setSavedDraft] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [saveProblem, setSaveProblem] = useState<string | null>(null);
+  const top = useRef<HTMLDivElement | null>(null);
+
+  /** The estimate as the server answered: what is on screen is what is saved. */
+  const showSaved = useCallback((next: CustomerEstimate, justNow = true) => {
+    setEstimate(next);
+    setSavedDraft(JSON.stringify(estimateToDraft(next)));
+    setSaveProblem(null);
+    if (justNow) setSavedAt(new Date().toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }));
+  }, []);
   // Internal cost and margin follow the app-wide internal / customer view.
   const { internal: showInternal, managerTokenRequired } = useViewMode();
   const pricingFingerprint = useMemo(
@@ -198,7 +226,8 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
     if (!estimateId) return;
     fetchCustomerEstimate(estimateId)
       .then((loaded) => {
-        setEstimate(loaded);
+        showSaved(loaded, false);
+        setStep(stepFromHash() ?? (isLockedStatus(loaded.status) ? "send" : loaded.windows.length || loaded.doors.length || loaded.customer_name.trim() ? "products" : "customer"));
         // Saved without a price (say the door builder's pricing call failed after saving):
         // price it now, as after an edit, so the totals and Draft PDF come back on their own.
         setNeedsReprice(!loaded.pricing);
@@ -208,7 +237,7 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
       })
       .catch((reason) => setError(reason instanceof Error ? reason.message : "Could not load this estimate."))
       .finally(() => setLoading(false));
-  }, [estimateId]);
+  }, [estimateId, showSaved]);
 
   useEffect(() => {
     fetchBusinessSettings()
@@ -378,7 +407,7 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
 
   async function saveCurrent(): Promise<CustomerEstimate> {
     const saved = estimate.id ? await updateCustomerEstimate(estimate.id, asDraft(estimate)) : await createCustomerEstimate(asDraft(estimate));
-    setEstimate(saved);
+    showSaved(saved);
     setNeedsReprice(false);
     return saved;
   }
@@ -393,8 +422,7 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
     } finally { setBusy(false); }
   }
 
-  async function openWindowWorkspace(mode: "add" | "edit" = "edit") {
-    if (!estimate.id) return;
+  async function openWindowWorkspace(mode: "add" | "edit" | "design" = "edit") {
     if (!editable) {
       window.location.href = `/?projectId=${estimate.id}&editWindows=1`;
       return;
@@ -404,14 +432,15 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
       const saved = await saveCurrent();
       window.location.href = mode === "edit"
         ? `/?projectId=${saved.id}&editWindows=1`
-        : `/?projectId=${saved.id}`;
+        : mode === "design"
+          ? `/windows/walkthrough?projectId=${saved.id}`
+          : `/?projectId=${saved.id}`;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save the project before opening the window quote.");
     } finally { setBusy(false); }
   }
 
   async function openDoorWorkspace(mode: "add" | "edit" | "design" = "edit", doorId?: string) {
-    if (!estimate.id) return;
     const focus = doorId ? `&editDoorId=${encodeURIComponent(doorId)}` : "";
     if (!editable) {
       window.location.href = `/doors?projectId=${estimate.id}&editDoors=1${focus}`;
@@ -436,7 +465,7 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
       const draft = { ...asDraft(estimate), commercial };
       const saved = estimate.id ? await updateCustomerEstimate(estimate.id, draft) : await createCustomerEstimate(draft);
       const priced = await priceCustomerEstimate(saved.id, managerToken.trim() || undefined);
-      setEstimate(priced);
+      showSaved(priced);
       setNeedsReprice(false);
       setMessage(priced.pricing?.review_required ? "Priced with review items. Resolve them before finalization." : successMessage);
     } catch (reason) {
@@ -465,7 +494,7 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
           : await createCustomerEstimate(draft);
         const priced = await priceCustomerEstimate(saved.id);
         if (pricingFingerprintRef.current !== expectedFingerprint) return;
-        setEstimate(priced);
+        showSaved(priced);
         setNeedsReprice(false);
         setMessage(priced.pricing?.review_required ? "Live price updated with review items." : "Live price updated.");
       } catch (reason) {
@@ -477,7 +506,35 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
       }
     }, 700);
     return () => window.clearTimeout(timer);
-  }, [editable, estimate, needsReprice, pricingFingerprint]);
+  }, [editable, estimate, needsReprice, pricingFingerprint, showSaved]);
+
+  // Everything else on the estimate (names, dates, notes, terms) saves itself a moment after the typing stops.
+  // The answer isn't put on screen: only what was sent is marked saved, so typing on is never overwritten.
+  const draftNow = useMemo(() => JSON.stringify(estimateToDraft(estimate)), [estimate]);
+  const unsaved = editable && draftNow !== savedDraft;
+  useEffect(() => {
+    if (!unsaved || !estimate.id || needsReprice || busy || autoPricing) return;
+    const sent = draftNow;
+    const snapshot = estimate;
+    const timer = window.setTimeout(async () => {
+      try {
+        const saved = await updateCustomerEstimate(snapshot.id, asDraft(snapshot));
+        setSavedDraft(sent);
+        setSavedAt(new Date().toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }));
+        setSaveProblem(null);
+        setEstimate((current) => ({ ...current, updated_at: saved.updated_at, document: saved.document }));
+      } catch (reason) {
+        setSaveProblem(reason instanceof Error ? reason.message : "Could not save the last change.");
+      }
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [unsaved, draftNow, estimate, needsReprice, busy, autoPricing]);
+
+  const goTo = useCallback((next: ProjectStep) => {
+    setStep(next);
+    window.history.replaceState(window.history.state, "", `#${next}`);
+    top.current?.scrollIntoView({ block: "start" });
+  }, []);
 
   async function applyAgreedTotal() {
     if (!editable || !estimate.pricing || !agreedOffer) return;
@@ -511,15 +568,22 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
     await priceProjectWithCommercial(commercial, "Estimate priced at the agreed customer total.");
   }
 
-  async function startQuote(path: "/" | "/doors") {
-    setBusy(true); setError(null); setMessage(null);
-    try {
-      const saved = await saveCurrent();
-      window.location.href = `${path}?projectId=${saved.id}`;
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not create the project.");
-      setBusy(false);
+  /** The next step; a new estimate is saved first, so it has somewhere to put the products. */
+  async function next() {
+    const following = PROJECT_STEPS[PROJECT_STEPS.findIndex((item) => item.id === current) + 1];
+    if (!following) return;
+    if (!estimate.id) {
+      setBusy(true); setError(null); setMessage(null);
+      try {
+        const saved = await saveCurrent();
+        window.location.href = `/projects/${saved.id}#${following.id}`;
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "Could not create the project.");
+        setBusy(false);
+      }
+      return;
     }
+    goTo(following.id);
   }
 
   async function finalizeProject() {
@@ -527,8 +591,9 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
     setBusy(true); setError(null); setMessage(null);
     try {
       const finalized = await finalizeCustomerEstimate(estimate.id);
-      setEstimate(finalized);
-      setMessage("Estimate finalized. It is now read-only.");
+      showSaved(finalized);
+      goTo("send");
+      setMessage("Estimate finalized. It is now read-only: send it to the customer below.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not finalize the estimate.");
     } finally { setBusy(false); }
@@ -549,25 +614,62 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
   // The CRM imports the saved pricing snapshot, so only offer it once the
   // project is priced (or finalized) and has no unsaved product changes.
 
+  const locked = !editable;
+  const hasProducts = estimate.windows.length > 0 || estimate.doors.length > 0;
+  const following = PROJECT_STEPS[PROJECT_STEPS.findIndex((item) => item.id === current) + 1];
+  const working = busy || autoPricing;
+  const reviewRequired = Boolean(estimate.pricing?.review_required);
+  const pricedNow = Boolean(estimate.pricing) && !needsReprice;
+  const canFinalize = Boolean(estimate.id) && !working && estimate.status === "priced" && !needsReprice && !reviewRequired && missingLocationLabels.length === 0;
+  const sections = estimate.pricing?.sections;
+  const totals = estimate.pricing?.totals;
+  const optionCount = (estimate.tiers || []).length;
+  const doorOptions = estimate.pricing?.door_options;
+  const mainOption = estimate.pricing?.tiers?.find((tier) => tier.id === estimate.pricing?.quoted_tier)?.name;
+  const show = (id: ProjectStep) => (current === id ? "grid gap-4" : "hidden");
+
+  const readyItems: CheckItem[] = [
+    { id: "name", label: estimate.customer_name.trim() ? `For ${estimate.customer_name.trim()}` : "Customer's name", state: estimate.customer_name.trim() ? "ok" : "todo", fix: { label: "Add it", onClick: () => goTo("customer") } },
+    { id: "email", label: estimate.email.trim() ? estimate.email.trim() : "No email yet", state: estimate.email.trim() ? "ok" : "note", detail: estimate.email.trim() ? undefined : "Needed to email the estimate; the link can be shared without one.", fix: { label: "Add it", onClick: () => goTo("customer") } },
+    { id: "products", label: hasProducts ? [estimate.windows.length ? `${estimate.windows.length} window line${estimate.windows.length === 1 ? "" : "s"}` : "", estimate.doors.length ? `${estimate.doors.length} door${estimate.doors.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ") : "Windows or doors", state: hasProducts ? "ok" : "todo", fix: { label: "Add them", onClick: () => goTo("products") } },
+    ...(hasProducts ? [{
+      id: "locations", label: missingLocationLabels.length ? "A location for every window and door" : "Every window and door has a location", state: missingLocationLabels.length ? "todo" as const : "ok" as const,
+      detail: missingLocationLabels.length ? `Missing: ${missingLocationLabels.join(", ")}.` : undefined,
+      fix: { label: "Add them", onClick: () => (missingLocationLabels.some((label) => label.startsWith("window")) ? openWindowWorkspace("edit") : openDoorWorkspace("edit")) },
+    }] : []),
+    { id: "price", label: reviewRequired ? "The price needs a review" : pricedNow ? `Priced at ${money(totals?.total)}` : "Priced", state: pricedNow && !reviewRequired ? "ok" : "todo", detail: reviewRequired ? "See what to check below." : undefined, fix: { label: "See it", onClick: () => goTo("price") } },
+  ];
+
   if (loading) return <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">Loading estimate…</p>;
 
   return (
-    <div className="project-estimate-shell">
+    <div className="project-estimate-shell xl:-mx-12" ref={top}>
       <div className="project-toolbar no-print">
-        <div><p className="eyebrow">Project estimate</p><h2>{estimate.estimate_number || "New Better View estimate"}{(estimate.revision_number || 1) > 1 ? <span className="status-pill ml-2 align-middle">Rev {estimate.revision_number}</span> : null}{estimate.deleted_at ? <span className="status-pill status-lost ml-2 align-middle">In trash</span> : null}{estimate.crm_opportunity_id ? <span className="status-pill ml-2 align-middle" title="Started from a CRM opportunity; it imports back to the same opportunity">Linked to CRM</span> : null}{estimate.is_preliminary ? <span className="status-pill status-sent ml-2 align-middle" title="Openings copied from a same-model home; confirm with a site measure">Preliminary</span> : null}</h2><p className="text-muted">{!editable ? "Finalized customer document — create a revision to change it" : autoPricing ? "Updating the live price…" : "Window and door prices update automatically as selections change."}</p></div>
+        <div><p className="eyebrow">Project estimate</p><h2>{estimate.estimate_number || "New Better View estimate"}{(estimate.revision_number || 1) > 1 ? <span className="status-pill ml-2 align-middle">Rev {estimate.revision_number}</span> : null}{estimate.deleted_at ? <span className="status-pill status-lost ml-2 align-middle">In trash</span> : null}{estimate.crm_opportunity_id ? <span className="status-pill ml-2 align-middle" title="Started from a CRM opportunity; it imports back to the same opportunity">Linked to CRM</span> : null}{estimate.is_preliminary ? <span className="status-pill status-sent ml-2 align-middle" title="Openings copied from a same-model home; confirm with a site measure">Preliminary</span> : null}</h2><p className="text-muted">{[estimate.customer_name.trim(), estimate.project_name.trim()].filter(Boolean).join(" · ") || "Prices update by themselves as you choose."}{locked ? " · Finalized: create a revision to change it" : ""}</p></div>
         <div className="project-actions">
-          {!editable ? <><a className="button secondary" href={estimatePdfUrl(estimate.id)} target="_blank" rel="noreferrer">Download PDF</a><button className="button secondary" type="button" onClick={() => window.print()}>Print</button></> : <><button className="button secondary" type="button" onClick={saveDraft} disabled={busy || autoPricing}>Save draft</button>{estimate.id && estimate.pricing && !needsReprice ? <a className="button secondary" href={estimatePdfUrl(estimate.id)} target="_blank" rel="noreferrer" title="Draft PDF of the last saved pricing, including sizes; available even while review warnings are open">Draft PDF</a> : null}{error && needsReprice ? <button className="button secondary" type="button" onClick={priceProject} disabled={busy || autoPricing || (!estimate.windows.length && !estimate.doors.length)}>{autoPricing ? "Updating…" : "Retry pricing"}</button> : null}<button className="button primary" type="button" title={missingLocationLabels.length ? `Add a location to ${missingLocationLabels.join(", ")}` : undefined} onClick={finalizeProject} disabled={busy || autoPricing || !estimate.id || estimate.status !== "priced" || needsReprice || Boolean(estimate.pricing?.review_required) || missingLocationLabels.length > 0}>{busy || autoPricing ? "Working…" : "Finalize estimate"}</button></>}{CRM_URL && estimate.id ? <button className="button secondary" type="button" title={!estimate.pricing || needsReprice ? "Price the estimate before sending it to the CRM" : estimate.crm_opportunity_id ? "Import this estimate into the linked CRM opportunity" : "Add this customer to the CRM with this estimate"} onClick={sendToCrm} disabled={busy || autoPricing || !estimate.pricing || needsReprice}>Send to CRM</button> : null}
+          {locked
+            ? <><a className="button secondary" href={estimatePdfUrl(estimate.id)} target="_blank" rel="noreferrer">Download PDF</a><button className="button secondary" type="button" onClick={() => window.print()}>Print</button></>
+            : <>{estimate.id && pricedNow ? <a className="button secondary" href={estimatePdfUrl(estimate.id)} target="_blank" rel="noreferrer" title="Draft PDF of the last saved pricing, including sizes; available even while review warnings are open">Draft PDF</a> : null}{error && needsReprice ? <button className="button secondary" type="button" onClick={priceProject} disabled={working || !hasProducts}>{autoPricing ? "Updating…" : "Retry pricing"}</button> : null}</>}
+          {CRM_URL && estimate.id ? <button className="button secondary" type="button" title={!estimate.pricing || needsReprice ? "Price the estimate before sending it to the CRM" : estimate.crm_opportunity_id ? "Import this estimate into the linked CRM opportunity" : "Add this customer to the CRM with this estimate"} onClick={sendToCrm} disabled={busy || autoPricing || !estimate.pricing || needsReprice}>Send to CRM</button> : null}
         </div>
       </div>
 
-      {message ? <p className="project-message no-print">{message}</p> : null}
-      {error ? <p className="project-error no-print">{error}</p> : null}
+      <StepTabs
+        current={current}
+        done={{ customer: Boolean(estimate.customer_name.trim()), products: hasProducts, options: optionCount > 0, price: pricedNow && !reviewRequired, send: ["sent", "viewed", "accepted"].includes(estimate.status) }}
+        attention={locked ? {} : { send: hasProducts && (reviewRequired || missingLocationLabels.length > 0) }}
+        onGo={(id) => (estimate.id || id === "customer" ? goTo(id) : next())}
+      />
+
+      <div className="mt-4">
+        {message ? <p className="project-message no-print" role="status">{message}</p> : null}
+        {error ? <p className="project-error no-print" role="alert">{error}</p> : null}
+      </div>
 
       <div className="project-workspace">
         <section className="project-editor no-print">
-          {estimate.id ? <EstimateLifecycle estimate={estimate} onChanged={(next) => setEstimate(next)} onRevise={reviseProject} onDuplicate={duplicateProject} busy={busy || autoPricing} /> : null}
-
-          <div className="editor-card"><div className="card-heading"><div><p className="eyebrow">Customer details</p><h3>Who is this estimate for?</h3></div><span className={`status-pill status-${estimate.status}`}>{estimate.status}</span></div><div className="editor-grid">
+          <div className={show("customer")}>
+            <div className="editor-card"><div className="card-heading"><h3>Who is this estimate for?</h3><span className={`status-pill status-${estimate.status}`}>{estimate.status}</span></div><div className="editor-grid">
             <Field label="Customer name *"><input className="project-input" value={estimate.customer_name} onChange={(event) => updateMetadata({ customer_name: event.target.value })} disabled={!editable} /></Field>
             <Field label="Company (optional)"><input className="project-input" value={estimate.company_name} onChange={(event) => updateMetadata({ company_name: event.target.value })} disabled={!editable} placeholder="Business or organization name" /></Field>
             <Field label="Email"><input className="project-input" type="email" value={estimate.email} onChange={(event) => updateMetadata({ email: event.target.value })} disabled={!editable} /></Field>
@@ -584,7 +686,114 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
             <Field label="Notes" className="field-span-2"><textarea className="project-input" rows={2} value={estimate.notes} onChange={(event) => updateMetadata({ notes: event.target.value })} disabled={!editable} /></Field>
             <Field label="Internal memo (staff only: goes to the CRM, never on the estimate)" className="field-span-2"><textarea className="project-input" rows={2} maxLength={5000} value={estimate.internal_memo ?? ""} onChange={(event) => updateMetadata({ internal_memo: event.target.value })} disabled={!editable} placeholder="e.g. Collect balance by cheque on install day" /></Field>
             <Field label="Terms" className="field-span-2"><textarea className="project-input" rows={3} value={estimate.terms} onChange={(event) => updateMetadata({ terms: event.target.value })} disabled={!editable} /></Field>
-            <Field label="Terms of payment (printed on the estimate; the CRM bills against it)" className="field-span-2">
+          </div></div>
+          </div>
+
+          <div className={show("products")}>
+            <ProductCard
+              title="Windows and patio doors"
+              count={estimate.windows.length ? `${estimate.windows.length} line${estimate.windows.length === 1 ? "" : "s"}` : null}
+              price={sections && estimate.windows.length ? money(sections.windows.total) : null}
+              empty="None yet. Design them with the customer and see the price of each choice, or enter styles and sizes yourself."
+              thumbs={windowThumbs(estimate)}
+              primary={<button type="button" className="button primary" onClick={() => openWindowWorkspace("design")} disabled={working || locked} title="Design the house's windows with the customer in 3D, see what each choice costs and save options">Design with the customer</button>}
+              links={<>
+                {estimate.windows.length ? <button type="button" className={quietAction} onClick={() => openWindowWorkspace("edit")} disabled={working || locked}>Edit</button> : null}
+                <button type="button" className={quietAction} onClick={() => openWindowWorkspace("add")} disabled={working || locked}>{estimate.windows.length ? "Add another" : "Enter them yourself"}</button>
+                {estimate.id && editable ? <Link className={quietAction} href={`/projects/${estimate.id}/measure`}>Measure sheet</Link> : null}
+                {editable ? <OrderChecklistImport editable={editable} busy={busy || autoPricing} existingCount={estimate.windows.length} onApply={(windows, mode) => productChanged((current) => ({ ...current, windows: mode === "append" ? [...current.windows, ...windows] : windows }))} /> : null}
+              </>}
+            />
+            <ProductCard
+              title={estimate.doors.length === 1 && /front|entry|main/i.test(estimate.doors[0].location) ? "Front door" : "Entry doors"}
+              count={estimate.doors.length ? (doorOptions ? `${estimate.doors.length} to choose from` : `${estimate.doors.length} door${estimate.doors.length === 1 ? "" : "s"}`) : null}
+              price={sections && estimate.doors.length ? money(sections.doors.total) : null}
+              priceNote={doorOptions && mainOption ? `${mainOption}, tax included` : undefined}
+              empty="None yet. Design one with the customer in steel or fiberglass, or enter it yourself."
+              thumbs={doorThumbs(estimate)}
+              primary={<button type="button" className="button primary" onClick={() => openDoorWorkspace("design")} disabled={working || locked} title="Design a door with the customer step by step, price it and save options">Design with the customer</button>}
+              links={<>
+                {estimate.doors.length ? <button type="button" className={quietAction} onClick={() => openDoorWorkspace("edit")} disabled={working || locked}>Edit</button> : null}
+                <button type="button" className={quietAction} onClick={() => openDoorWorkspace("add")} disabled={working || locked}>{estimate.doors.length ? "Add another" : "Enter it yourself"}</button>
+              </>}
+            />
+            {estimate.pricing?.review_required ? <div className="review-box"><strong>Review required before finalization</strong>{estimate.pricing.warnings.map((warning, index) => <p key={`${warning.code}-${index}`}>{warning.message}</p>)}</div> : estimate.pricing?.warnings.length ? <div className="review-box"><strong>Warnings (finalizing is allowed)</strong>{estimate.pricing.warnings.map((warning, index) => <p key={`${warning.code}-${index}`}>{warning.message}</p>)}</div> : null}
+            {editable && !estimate.windows.length && !estimate.doors.length && packages.length ? (
+              <div className="editor-card">
+                <div className="card-heading"><div><p className="eyebrow">Packages</p><h3>Start from a saved package</h3></div></div>
+                <select className="project-input" defaultValue="" onChange={(event) => { if (event.target.value) startFromPackage(event.target.value); }}>
+                  <option value="">Choose a package…</option>
+                  {packages.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </div>
+            ) : null}
+            <JobItemsCard estimate={estimate} editable={editable} onChange={(adders: EstimateAdder[]) => scopeChanged({ adders })} />
+            <SameModelCard
+              estimate={estimate}
+              editable={editable}
+              busy={busy || autoPricing}
+              ensureSaved={saveCurrent}
+              onApply={(openings, model) => {
+                productChanged((current) => ({ ...current, windows: openings.windows, doors: openings.doors, is_preliminary: true, home_model_id: model.id }));
+              }}
+              onPreliminaryChange={(value) => updateMetadata({ is_preliminary: value })}
+            />
+            {estimate.id ? <PhotosCard estimate={estimate} /> : null}
+            {hasProducts ? (
+              <div className="project-actions"><button type="button" className="button secondary" onClick={saveAsPackage} disabled={busy}>Save products as a reusable package</button></div>
+            ) : null}
+          </div>
+
+          <div className={show("options")}>
+            <OptionTiersCard estimate={estimate} editable={editable} internal={showInternal} updating={needsReprice || working} onBake={estimate.id ? bakeVariation : undefined} onChange={(tiers: EstimateTier[], selected_tier: string | null) => scopeChanged({ tiers, selected_tier })} />
+          </div>
+
+          <div className={show("price")}>
+            <div className="editor-card">
+              <div className="card-heading"><h3>The price</h3>{mainOption ? <span className="rounded-full bg-[#e3eef6] px-2.5 py-1 text-xs font-semibold text-[#0a5f96]">Main price: {mainOption}</span> : null}</div>
+              {totals && sections ? (
+                <dl className="space-y-2 text-sm text-[#24435a]">
+                  {estimate.windows.length ? <div className="flex justify-between gap-4"><dt>Windows and patio doors</dt><dd className="tabular-nums">{money(sections.windows.base_subtotal ?? sections.windows.subtotal)}</dd></div> : null}
+                  {estimate.doors.length ? <div className="flex justify-between gap-4"><dt>Entry doors</dt><dd className="tabular-nums">{money(sections.doors.base_subtotal ?? sections.doors.subtotal)}</dd></div> : null}
+                  {sections.adders?.lines.length ? <div className="flex justify-between gap-4"><dt>Additional work</dt><dd className="tabular-nums">{money(sections.adders.subtotal)}</dd></div> : null}
+                  {(totals.discount || 0) > 0 ? <div className="flex justify-between gap-4 text-emerald-700"><dt>Offer discount</dt><dd className="tabular-nums">−{money(totals.discount)}</dd></div> : null}
+                  <div className="flex justify-between gap-4 border-t border-[#e3ebf2] pt-2"><dt>Subtotal</dt><dd className="tabular-nums">{money(totals.subtotal)}</dd></div>
+                  {(totals.tax_lines?.length ? totals.tax_lines : [{ label: totals.tax_label || "HST", amount: totals.hst }]).map((line) => <div key={line.label} className="flex justify-between gap-4"><dt>{line.label}</dt><dd className="tabular-nums">{money(line.amount)}</dd></div>)}
+                  <div className="flex items-baseline justify-between gap-4 border-t border-[#c3d6e4] pt-3"><dt className="text-base font-semibold text-[#08243a]">Total</dt><dd className="text-2xl font-bold tabular-nums text-[#08243a]">{money(totals.total)}</dd></div>
+                </dl>
+              ) : <p className="project-help">Add windows or doors and the price appears here.</p>}
+            </div>
+            <div className="editor-card">
+              <div className="card-heading"><div><p className="eyebrow">Sales price</p><h3>Agreed customer total</h3></div><span className="status-pill">{estimate.commercial.agreed_customer_total != null ? "Offer set" : "List / preset"}</span></div>
+              <p className="project-help">Enter the customer’s total including tax. A lower total becomes a window merchandise discount; a higher one raises the window product price. Installation, doors, and job items keep their price either way.</p>
+              {!estimate.pricing ? <p className="review-box">Price the estimate first. Once the current estimate is priced, enter the total the customer agreed to and apply it.</p> : null}
+              {estimate.pricing && !agreedBasis ? <p className="review-box">An agreed total can be converted into a discount when the estimate contains windows. Door-only estimates keep their catalog price.</p> : null}
+              <div className="editor-grid">
+                <Field label="Customer agreed total (incl. tax)"><input className="project-input" type="number" min={0} step={0.01} value={agreedTotalText} onChange={(event) => setAgreedTotalText(event.target.value)} disabled={!editable || !estimate.pricing || busy} placeholder="e.g. 12500.00" /></Field>
+                <div className="project-actions"><button type="button" className="button primary" onClick={applyAgreedTotal} disabled={!editable || busy || !estimate.pricing || !agreedOffer}>{busy ? "Working…" : "Apply agreed total & price"}</button></div>
+              </div>
+              {agreedBasis && agreedOffer && !agreedOffer.error ? <div className="offer-summary">
+                <div><span>Preset total</span><strong>{money(agreedOffer.baseTotal)}</strong></div>
+                {agreedOffer.aboveBase
+                  ? <div><span>Price increase</span><strong>+{money(agreedOffer.increaseAmount)}</strong></div>
+                  : <div><span>Offer discount</span><strong>−{money(agreedOffer.discountAmount)}</strong></div>}
+                <div><span>Authorized minimum</span><strong>{money(agreedOffer.minimumAuthorizedTotal)}</strong></div>
+                <div><span>Price-book floor</span><strong>{money(agreedOffer.minimumFloorTotal)}</strong></div>
+                {agreedOffer.aboveBase
+                  ? <div><span>Merchandise increase rate</span><strong>+{(-agreedOffer.discountPercent).toFixed(2)}%</strong></div>
+                  : <div><span>Merchandise discount rate</span><strong>{agreedOffer.discountPercent.toFixed(2)}%</strong></div>}
+              </div> : null}
+              {agreedOffer?.aboveBase && !agreedOffer.aboveIncreaseLimit ? <p className="project-help">The window product price is raised to meet this total. The customer sees only the higher prices — no increase line is shown.</p> : null}
+              {agreedOffer?.aboveIncreaseLimit ? <div className="review-box"><strong>The agreed total is too far above the estimate.</strong><p>It would raise the window product price by more than {MAX_PRICE_INCREASE_PERCENT}%. Check the amount, or change the scope.</p></div> : null}
+              {agreedOffer?.belowHardMinimum ? <div className="review-box"><strong>The agreed total is too low to price safely.</strong><p>It would reduce the merchandise below zero after protecting installation, doors, and job items.</p></div> : null}
+              {agreedOffer?.underAuthorizedFloor ? <div className="review-box"><strong>Manager approval required</strong><p>This offer is below the authorized minimum of {money(agreedOffer.minimumAuthorizedTotal)}. Add the reason{managerTokenRequired ? " and authorization token" : ""} before applying it.</p><div className="editor-grid">
+                <Field label="Manager reason"><input className="project-input" value={managerReason} onChange={(event) => setManagerReason(event.target.value)} disabled={!editable || busy} placeholder="Approved promotional offer" /></Field>
+                {managerTokenRequired ? <Field label="Manager authorization token"><input className="project-input" type="password" value={managerToken} onChange={(event) => setManagerToken(event.target.value)} disabled={!editable || busy} placeholder="Required for override" /></Field> : null}
+              </div></div> : null}
+            </div>
+            <div className="editor-card">
+              <div className="card-heading"><h3>Terms of payment</h3></div>
+              <p className="project-help">Printed on the estimate, and what the CRM bills against.</p>
               <PaymentSchedulePicker
                 value={estimate.payment_schedule}
                 typedTerms={estimate.payment_terms}
@@ -593,104 +802,38 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
                 disabled={!editable}
                 onChange={(schedule) => updateMetadata({ payment_schedule: schedule, payment_terms: "" })}
               />
-            </Field>
-          </div></div>
-
-          <SameModelCard
-            estimate={estimate}
-            editable={editable}
-            busy={busy || autoPricing}
-            ensureSaved={saveCurrent}
-            onApply={(openings, model) => {
-              productChanged((current) => ({ ...current, windows: openings.windows, doors: openings.doors, is_preliminary: true, home_model_id: model.id }));
-            }}
-            onPreliminaryChange={(value) => updateMetadata({ is_preliminary: value })}
-          />
-
-          <div className="editor-card">
-            <div className="card-heading"><div><p className="eyebrow">Sales price</p><h3>Agreed customer total</h3></div><span className="status-pill">{estimate.commercial.agreed_customer_total != null ? "Offer set" : "List / preset"}</span></div>
-            <p className="project-help">Enter the customer’s total including tax. A lower total becomes a window merchandise discount; a higher one raises the window product price. Installation, doors, and job items keep their price either way.</p>
-            {!estimate.pricing ? <p className="review-box">Price the estimate first. Once the current estimate is priced, enter the total the customer agreed to and apply it.</p> : null}
-            {estimate.pricing && !agreedBasis ? <p className="review-box">An agreed total can be converted into a discount when the estimate contains windows. Door-only estimates keep their catalog price.</p> : null}
-            <div className="editor-grid">
-              <Field label="Customer agreed total (incl. tax)"><input className="project-input" type="number" min={0} step={0.01} value={agreedTotalText} onChange={(event) => setAgreedTotalText(event.target.value)} disabled={!editable || !estimate.pricing || busy} placeholder="e.g. 12500.00" /></Field>
-              <div className="project-actions"><button type="button" className="button primary" onClick={applyAgreedTotal} disabled={!editable || busy || !estimate.pricing || !agreedOffer}>{busy ? "Working…" : "Apply agreed total & price"}</button></div>
             </div>
-            {agreedBasis && agreedOffer && !agreedOffer.error ? <div className="offer-summary">
-              <div><span>Preset total</span><strong>{money(agreedOffer.baseTotal)}</strong></div>
-              {agreedOffer.aboveBase
-                ? <div><span>Price increase</span><strong>+{money(agreedOffer.increaseAmount)}</strong></div>
-                : <div><span>Offer discount</span><strong>−{money(agreedOffer.discountAmount)}</strong></div>}
-              <div><span>Authorized minimum</span><strong>{money(agreedOffer.minimumAuthorizedTotal)}</strong></div>
-              <div><span>Price-book floor</span><strong>{money(agreedOffer.minimumFloorTotal)}</strong></div>
-              {agreedOffer.aboveBase
-                ? <div><span>Merchandise increase rate</span><strong>+{(-agreedOffer.discountPercent).toFixed(2)}%</strong></div>
-                : <div><span>Merchandise discount rate</span><strong>{agreedOffer.discountPercent.toFixed(2)}%</strong></div>}
-            </div> : null}
-            {agreedOffer?.aboveBase && !agreedOffer.aboveIncreaseLimit ? <p className="project-help">The window product price is raised to meet this total. The customer sees only the higher prices — no increase line is shown.</p> : null}
-            {agreedOffer?.aboveIncreaseLimit ? <div className="review-box"><strong>The agreed total is too far above the estimate.</strong><p>It would raise the window product price by more than {MAX_PRICE_INCREASE_PERCENT}%. Check the amount, or change the scope.</p></div> : null}
-            {agreedOffer?.belowHardMinimum ? <div className="review-box"><strong>The agreed total is too low to price safely.</strong><p>It would reduce the merchandise below zero after protecting installation, doors, and job items.</p></div> : null}
-            {agreedOffer?.underAuthorizedFloor ? <div className="review-box"><strong>Manager approval required</strong><p>This offer is below the authorized minimum of {money(agreedOffer.minimumAuthorizedTotal)}. Add the reason{managerTokenRequired ? " and authorization token" : ""} before applying it.</p><div className="editor-grid">
-              <Field label="Manager reason"><input className="project-input" value={managerReason} onChange={(event) => setManagerReason(event.target.value)} disabled={!editable || busy} placeholder="Approved promotional offer" /></Field>
-              {managerTokenRequired ? <Field label="Manager authorization token"><input className="project-input" type="password" value={managerToken} onChange={(event) => setManagerToken(event.target.value)} disabled={!editable || busy} placeholder="Required for override" /></Field> : null}
-            </div></div> : null}
+            {estimate.pricing?.profitability && showInternal ? <ProfitPanel pricing={estimate.pricing} /> : null}
           </div>
 
-          <div className="product-hub">
-            <article className="product-hub-card">
-              <div className="product-hub-icon" aria-hidden="true">▦</div>
-              <div className="product-hub-copy">
-                <div className="product-hub-heading"><div><p className="eyebrow">Windows &amp; patio doors</p><h3>{estimate.windows.length ? `${estimate.windows.length} line${estimate.windows.length === 1 ? "" : "s"} added` : "Add windows"}</h3></div><span className="count-badge">{estimate.windows.length}</span></div>
-                <p>Configure styles, sizes, glazing, accessories, and sales pricing in the full Window City builder.</p>
-                {estimate.pricing && estimate.windows.length ? <strong className="product-hub-total">{money(estimate.pricing.sections.windows.total)} <span>including tax</span></strong> : null}
-                <div className="product-hub-actions">
-                  {estimate.id && editable ? <Link className="button secondary" href={`/projects/${estimate.id}/measure`}>Measure sheet</Link> : null}
-                  {estimate.windows.length ? <button type="button" className="button secondary" onClick={() => openWindowWorkspace("edit")} disabled={busy || autoPricing || !editable}>{busy ? "Saving project…" : "Edit existing"}</button> : null}
-                  <button type="button" className="button primary" onClick={() => estimate.id ? openWindowWorkspace("add") : startQuote("/")} disabled={busy || autoPricing || !editable}>{busy ? "Saving project…" : estimate.windows.length ? "Add more windows" : "Save & add windows"}</button>
-                  {editable ? <OrderChecklistImport editable={editable} busy={busy || autoPricing} existingCount={estimate.windows.length} onApply={(windows, mode) => productChanged((current) => ({ ...current, windows: mode === "append" ? [...current.windows, ...windows] : windows }))} /> : null}
-                </div>
+          <div className={show("send")}>
+            {editable ? (
+              <div className="editor-card">
+                <div className="card-heading"><h3>{canFinalize ? "Ready to finalize" : "Before it goes to the customer"}</h3></div>
+                <ReadyChecklist items={readyItems} />
+                <p className="mt-3 max-w-prose text-[0.82rem] leading-snug text-[#4d6577]">Finalize locks the estimate and makes the customer&apos;s link and PDF. You can still make a revision later.</p>
               </div>
-            </article>
-
-            <article className="product-hub-card">
-              <div className="product-hub-icon door" aria-hidden="true">▯</div>
-              <div className="product-hub-copy">
-                <div className="product-hub-heading"><div><p className="eyebrow">Entry doors</p><h3>{estimate.doors.length ? `${estimate.doors.length} opening${estimate.doors.length === 1 ? "" : "s"} added` : "Add doors"}</h3></div><span className="count-badge">{estimate.doors.length}</span></div>
-                <p>Configure door systems, glass, sidelites, hardware, finishes, and installation in the Palma builder.</p>
-                {estimate.pricing && estimate.doors.length ? <strong className="product-hub-total">{money(estimate.pricing.sections.doors.total)} <span>including tax</span></strong> : null}
-                <div className="product-hub-actions">
-                  {estimate.doors.length ? <button type="button" className="button secondary" onClick={() => openDoorWorkspace("edit")} disabled={busy || autoPricing || !editable}>{busy ? "Saving project…" : "Edit existing"}</button> : null}
-                  <button type="button" className="button primary" onClick={() => estimate.id ? openDoorWorkspace("add") : startQuote("/doors")} disabled={busy || autoPricing || !editable}>{busy ? "Saving project…" : estimate.doors.length ? "Add more doors" : "Save & add doors"}</button>
-                  {estimate.id ? <button type="button" className="button secondary" onClick={() => openDoorWorkspace("design")} disabled={busy || autoPricing || !editable} title="Design a door with the customer step by step, price it and save options">Design with the customer</button> : null}
-                </div>
-              </div>
-            </article>
+            ) : null}
+            {estimate.pricing?.review_required ? <div className="review-box"><strong>Review required before finalization</strong>{estimate.pricing.warnings.map((warning, index) => <p key={`${warning.code}-${index}`}>{warning.message}</p>)}</div> : estimate.pricing?.warnings.length ? <div className="review-box"><strong>Warnings (finalizing is allowed)</strong>{estimate.pricing.warnings.map((warning, index) => <p key={`${warning.code}-${index}`}>{warning.message}</p>)}</div> : null}
+            {estimate.id ? <EstimateLifecycle estimate={estimate} onChanged={(next) => showSaved(next)} onRevise={reviseProject} onDuplicate={duplicateProject} busy={working} /> : null}
           </div>
-
-          {editable && !estimate.windows.length && !estimate.doors.length && packages.length ? (
-            <div className="editor-card">
-              <div className="card-heading"><div><p className="eyebrow">Packages</p><h3>Start from a saved package</h3></div></div>
-              <select className="project-input" defaultValue="" onChange={(event) => { if (event.target.value) startFromPackage(event.target.value); }}>
-                <option value="">Choose a package…</option>
-                {packages.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-            </div>
-          ) : null}
-
-          <JobItemsCard estimate={estimate} editable={editable} onChange={(adders: EstimateAdder[]) => scopeChanged({ adders })} />
-          <OptionTiersCard estimate={estimate} editable={editable} internal={showInternal} updating={needsReprice || autoPricing || busy} onBake={estimate.id ? bakeVariation : undefined} onChange={(tiers: EstimateTier[], selected_tier: string | null) => scopeChanged({ tiers, selected_tier })} />
-          {estimate.pricing?.profitability ? (
-            showInternal ? <ProfitPanel pricing={estimate.pricing} /> : null
-          ) : null}
-          {estimate.id ? <PhotosCard estimate={estimate} /> : null}
-          {estimate.windows.length || estimate.doors.length ? (
-            <div className="project-actions"><button type="button" className="button secondary" onClick={saveAsPackage} disabled={busy}>Save products as a reusable package</button></div>
-          ) : null}
-
-          {estimate.pricing?.review_required ? <div className="review-box"><strong>Review required before finalization</strong>{estimate.pricing.warnings.map((warning, index) => <p key={`${warning.code}-${index}`}>{warning.message}</p>)}</div> : estimate.pricing?.warnings.length ? <div className="review-box"><strong>Warnings (finalizing is allowed)</strong>{estimate.pricing.warnings.map((warning, index) => <p key={`${warning.code}-${index}`}>{warning.message}</p>)}</div> : null}
-          {missingLocationLabels.length ? <div className="review-box"><strong>Locations required before finalization</strong><p>Add a location to every window and door. Missing: {missingLocationLabels.join(", ")}.</p></div> : null}
         </section>
-        <section className="project-preview"><EstimateDocument estimate={estimate} editable={editable} onChange={updateMetadata} onConfigureDoor={editable ? (doorId) => openDoorWorkspace("edit", doorId) : undefined} /></section>
+
+        <LivePreview><EstimateDocument estimate={estimate} editable={editable} onChange={updateMetadata} onConfigureDoor={editable ? (doorId) => openDoorWorkspace("edit", doorId) : undefined} /></LivePreview>
+      </div>
+
+      <div className="project-bar no-print">
+        <div className="min-w-0 text-sm">
+          {locked ? <p className="text-[#4d6577]">Finalized</p>
+            : saveProblem ? <p className="font-semibold text-[#b45309]" role="status">Not saved: {saveProblem} <button type="button" className="underline" onClick={saveDraft} disabled={working}>Try again</button></p>
+            : !estimate.id ? <button type="button" className="button secondary" onClick={saveDraft} disabled={working}>{busy ? "Saving…" : "Save draft"}</button>
+            : unsaved || working ? <p className="text-[#4d6577]" role="status">{autoPricing || needsReprice ? "Updating the price…" : "Saving…"}</p>
+            : <p className="flex items-center gap-1.5 font-medium text-[#1d7a51]"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0"><path d="M20 6 9 17l-5-5" /></svg>{savedAt ? `Saved ${savedAt}` : "Saved"}</p>}
+        </div>
+        <p className="project-bar-total">{totals ? <><strong>{money(totals.total)}</strong> <span>total, tax included{mainOption ? ` (${mainOption})` : ""}</span></> : <span>{hasProducts ? "Pricing…" : "No price yet"}</span>}</p>
+        {following
+          ? <button type="button" className="button primary" onClick={next} disabled={busy}>Next: {following.name} <span aria-hidden="true">→</span></button>
+          : editable ? <button type="button" className="button primary" title={missingLocationLabels.length ? `Add a location to ${missingLocationLabels.join(", ")}` : undefined} onClick={finalizeProject} disabled={!canFinalize}>{working ? "Working…" : "Finalize estimate"}</button> : <span />}
       </div>
     </div>
   );

@@ -33,7 +33,7 @@ export type ClaudeHandoff = {
 
 export const CLAUDE_FRAGMENT_KEY = "claude";
 const MAX_WINDOWS = 60;
-const EXTERIOR_COLOURS = ["white", "black", "dark bronze", "charcoal", "sandstone"];
+const EXTERIOR_COLOURS = ["white", "black", "dark bronze", "charcoal", "sandstone", "sandalwood"];
 const INTERIOR_COLOURS = ["white", "black"];
 
 /** Combination names Claude uses → the layout presets they start from. */

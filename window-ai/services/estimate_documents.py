@@ -304,8 +304,9 @@ def customer_view(row) -> dict[str, Any]:
         "estimate_number": row.estimate_number,
         "status": row.status,
         "revision_number": row.revision_number or 1,
-        # Openings taken from a same-model home, not yet measured on site.
+        # Sizes not measured on site yet: taken from a same-model home, or talked through in the window designer.
         "preliminary": bool(getattr(row, "is_preliminary", False)),
+        "sizes_from_model": bool(getattr(row, "home_model_id", None)),
         "customer_name": row.customer_name or "",
         "company_name": row.company_name or "",
         "email": row.email or "",
@@ -371,12 +372,32 @@ def window_frame_colours(name: Any) -> tuple[str, str]:
     return WINDOW_FRAME_COLOURS[key]
 
 
+# How wide each grille bar is, in inches (the book's sizes, p.24); frontend/lib/grilleBars.ts has the same.
+GRILLE_BAR_IN = {"colonial": 0.625, "georgian": 0.6875, "pencil": 0.3125, "sdl": 1.25, "sdl classic": 1.25, "sdl heritage": 0.75}
+# Bar (fill, edge) for the colours a frame doesn't come in.
+GRILLE_COLOURS = {"brass": ("#c9a43c", "#7d6420"), "pewter": ("#8b9096", "#565b60")}
+
+
+def grille_colours(name: Any, exterior: Any) -> tuple[str, str]:
+    """A bar's (fill, edge) seen from outside, where two-tone bars are the frame's exterior colour."""
+    key = str(name or "white").strip().lower()
+    if "two" in key:
+        return window_frame_colours(exterior)
+    return next((pair for known, pair in GRILLE_COLOURS.items() if known in key), None) or window_frame_colours(key)
+
+
+def grille_bar_positions(squares: int, start: float, length: float, sashes: bool = False) -> list[float]:
+    """Where the bars cross one side of the glass. ``sashes``: two sashes meet in the middle of this side, and an
+    even count is split between them, so the meeting rail stands where the middle bar would be."""
+    return [start + length * i / squares for i in range(1, squares) if not (sashes and i * 2 == squares)]
+
+
 def window_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, max_height: float, *, dimensions: bool = False):
     """An elevation of a window line, viewed from outside (reportlab points).
 
     Matches frontend/components/WindowUnitDrawing.tsx: the frame is drawn in the
-    exterior colour, swing lines meet at the hinge side, sliders and hung sashes
-    get an arrow on the moving sash. ``dimensions`` adds the overall width under
+    exterior colour, grille bars in theirs, swing lines meet at the hinge side,
+    sliders and hung sashes get an arrow on the moving sash. ``dimensions`` adds the overall width under
     it and the height up its left side, as on the door drawings.
     """
     if not geometry or not geometry.get("sections"):
@@ -413,6 +434,17 @@ def window_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, m
         x, y, iw, ih = x0 + inset, y0 + inset, max(w - 2 * inset, 0), max(h - 2 * inset, 0)
         d.add(Rect(x, y, iw, ih, fillColor=glass, strokeColor=colors.HexColor("#94a3b8"), strokeWidth=0.3))
         op, hinge = sec.get("op"), sec.get("hinge")
+        bars = sec.get("grilles")
+        if bars:
+            across = grille_bar_positions(bars["across"], x, iw, op in ("single_slider", "double_slider"))
+            down = grille_bar_positions(bars["down"], y, ih, op in ("single_hung", "double_hung"))
+            runs = [(px, y, px, y + ih) for px in across] + [(x, py, x + iw, py) for py in down]
+            bar, bar_edge = grille_colours(bars.get("colour"), geometry.get("exterior_colour"))
+            width = max(GRILLE_BAR_IN.get(bars.get("style"), 0.625) * scale, 0.8)
+            # Every edge first, then every bar, so the bars run through where they cross.
+            for colour, stroke in ((bar_edge, width + 0.5), (bar, width)):
+                for run in runs:
+                    d.add(Line(*run, strokeColor=colors.HexColor(colour), strokeWidth=stroke))
         dash = dict(strokeColor=mark, strokeWidth=0.5, strokeDashArray=[2, 1.5])
         if op == "casement":
             pts = ([x, y + ih, x + iw, y + ih / 2, x, y] if hinge == "right"
@@ -1590,8 +1622,9 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
 
     if view.get("preliminary"):
         notice = [p("PRELIMINARY — SUBJECT TO SITE MEASURE", cell_strong), p(
-            "Window and door sizes are based on the builder's plans for this home model. "
-            "Final sizes and pricing will be confirmed after we measure your home.", body)]
+            ("Window and door sizes are based on the builder's plans for this home model. "
+             if view.get("sizes_from_model", True) else "The sizes in this estimate are approximate. ")
+            + "Final sizes and pricing will be confirmed after we measure your home.", body)]
         box = Table([[notice]], colWidths=[width - 2 * pad])
         box.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, -1), soft), ("BOX", (0, 0), (-1, -1), 0.75, line_colour),
@@ -2072,7 +2105,8 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
         rows = [([""] if ticking else []) + [label("Option", head)] + [label(name, head_right) for name in ("Subtotal", tax_name, "Total")]]
         for tier in option_tiers:
             name = f"<b>{tier.get('name')}</b>" + (f" — {tier['description']}" if tier.get("description") else "")
-            different = (door_options.get("differences") or {}).get(str(tier.get("id"))) or []
+            # With what the customer should know about it ("Priced with the Option E door."), as on the online estimate.
+            different = [*filter(None, [tier.get("customer_note")]), *((door_options.get("differences") or {}).get(str(tier.get("id"))) or [])]
             option_cell: list[Any] = [Paragraph(name.replace("&", "&amp;"), cell)]
             # What sets this option apart from the others (spec lines not shared by every option).
             option_cell += [Paragraph(str(text).replace("&", "&amp;").replace("<", "&lt;"), difference_style, bulletText="•") for text in different]

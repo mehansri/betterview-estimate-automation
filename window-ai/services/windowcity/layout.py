@@ -413,6 +413,26 @@ def patio_layout(spec: dict) -> tuple[dict, float, float]:
     return _split("cols", ["*"] * len(panels), panels), w, h
 
 
+def drawn_grilles(grilles: Any) -> dict | None:
+    """One section's grilles for its drawing: {"across", "down", "style", "colour"}, or None for none.
+
+    The squares are the ones priced: across and down the whole section, so a slider's or hung window's two
+    sashes are counted together. Grilles without ``squares`` cost nothing and are not on the window, and a
+    count alone (an order that lists several grids) doesn't say where the bars go, so neither is drawn.
+    frontend/lib/grilleBars.ts ``drawnGrilles`` is its mirror.
+    """
+    if not isinstance(grilles, dict) or not grilles.get("squares"):
+        return None
+    try:
+        across, down = int(grilles.get("across") or 0), int(grilles.get("down") or 0)
+    except (TypeError, ValueError):
+        return None
+    if across < 1 or down < 1:
+        return None
+    return {"across": across, "down": down, "style": str(grilles.get("style") or "colonial").strip().lower(),
+            "colour": str(grilles.get("colour") or "white").strip().lower()}
+
+
 def exterior_colour(spec: dict) -> str:
     """A line's exterior colour name; combinations and older bays keep it on their lites."""
     lites = [lite for lite in spec.get("lites") or [] if isinstance(lite, dict)]
@@ -421,8 +441,19 @@ def exterior_colour(spec: dict) -> str:
 
 
 def drawing(spec: dict) -> dict | None:
-    """Section geometry and exterior colour for drawing a window line (viewed from outside), or None."""
+    """Section geometry and exterior colour for drawing a window line (viewed from outside), or None.
+
+    A section with grilles also carries them (``drawn_grilles``); one without has no ``grilles`` key.
+    """
     kind = spec.get("type", "window")
+    # Grilles as quote.py prices them: a section's own, else the line's. Lites keep theirs (or the line's
+    # defaults), and patio doors have none.
+    whole = spec.get("grilles") if kind in ("unit", "window") or (kind == "bay_bow" and spec.get("layout")) else None
+    defaults = spec.get("defaults") if isinstance(spec.get("defaults"), dict) else {}
+
+    def lite_leaf(lite: dict) -> dict:
+        return {**_style_leaf(lite.get("style")), "grilles": lite.get("grilles", defaults.get("grilles"))}
+
     try:
         if kind == "unit":
             tree, w, h = spec.get("layout"), float(spec["width"]), float(spec["height"])
@@ -436,7 +467,7 @@ def drawing(spec: dict) -> dict | None:
             def relabel(node: dict) -> dict:
                 if "split" in node:
                     return {**node, "children": [relabel(c) for c in node["children"]]}
-                return _style_leaf(node.get("style"))
+                return lite_leaf(node["_line"])
 
             tree = relabel(tree)
             w = sum(float(l["width"]) for l in lites[:cols])
@@ -447,7 +478,7 @@ def drawing(spec: dict) -> dict | None:
             else:
                 lites = [lite for lite in spec.get("lites") or [] if isinstance(lite, dict)]
                 tree = _split("cols", [float(l["width"]) for l in lites],
-                              [_style_leaf(l.get("style")) for l in lites])
+                              [lite_leaf(l) for l in lites])
                 w, h = sum(float(l["width"]) for l in lites), float(lites[0]["height"])
         elif kind in ("patio_sliding", "patio_swing"):
             tree, w, h = patio_layout(spec)
@@ -456,13 +487,15 @@ def drawing(spec: dict) -> dict | None:
         resolved = resolve(tree, w, h)
     except (CatalogError, KeyError, TypeError, ValueError, IndexError):
         return None
+    grilles = [drawn_grilles(s.node.get("grilles") or whole) for s in resolved.sections]
     return {
         "width": resolved.width,
         "height": resolved.height,
         "exterior_colour": exterior_colour(spec),
         "sections": [
             {"index": s.index, "x": round(s.x, 4), "y": round(s.y, 4), "width": round(s.width, 4),
-             "height": round(s.height, 4), "op": s.node["op"], "hinge": s.node.get("hinge")}
-            for s in resolved.sections
+             "height": round(s.height, 4), "op": s.node["op"], "hinge": s.node.get("hinge"),
+             **({"grilles": bars} if bars else {})}
+            for s, bars in zip(resolved.sections, grilles)
         ],
     }

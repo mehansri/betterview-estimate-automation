@@ -56,7 +56,7 @@ def _window_options(spec: dict[str, Any]) -> list[str]:
         ("frost_tint", "Frost / tint"),
     )
     if isinstance(glazing, dict):
-        options.extend(label for key, label in labels if glazing.get(key))
+        options.extend(_glass_label(glazing, key, label) for key, label in labels if glazing.get(key))
         tempered = tempered_text(glazing.get("tempered"))
         # Patio door glass is tempered as standard and never carries the option.
         if tempered and not str(spec.get("type") or "").startswith("patio_"):
@@ -70,12 +70,23 @@ def _window_options(spec: dict[str, Any]) -> list[str]:
             name = accessory_text(accessory, product)
             if name:
                 options.append(name)
-    grille = grille_text(spec.get("grilles"))
+    grille = unit_grille_text(spec)
     if grille:
         options.append(grille)
     if spec.get("kick_lock"):
         options.append("Kick lock")
     return options
+
+
+def _glass_label(glazing: dict[str, Any], key: str, label: str) -> str:
+    """Names the coating or tint ordered when the glazing records it -- mirrors glassLabel() in the frontend."""
+    from services.windowcity.catalog import GLASS_COATINGS, GLASS_TINTS
+
+    if key == "loe180":
+        return GLASS_COATINGS.get(_text(glazing.get("coating")).lower(), label)
+    if key == "frost_tint":
+        return GLASS_TINTS.get(_text(glazing.get("tint")).lower(), label)
+    return label
 
 
 def tempered_text(value: Any) -> str:
@@ -117,6 +128,32 @@ def grille_text(grilles: Any) -> str:
     grid = f"{across} x {down}" if across and down else str(grilles.get("grid") or f"{grilles['squares']} squares")
     colour = str(grilles.get("colour") or "white").lower()
     return f"{label} grilles {grid}, {colour}"
+
+
+def _section_grilles(node: Any) -> list[dict[str, Any]]:
+    """The grilles each section of a layout has of its own, in order."""
+    if not isinstance(node, dict):
+        return []
+    own = [node["grilles"]] if isinstance(node.get("grilles"), dict) and node["grilles"].get("squares") else []
+    return own + [item for child in node.get("children") or [] for item in _section_grilles(child)]
+
+
+def unit_grille_text(spec: dict[str, Any]) -> str:
+    """'Colonial grilles 2 x 4 | 4 x 4 | 2 x 4, white' when sections have their own -- mirrors unitGrilleText()."""
+    sections = _section_grilles(spec.get("layout"))
+    if not sections:
+        return grille_text(spec.get("grilles"))
+    texts = [grille_text(item) for item in sections]
+    head, _, tail = texts[0].partition(" grilles ")
+    _, _, colour = tail.rpartition(", ")
+    grids = []
+    for text in texts:
+        own_head, _, own_tail = text.partition(" grilles ")
+        grid, _, own_colour = own_tail.rpartition(", ")
+        if (own_head, own_colour) != (head, colour):
+            return "Grilles by section: " + " | ".join(texts)
+        grids.append(grid)
+    return f"{head} grilles {' | '.join(grids)}, {colour}"
 
 
 def _fraction(value: float) -> str:
