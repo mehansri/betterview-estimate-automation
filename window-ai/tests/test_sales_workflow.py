@@ -619,7 +619,7 @@ def test_doors_offered_as_options_are_priced_one_at_a_time_and_the_customer_pick
     import io
     pdf = client.get(f"/api/public/estimates/{token}/pdf")
     text = " ".join(page.extract_text() for page in PdfReader(io.BytesIO(pdf.content)).pages)
-    assert "Your door options" in text and "Pricing summary" in text
+    assert "Your door options" in text and "Choose your option" in text
     assert "Option A" in text and "Option B" in text
     # Each option captioned from its own layout, and the painted doors' colour note.
     assert text.count('36" door') >= 2

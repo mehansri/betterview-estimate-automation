@@ -55,14 +55,19 @@ import { overrideReasonFor, useViewMode } from "@/lib/viewMode";
 /** Better View CRM origin; "Send to CRM" is hidden when unset. */
 const CRM_URL = (process.env.NEXT_PUBLIC_CRM_URL || "").trim().replace(/\/+$/, "");
 
+/** The date here, not in UTC: an estimate written in the evening is still today's. */
+function isoDate(date: Date) {
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
+}
+
 function today() {
-  return new Date().toISOString().slice(0, 10);
+  return isoDate(new Date());
 }
 
 function plusDays(days: number) {
   const date = new Date();
   date.setDate(date.getDate() + days);
-  return date.toISOString().slice(0, 10);
+  return isoDate(date);
 }
 
 function money(value: number | undefined | null, currency = "CAD") {
@@ -645,7 +650,7 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
   return (
     <div className="project-estimate-shell xl:-mx-12" ref={top}>
       <div className="project-toolbar no-print">
-        <div><p className="eyebrow">Project estimate</p><h2>{estimate.estimate_number || "New Better View estimate"}{(estimate.revision_number || 1) > 1 ? <span className="status-pill ml-2 align-middle">Rev {estimate.revision_number}</span> : null}{estimate.deleted_at ? <span className="status-pill status-lost ml-2 align-middle">In trash</span> : null}{estimate.crm_opportunity_id ? <span className="status-pill ml-2 align-middle" title="Started from a CRM opportunity; it imports back to the same opportunity">Linked to CRM</span> : null}{estimate.is_preliminary ? <span className="status-pill status-sent ml-2 align-middle" title="Openings copied from a same-model home; confirm with a site measure">Preliminary</span> : null}</h2><p className="text-muted">{[estimate.customer_name.trim(), estimate.project_name.trim()].filter(Boolean).join(" · ") || "Prices update by themselves as you choose."}{locked ? " · Finalized: create a revision to change it" : ""}</p></div>
+        <div><p className="eyebrow">Project estimate</p><h2>{estimate.estimate_number || "New Better View estimate"}{(estimate.revision_number || 1) > 1 ? <span className="status-pill ml-2 align-middle">Rev {estimate.revision_number}</span> : null}{estimate.deleted_at ? <span className="status-pill status-lost ml-2 align-middle">In trash</span> : null}{estimate.crm_opportunity_id ? <span className="status-pill ml-2 align-middle" title="Started from a CRM opportunity; it imports back to the same opportunity">Linked to CRM</span> : null}{estimate.is_preliminary ? <span className="status-pill status-sent ml-2 align-middle" title={estimate.home_model_id ? "Openings copied from a same-model home; confirm with a site measure" : "Sizes not measured on site yet; confirm with a site measure"}>Preliminary</span> : null}</h2><p className="text-muted">{[estimate.customer_name.trim(), estimate.project_name.trim()].filter(Boolean).join(" · ") || "Prices update by themselves as you choose."}{locked ? " · Finalized: create a revision to change it" : ""}</p></div>
         <div className="project-actions">
           {locked
             ? <><a className="button secondary" href={estimatePdfUrl(estimate.id)} target="_blank" rel="noreferrer">Download PDF</a><button className="button secondary" type="button" onClick={() => window.print()}>Print</button></>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sharedSpecRows, sharedWindowSpecs, windowLineParts } from "@/lib/windowSpecs";
+import { sharedSpecRows, sharedWindowSpecs, windowCards, windowLineParts } from "@/lib/windowSpecs";
 
 // Same cases as test_window_specs_every_line_shares_are_stated_once (shared_window_specs() in the PDF).
 describe("window specs every line shares", () => {
@@ -26,5 +26,18 @@ describe("window specs every line shares", () => {
     expect(sharedWindowSpecs(["Casement - 24 x 72 in - LoE 180"])).toEqual({ shared: [], own: ["Casement - 24 x 72 in - LoE 180"] });
     // A style code shared by every line gets its own row, not "Glass & options".
     expect(sharedSpecRows(["WC-100", "LoE 180"])).toEqual([["Style", "WC-100"], ["Glass & options", "LoE 180"]]);
+  });
+
+  it("gives the size and the sections' order their own rows, not a place under the glass", () => {
+    expect(sharedSpecRows(["96 x 60 in", "Casement (left) | Fixed | Casement (right)", "LoE 180"])).toEqual([
+      ["Size", "96 x 60 in"], ["Layout", "Casement (left) | Fixed | Casement (right)"], ["Glass & options", "LoE 180"],
+    ]);
+  });
+
+  it("shows a few short windows as cards, and the rest one a row", () => {
+    expect(windowCards(["Casement", "Awning"])).toBe(true);
+    expect(windowCards(["Casement"])).toBe(false);
+    expect(windowCards(Array(13).fill("Casement"))).toBe(false);
+    expect(windowCards(["Casement", "x".repeat(91)])).toBe(false);
   });
 });

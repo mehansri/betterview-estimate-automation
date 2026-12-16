@@ -5,6 +5,7 @@ schedule printed on the estimate is the one the CRM bills against on import.
 """
 from __future__ import annotations
 
+import math
 from typing import Any
 
 TRIGGERS = ("deposit", "delivery", "completion")
@@ -56,3 +57,24 @@ def normalize(schedule: Any) -> list[dict[str, Any]]:
 def terms_lines(schedule: list[dict[str, Any]]) -> list[str]:
     """'35% deposit upon signing.', '65% due upon project completion.'"""
     return [_WORDING[entry["trigger"]].format(p=f"{float(entry['percentage']):g}") for entry in schedule]
+
+
+_DUE = {"deposit": "at signing", "delivery": "at delivery", "completion": "at completion"}
+
+
+def amounts(schedule: list[dict[str, Any]], total: float, deposit: float = 0) -> list[dict[str, Any]]:
+    """What each payment comes to: [{"percent": "35%", "label": "at signing", "amount": 5309.87}, ...].
+
+    The last one takes the rounding, and a set deposit stands in for the first one's share.
+    Mirrors paymentAmounts() in frontend/lib/paymentSchedule.ts."""
+    if not schedule or total <= 0:
+        return []
+    rows, left = [], total
+    for index, entry in enumerate(schedule):
+        percentage = float(entry["percentage"])
+        amount = deposit if entry["trigger"] == "deposit" and deposit > 0 else math.floor(total * percentage + 0.5) / 100
+        if index == len(schedule) - 1:
+            amount = round(left, 2)
+        left -= amount
+        rows.append({"percent": f"{percentage:g}%", "label": _DUE[entry["trigger"]], "amount": amount})
+    return rows

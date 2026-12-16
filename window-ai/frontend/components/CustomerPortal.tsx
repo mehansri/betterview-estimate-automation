@@ -16,7 +16,8 @@ import DoorOpeningCard, { doorCardHeading } from "@/components/estimate/DoorOpen
 import { WindowSpecsBox } from "@/components/estimate/WindowSpecs";
 import { sharedWindowSpecs, windowGroups, windowLineParts } from "@/lib/windowSpecs";
 import { OptionDifferences, doorOptionCards, doorOptionKicker } from "@/components/estimate/DoorOptions";
-import { PAYMENT_DUE_LABELS, sortSchedule, type PaymentMilestone } from "@/lib/paymentSchedule";
+import { paymentAmounts } from "@/lib/paymentSchedule";
+import { productTitle } from "@/lib/estimateTitle";
 import { DoorGeometryDrawing } from "@/components/DoorDrawing";
 
 type PublicTier = PublicEstimate["tiers"][number];
@@ -82,36 +83,6 @@ function SubHeading({ amount, children }: { amount?: number; children: ReactNode
 
 const buttonBase =
   "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#248fd0] focus-visible:ring-offset-2";
-
-/** "35% at signing, 65% at completion", with what each comes to for this total. The last one takes the rounding. */
-function paymentAmounts(schedule: PaymentMilestone[] | null | undefined, total: number, deposit: number) {
-  const rows = sortSchedule(schedule ?? []);
-  if (!rows.length || !(total > 0)) return [];
-  let left = total;
-  return rows.map((row, index) => {
-    const share = row.trigger === "deposit" && deposit > 0 ? deposit : Math.round(total * row.percentage) / 100;
-    const amount = index === rows.length - 1 ? Math.round(left * 100) / 100 : share;
-    left -= amount;
-    return { label: PAYMENT_DUE_LABELS[row.trigger].toLowerCase(), percent: `${Number(row.percentage)}%`, amount };
-  });
-}
-
-/** "Your new windows and front door": what the estimate is for, in the customer's words. */
-function productTitle(windows: Array<{ description: string; qty: number }>, doors: Array<{ location?: string | null }>): string {
-  const count = (lines: Array<{ qty: number }>) => lines.reduce((sum, line) => sum + Number(line.qty || 1), 0);
-  const patio = windows.filter((line) => /patio door/i.test(line.description || ""));
-  const panes = windows.filter((line) => !patio.includes(line));
-  const places = new Set(doors.map((door) => (door.location || "").trim().toLowerCase()));
-  const front = places.size === 1 && /front|entry|main/.test(Array.from(places)[0]);
-  const parts = [
-    panes.length ? (count(panes) === 1 ? "window" : "windows") : "",
-    patio.length ? (count(patio) === 1 ? "patio door" : "patio doors") : "",
-    // Doors for the same place are options for one opening.
-    doors.length ? (front ? "front door" : places.size === 1 ? "door" : "doors") : "",
-  ].filter(Boolean);
-  if (!parts.length) return "Your estimate";
-  return `Your new ${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0]}`;
-}
 
 /** Two or three cards a row, so that the last one isn't left alone. */
 function columns(count: number): string {

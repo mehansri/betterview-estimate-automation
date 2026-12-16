@@ -39,7 +39,6 @@ from services.customer_estimates import (
     pricing_hash,
 )
 from services.address_key import address_key
-from services.descriptions import refresh_window_description
 from services.estimate_documents import customer_view, document_copy, render_pdf
 from services.payment_schedule import normalize as normalize_payment_schedule
 
@@ -571,13 +570,6 @@ def _copy_fields(source: CustomerEstimate) -> dict:
     )
 
 
-def _refreshed_description(before: dict | None, after: dict) -> dict:
-    if not before or (before.get("spec") or {}) == (after.get("spec") or {}):
-        return after
-    description = refresh_window_description(after.get("description"), before.get("spec") or {}, after.get("spec") or {})
-    return after if description == (after.get("description") or "") else {**after, "description": description}
-
-
 def _is_as_quoted_tier(tier: dict) -> bool:
     """A variation that changes nothing: the estimate exactly as quoted."""
     if tier.get("line_groups") or is_door_option(tier):
@@ -607,13 +599,10 @@ def apply_variation(estimate_id: str, body: ApplyVariationRequest) -> ApplyVaria
         tier = next((item for item in tiers if str(item.get("id")) == body.tier_id), None)
         if tier is None:
             raise HTTPException(status_code=404, detail="That variation no longer exists")
-        before = {str(line.get("id")): line for line in row.windows or []}
         windows, report = apply_tier_checked(row.windows or [], tier)
         door_option = is_door_option(tier)
         if not report["applied_lines"] and not door_option:
             raise HTTPException(status_code=422, detail=nothing_applied_reason(report))
-        # The product changed, so a description generated for the old one would keep naming it.
-        windows = [_refreshed_description(before.get(str(line.get("id"))), line) for line in windows]
         row.windows = windows
         remaining = [item for item in tiers if item is not tier]
         if door_option:

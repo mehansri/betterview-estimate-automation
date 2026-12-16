@@ -20,7 +20,7 @@ from services.doors.pricing import (
     project_lock_cost,
     quote_project,
 )
-from services.descriptions import line_energy, window_description
+from services.descriptions import line_energy, refresh_window_description, window_description
 from services.windowcity.layout import drawing as window_drawing
 from services.job_adders import JobAdderError, price_adders
 from services.windowcity import catalog as window_catalog
@@ -569,8 +569,16 @@ def apply_tier_checked(
         if changed:
             report["changed"].append(line.get("id"))
         report["already_lines"] += int(not changed and len(report["kept"]) == kept_before)
-        out.append({**line, "spec": current} if changed else line)
+        out.append(_with_spec(line, current) if changed else line)
     return out, report
+
+
+def _with_spec(line: dict[str, Any], spec: dict[str, Any]) -> dict[str, Any]:
+    """The line as another product. A description generated for the old one would keep naming it, so it's rewritten too."""
+    changed = {**line, "spec": spec}
+    if line.get("description"):
+        changed["description"] = refresh_window_description(line["description"], line.get("spec") or {}, spec)
+    return changed
 
 
 def _find_tier(tiers: list[dict[str, Any]], tier_id: str | None) -> dict[str, Any] | None:
