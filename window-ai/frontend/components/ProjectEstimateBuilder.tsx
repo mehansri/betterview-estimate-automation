@@ -701,7 +701,7 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
               price={sections && estimate.windows.length ? money(sections.windows.total) : null}
               empty="None yet. Design them with the customer and see the price of each choice, or enter styles and sizes yourself."
               thumbs={windowThumbs(estimate)}
-              primary={<button type="button" className="button primary" onClick={() => openWindowWorkspace("design")} disabled={working || locked} title="Design the house's windows with the customer in 3D, see what each choice costs and save options">Design with the customer</button>}
+              primary={<button type="button" className="button primary" onClick={() => openWindowWorkspace("design")} disabled={working || locked} title={estimate.windows.length ? "Open these windows in 3D with the customer: change them, see the new price and save it back" : "Design the house's windows with the customer in 3D, see what each choice costs and save options"}>{estimate.windows.length ? "Change with the customer" : "Design with the customer"}</button>}
               links={<>
                 {estimate.windows.length ? <button type="button" className={quietAction} onClick={() => openWindowWorkspace("edit")} disabled={working || locked}>Edit</button> : null}
                 <button type="button" className={quietAction} onClick={() => openWindowWorkspace("add")} disabled={working || locked}>{estimate.windows.length ? "Add another" : "Enter them yourself"}</button>

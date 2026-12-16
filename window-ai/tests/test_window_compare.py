@@ -166,6 +166,27 @@ def test_what_a_choice_adds_is_the_change_in_the_whole_projects_total(tmp_path, 
     assert alone["project_total"] is None and alone["total"]
 
 
+def test_windows_reopened_from_an_estimate_are_priced_once(tmp_path, monkeypatch):
+    client = _client(tmp_path, monkeypatch)
+    stays, *reopened = [{**line, "description": ""} for line in _windows(_unit(), _unit("fixed", 60, 48), _unit(width=24, height=36))]
+    project = client.post("/api/customer-estimates", json={**_draft(), "windows": [stays, *reopened]}).json()
+    assert project["doors"]
+    saved = client.post(f"/api/customer-estimates/{project['id']}/price").json()["pricing"]["totals"]["total"]
+    ask = {
+        "windows": [{key: line[key] for key in ("id", "location", "spec")} for line in reopened], "options": [_tier("B", {"colour_ext": "black"})],
+        "commercial": project["commercial"], "cost_context": {"project_id": project["id"], "scope": "append", "without_windows": ["w2", "w3"]},
+    }
+    before = client.post("/api/quotes/compare-windows", json=ask).json()
+    assert before["project_total"] == pytest.approx(saved, abs=0.011)
+
+    # Saved in black, the estimate costs what the designer said it would.
+    black = [{**line, "spec": {**line["spec"], "colour_ext": "black"}} for line in reopened]
+    client.put(f"/api/customer-estimates/{project['id']}", json={**project, "windows": [stays, *black]})
+    after = client.post(f"/api/customer-estimates/{project['id']}/price").json()["pricing"]["totals"]["total"]
+    assert before["options"][0]["project_total"] == pytest.approx(after, abs=0.011)
+    assert after > saved
+
+
 def test_one_window_made_another_way_costs_what_the_estimate_says(tmp_path, monkeypatch):
     client = _client(tmp_path, monkeypatch)
     project = client.post("/api/customer-estimates", json=_draft()).json()

@@ -61,9 +61,11 @@ type Props = {
   note: string;
   /** The same window as a drawing, for a computer that can't show the 3D. */
   flat: ReactNode;
+  /** A window the 3D has no model of: from outside and inside it's the drawing. The close-ups are the same for any window. */
+  drawn?: boolean;
 };
 
-export default function WindowStage({ design, view, onView, line, onFrame, onPanes, onTint, onSafety, title, note, flat }: Props) {
+export default function WindowStage({ design, view, onView, line, onFrame, onPanes, onTint, onSafety, title, note, flat, drawn }: Props) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
   const layer = useRef<HTMLDivElement | null>(null);
@@ -80,14 +82,15 @@ export default function WindowStage({ design, view, onView, line, onFrame, onPan
   const comparing = view === "line";
   const glassy = isGlassView(view);
   const close = cutting || comparing || glassy;
-  const next = nextMove(design, move);
+  const plan = Boolean(drawn) && !close;
+  const next = plan ? null : nextMove(design, move);
   const frame = frameOf(design.frame);
   const type = typeOf(design.type);
 
   // A tap on the picture opens the window. Close up, where nothing opens, it makes the picture bigger.
   const onTap = useRef<() => void>(() => undefined);
   onTap.current = () => {
-    if (close) setBig(true);
+    if (close || drawn) setBig(true);
     else setMove((now) => nextMove(design, now)?.[1] ?? 0);
   };
 
@@ -229,6 +232,7 @@ export default function WindowStage({ design, view, onView, line, onFrame, onPan
             <canvas ref={canvas} role="img" aria-label={`3D preview: ${type.name} window, ${frameName(frame).toLowerCase()}, ${colourOf(design.out).name.toLowerCase()} outside`} onPointerDown={() => setHint(false)}
               className={`relative block h-full w-full cursor-grab select-none transition-opacity duration-500 ${big ? "touch-none" : "touch-pan-y"} ${ready ? "opacity-100" : "opacity-0"}`} />
           )}
+          {plan && !failed ? <div className="absolute inset-0 flex items-center justify-center bg-[#e3edf5] p-6 pt-16">{flat}</div> : null}
           {overlay}
           {ready && big ? (
             <>
@@ -251,7 +255,7 @@ export default function WindowStage({ design, view, onView, line, onFrame, onPan
                 </div>
               </div>
               <div className="absolute bottom-2 right-2 lg:hidden">{opener}</div>
-              {hint && !close ? <p className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-[#08243a]/80 px-4 py-2 text-[0.8rem] font-semibold text-white lg:hidden"><Icon name="hand" />Drag to look around</p> : null}
+              {hint && !close && !plan ? <p className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-[#08243a]/80 px-4 py-2 text-[0.8rem] font-semibold text-white lg:hidden"><Icon name="hand" />Drag to look around</p> : null}
             </>
           ) : null}
         </div>

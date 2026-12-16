@@ -36,10 +36,13 @@ class CostContext(BaseModel):
     adds the saved windows and doors (the request adds new lines),
     ``replace_windows`` adds only the doors (the request carries every window)
     and ``replace_doors`` only the windows (the request carries every door).
+    ``without_windows``: saved window lines to leave out of it, because the
+    request carries them again (the window designer, with them open).
     """
 
     project_id: str
     scope: Literal["append", "replace_windows", "replace_doors"] = "append"
+    without_windows: list[str] = Field(default_factory=list)
 
 
 class SlidingMarginSettings(BaseModel):

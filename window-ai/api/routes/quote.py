@@ -169,8 +169,10 @@ def _context_products(context: CostContext) -> dict:
         row = session.get(CustomerEstimate, estimate_id)
         if row is None or row.deleted_at is not None:
             raise HTTPException(status_code=404, detail="Customer estimate not found")
+        carried = set(context.without_windows)
+        windows = [line for line in row.windows or [] if str(line.get("id")) not in carried]
         return {
-            "windows": [] if context.scope == "replace_windows" else list(row.windows or []),
+            "windows": [] if context.scope == "replace_windows" else windows,
             "doors": [] if context.scope == "replace_doors" else list(row.doors or []),
             "tiers": list(row.tiers or []),
             "selected_tier": row.selected_tier,

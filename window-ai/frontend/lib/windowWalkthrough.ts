@@ -12,24 +12,41 @@ import {
   coatsFor, colourOf, coloursFor, decode, type Coat, type Design, type Grille, frameOf, insidesFor, type Panes, type Safety, type Side, type Tint, typeOf, type VinylType, type Wall, withChange,
 } from "@/components/windowDesigner/windowOptions";
 import { grilleGrid } from "@/lib/grilleGrid";
-import { DEFAULT_JAMB_DEPTH, jambAccessory } from "@/lib/productOptions";
+import { DEFAULT_JAMB_DEPTH, jambAccessory, jambFromAccessories } from "@/lib/productOptions";
 import { describeWindowSpec } from "@/lib/productDescriptions";
 import { defaultHardware, defaultScreen } from "@/lib/windowDetails";
-import { fmtInches, type LayoutLeaf, type LayoutNode, type WindowOperation } from "@/lib/windowLayout";
+import {
+  fmtInches, isSplit, layoutFromLegacySpec, type LayoutLeaf, type LayoutNode, scaleLayout, seriesOfStyle, tryResolveLayout, type WindowOperation, withoutSectionGrilles,
+} from "@/lib/windowLayout";
 
 export type LookFrame = "v83" | "v83h" | "v114";
 export type LookGrille = Exclude<Grille, "prairie">;
 
-/** What every window in the house shares. */
-export type Look = { frame: LookFrame; out: string; in: "white" | "black"; panes: Panes; coat: Coat; tint: Tint; grille: LookGrille };
+type LookValues = { frame: LookFrame; out: string; in: "white" | "black"; panes: Panes; coat: Coat; tint: Tint; grille: LookGrille };
+export type LookKey = keyof LookValues;
+export const LOOK_KEYS: LookKey[] = ["frame", "out", "in", "panes", "coat", "tint", "grille"];
+
+/**
+ * What every window in the house shares. `keep`: the parts the windows opened from an estimate don't share. Each of
+ * those windows stays as it was there until one choice is picked for them all.
+ */
+export type Look = LookValues & { keep?: LookKey[] };
+
+/**
+ * A window opened from an estimate that isn't one of the designer's styles, so it's shown as a drawing. A `layout` can
+ * be swapped for a style here; a bay's and a patio door's style and size are changed in the builder. `triple`, `tint`:
+ * false for a patio door that isn't made with it.
+ */
+export type WalkShape = { kind: "layout" | "bay" | "patio"; name: string; layout: LayoutNode; triple?: boolean; tint?: boolean };
+type Made = { type: VinylType; side: Side; w: number; h: number; qty: number; safe: Safety; frosted: boolean; plain: boolean; shape?: WalkShape };
+/** The estimate line a window was opened from, the look it had there and what it was. */
+export type WalkOrigin = { line: CustomerWindowLine; look: LookValues; was: Made };
 
 /** One window (or `qty` the same). Sizes in inches. `plain`: no grilles in this one. */
-export type WalkWindow = {
-  id: string; location: string; type: VinylType; w: number; h: number; side: Side; qty: number; safe: Safety; frosted: boolean; plain: boolean;
-};
+export type WalkWindow = Made & { id: string; location: string; from?: WalkOrigin };
 
-/** What the rep decides for every window. */
-export type WalkTrim = { brickmould: boolean; jamb_depth: string };
+/** What the rep decides for every window. null: as it is on each window, and `usual` on the new ones. */
+export type WalkTrim = { brickmould: boolean | null; jamb_depth: string | null; usual?: { brickmould: boolean; jamb_depth: string } };
 
 export const LOOK_FRAMES: LookFrame[] = ["v83", "v83h", "v114"];
 export const LOOK_GRILLES: Array<[LookGrille, string]> = [["none", "None"], ["grid", "Colonial"], ["bars", "Divided lites"]];
@@ -38,14 +55,31 @@ export const START_LOOK: Look = { frame: "v83", out: "white", in: "white", panes
 export const START_TRIM: WalkTrim = { brickmould: false, jamb_depth: DEFAULT_JAMB_DEPTH };
 export const START_WALL: Wall = "brick";
 
-const SERIES: Record<LookFrame, string> = { v83: "classic", v83h: "heritage", v114: "heritage_maximum" };
+export const FRAME_SERIES: Record<LookFrame, string> = { v83: "classic", v83h: "heritage", v114: "heritage_maximum" };
 const BOOK_COLOUR: Record<string, string> = { bronze: "dark bronze" };
 /** Styles made in the Classic frame only, and only without the charcoal and bronze skins. */
 const CLASSIC_ONLY: VinylType[] = ["slider", "hung"];
+const SLIDES = ["single_slider", "double_slider"];
+const HANGS = ["single_hung", "double_hung"];
 
 export function newWindow(id: string, type: VinylType = "three", location = "Living room"): WalkWindow {
   const [w, h] = typeOf(type).start;
   return { id, location, type, w, h, side: "left", qty: 1, safe: "std", frosted: false, plain: false };
+}
+
+/** A look with these choices picked for every window. */
+export function withLook(look: Look, patch: Partial<LookValues>): Look {
+  const { keep, ...rest } = look;
+  const left = (keep || []).filter((key) => !(key in patch));
+  return { ...rest, ...patch, ...(left.length ? { keep: left } : {}) };
+}
+
+/** The look as one window takes it: what wasn't picked for them all stays as it was on that window's estimate line. */
+export function lookOn(look: Look, win: Pick<WalkWindow, "from">): LookValues {
+  const { keep, ...shared } = look;
+  if (!keep?.length || !win.from) return shared;
+  const { look: own } = win.from;
+  return { ...shared, ...Object.fromEntries(keep.map((key) => [key, own[key]])) };
 }
 
 // ---------------------------------------------------------------- what can be made
@@ -59,26 +93,54 @@ export function settleLook(look: Look): Look {
   return { ...look, out, in: inside, coat };
 }
 
+/** Whether the opened windows still differ in this. White outside is white inside, whatever each of them had. */
+export function isMixed(look: Look, key: LookKey): boolean {
+  if (!look.keep?.includes(key)) return false;
+  return key !== "in" || look.keep.includes("out") || look.out !== "white";
+}
+
 /** What changed when the look was settled, in the customer's words. */
 export function lookNotes(look: Look): string[] {
   const made = settleLook(look);
   const frame = frameOf(look.frame).name;
+  const own = (key: LookKey) => look.keep?.includes(key); // said for the window it's on
   return [
-    made.out !== look.out ? `${frame} windows aren't made in ${colourOf(look.out).name.toLowerCase()}, so these are ${colourOf(made.out).name.toLowerCase()}.` : "",
-    made.in !== look.in ? (made.out === "black" ? `${frame} windows are always white inside.` : "Black inside comes with black outside only, so these are white inside.") : "",
-    made.coat !== look.coat ? "The extra-warm coating is for double glass only; triple glass is warmer already." : "",
+    made.out !== look.out && !own("out") ? `${frame} windows aren't made in ${colourOf(look.out).name.toLowerCase()}, so these are ${colourOf(made.out).name.toLowerCase()}.` : "",
+    made.in !== look.in && !own("in") ? (made.out === "black" ? `${frame} windows are always white inside.` : "Black inside comes with black outside only, so these are white inside.") : "",
+    made.coat !== look.coat && !own("coat") ? "The extra-warm coating is for double glass only; triple glass is warmer already." : "",
   ].filter(Boolean);
 }
 
 /** One window in the house's look, as the 3D picture and the price book both make it, and what had to be different. */
 export function designFor(look: Look, win: WalkWindow, wall: Wall = START_WALL): { design: Design; notes: string[] } {
-  const made = settleLook(look);
-  const notes: string[] = [];
+  const asked = lookOn(look, win);
+  const { keep: _shared, ...made } = settleLook(asked);
+  const ofAll = lookNotes(look);
+  // A part of its own that this look can't take: said for this window, as it isn't said for them all.
+  const notes: string[] = look.keep?.length ? lookNotes(asked).filter((note) => !ofAll.includes(note)) : [];
   const design: Design = {
     ...made, type: win.type, w: win.w, h: win.h, side: win.side, wall, safe: win.safe, grille: win.plain ? "none" : made.grille,
   };
-  if (CLASSIC_ONLY.includes(win.type)) {
-    const name = win.type === "slider" ? "Sliders" : "Hung windows";
+  if (win.shape?.kind === "patio") {
+    design.frame = "v83"; // a patio door has its own frame, and no grilles
+    design.grille = "none";
+    if (design.panes === "triple" && win.shape.triple === false) {
+      notes.push("This patio door isn't made with triple glass, so it has double.");
+      design.panes = "double";
+    }
+    if (design.tint !== "clear" && win.shape.tint === false) {
+      notes.push("This patio door isn't made with tinted glass, so it's clear.");
+      design.tint = "clear";
+    }
+    if (design.coat === "sun") {
+      notes.push("Patio doors come with the everyday coating, not sun control.");
+      design.coat = "std";
+    }
+    return { design, notes };
+  }
+  const slides = win.shape ? operationsOf(win).some((op) => SLIDES.includes(op)) : win.type === "slider";
+  if (slides || (win.shape ? operationsOf(win).some((op) => HANGS.includes(op)) : CLASSIC_ONLY.includes(win.type))) {
+    const name = slides ? "Sliders" : "Hung windows";
     if (design.frame !== "v83") {
       design.frame = "v83";
       notes.push(`${name} are made in the Classic frame only.`);
@@ -119,13 +181,22 @@ export function sectionsOf(type: VinylType): Array<{ op: WindowOperation; w: num
   }
 }
 
+/** How each of a window's sections opens. */
+export function operationsOf(win: Pick<WalkWindow, "type" | "shape">): WindowOperation[] {
+  const under = (node: LayoutNode): WindowOperation[] => (isSplit(node) ? node.children.flatMap(under) : [node.op]);
+  return win.shape ? under(win.shape.layout) : sectionsOf(win.type).map((part) => part.op);
+}
+
+/** "Three-part", or what a window with its own layout is. */
+export const styleName = (win: Pick<WalkWindow, "type" | "shape">): string => win.shape?.name ?? typeOf(win.type).name;
+
 export type SizeRange = { minW: number; maxW: number; minH: number; maxH: number };
 /** Window City builds triple casements to 36" wide with a warranty, past the printed 32" (the engine's advisory). */
 const TRIPLE_CASEMENT_MAX_W = 36;
 
 /** The overall sizes a style is made in, from the price book's ranges, or null when the catalog has none. */
 export function sizeRange(catalog: QuoteCatalog | null, frame: LookFrame, type: VinylType, panes: Panes, safe: Safety = "std"): SizeRange | null {
-  const styles = catalog?.layout?.series.find((item) => item.id === SERIES[CLASSIC_ONLY.includes(type) ? "v83" : frame])?.styles;
+  const styles = catalog?.layout?.series.find((item) => item.id === FRAME_SERIES[CLASSIC_ONLY.includes(type) ? "v83" : frame])?.styles;
   if (!catalog || !styles) return null;
   const double = panes === "double" && safe !== "lam"; // laminated glass is three sheets, sized as triple
   const range: SizeRange = { minW: 0, maxW: Infinity, minH: 0, maxH: Infinity };
@@ -164,9 +235,10 @@ function leaf(op: WindowOperation, hinge?: "left" | "right" | "top"): LayoutLeaf
   return { op, ...(hinge ? { hinge } : {}) };
 }
 
-function layoutOf(win: Pick<WalkWindow, "type" | "side">): { layout: LayoutNode; preset?: string } {
+export function layoutOf(win: Pick<WalkWindow, "type" | "side" | "shape">): { layout: LayoutNode; preset?: string } {
   // A casement's hinges are on the side it doesn't open from; a slider's `hinge` is the sash that moves.
   const opposite = win.side === "left" ? "right" : "left";
+  if (win.shape) return { layout: win.shape.layout };
   switch (win.type) {
     case "casement": return { layout: leaf("casement", opposite) };
     case "twin": return { preset: "twin_casement", layout: { split: "cols", sizes: ["*", "*"], children: [leaf("casement", "left"), leaf("casement", "right")] } };
@@ -187,14 +259,14 @@ function grilleChoice(design: Pick<Design, "grille" | "out" | "in">): { style: s
 }
 
 /** The glass as the engine prices it. */
-function glazingOf(design: Design, frosted: boolean): Record<string, unknown> {
+function glazingOf(design: Design, win: Pick<WalkWindow, "frosted" | "shape">): Record<string, unknown> {
   const lam = design.safe === "lam";
   const triple = design.panes === "triple" && !lam;
-  const tint = frosted && !lam ? "frosted" : design.tint === "clear" ? "" : design.tint;
+  const tint = win.frosted && !lam ? "frosted" : design.tint === "clear" ? "" : design.tint;
   return {
     loe180: true,
     i89: design.coat === "warm" && !triple,
-    gas: triple ? "90/5" : "argon",
+    gas: triple && win.shape?.kind !== "patio" ? "90/5" : "argon", // a patio door's triple glass is priced with argon
     triple,
     tri_pane_lami: lam, // the book's "Laminated 1 side"
     frost_tint: Boolean(tint),
@@ -204,42 +276,154 @@ function glazingOf(design: Design, frosted: boolean): Record<string, unknown> {
   };
 }
 
+type Spec = Record<string, unknown> & { layout?: LayoutNode; grilles?: unknown; glazing?: Record<string, unknown>; accessories?: Array<Record<string, unknown>> };
+type Bars = { style: string; colour: string };
+
+/** A window line from before layouts ("style": "WC-100") as the one-section unit it's the same as, at the same price. */
+export function asUnit(spec: QuoteLineInput): QuoteLineInput {
+  const { style, ...rest } = spec as Record<string, unknown>;
+  const drawn = spec.type === "window" ? layoutFromLegacySpec(spec as Record<string, unknown>) : null;
+  return drawn ? { ...rest, type: "unit", series: seriesOfStyle(style), layout: drawn.layout } as QuoteLineInput : spec;
+}
+
+/** Puts grilles on a line, as many squares as fit each section's glass. Off every section first, so it can refit them. */
+export function fitGrilles(spec: Spec, bars: Bars | null) {
+  delete spec.grilles;
+  if (spec.layout) spec.layout = withoutSectionGrilles(spec.layout);
+  const sections = bars && tryResolveLayout(spec.layout, spec.width, spec.height).resolved?.sections;
+  if (!bars || !sections) return;
+  const fitted = sections.map((section) => ({ ...bars, ...grilleGrid(String(spec.series), section.node.op, section.width, section.height) }));
+  // The same squares everywhere stay on the window, where the builder edits them; otherwise each section has its own.
+  if (fitted.every((item) => item.across === fitted[0].across && item.down === fitted[0].down)) spec.grilles = fitted[0];
+  else sections.forEach((section, index) => { section.node.grilles = fitted[index]; }); // the layout's own sections
+}
+
+const jambOf = (depth: string, catalog: QuoteCatalog | null) => jambAccessory({ wood_jamb: Boolean(depth), jamb_depth: depth, jamb_custom: "", jamb_primed: true }, catalog);
+const brickmouldOf = (catalog: QuoteCatalog | null) => {
+  const name = catalog?.accessories.brickmould?.[0]?.name;
+  return name ? [{ kind: "brickmould", name }] : [];
+};
+
 /** A window in this look as an estimate line: a layout-first unit, so it opens in the window builder like any other. */
 export function specFor(look: Look, win: WalkWindow, trim: WalkTrim, catalog: QuoteCatalog | null): QuoteLineInput {
+  if (win.from) return remake(look, win, win.from, trim, catalog);
   const { design } = designFor(look, win);
-  const series = SERIES[design.frame as LookFrame];
   const { layout, preset } = layoutOf(win);
-  const grilles = grilleChoice(design);
-  let built: LayoutNode = layout;
-  let whole: Record<string, unknown> | null = null;
-  if (grilles) {
-    const fitted = sectionsOf(win.type).map((part) => ({ ...grilles, ...grilleGrid(series, part.op, win.w * part.w, win.h * part.h) }));
-    // The same squares everywhere stay on the window, where the builder edits them; otherwise each section has its own.
-    if (fitted.every((item) => item.across === fitted[0].across && item.down === fitted[0].down)) whole = fitted[0];
-    else if ("children" in layout) built = { ...layout, children: layout.children.map((child, index) => ({ ...child, grilles: fitted[index] })) };
-  }
-  const brickmould = trim.brickmould ? catalog?.accessories.brickmould?.[0]?.name : undefined;
-  const jamb = jambAccessory({ wood_jamb: Boolean(trim.jamb_depth), jamb_depth: trim.jamb_depth, jamb_custom: "", jamb_primed: true }, catalog);
-  return {
+  const depth = trim.jamb_depth ?? trim.usual?.jamb_depth ?? DEFAULT_JAMB_DEPTH;
+  const jamb = jambOf(depth, catalog);
+  const spec: Spec = {
     type: "unit",
-    series,
+    series: FRAME_SERIES[design.frame as LookFrame],
     width: win.w,
     height: win.h,
     qty: win.qty,
     colour_ext: BOOK_COLOUR[design.out] || design.out,
     ...(design.in === "black" ? { colour_int: "black" } : {}),
-    glazing: glazingOf(design, win.frosted),
-    ...(whole ? { grilles: whole } : {}),
-    accessories: [...(brickmould ? [{ kind: "brickmould", name: brickmould }] : []), ...(jamb ? [jamb] : [])],
-    layout: built,
+    glazing: glazingOf(design, win),
+    accessories: [...(trim.brickmould ?? trim.usual?.brickmould ? brickmouldOf(catalog) : []), ...(jamb ? [jamb] : [])],
+    layout,
     ...(preset ? { preset } : {}),
-  } as QuoteLineInput;
+  };
+  fitGrilles(spec, grilleChoice(design));
+  return spec as unknown as QuoteLineInput;
+}
+
+/**
+ * A window opened from an estimate, in this look: its own line with only what's different now changed on it, so whatever
+ * the designer doesn't show (a section's exact width, a Georgian grille, reinforcement) stays. Exactly the line it was
+ * when nothing is different.
+ */
+function remake(look: Look, win: WalkWindow, from: WalkOrigin, trim: WalkTrim, catalog: QuoteCatalog | null): QuoteLineInput {
+  const { was } = from;
+  const before = designFor(from.look, { ...win, ...was, shape: was.shape }).design;
+  const after = designFor(look, win).design;
+  const whole = asUnit(from.line.spec);
+  const spec = JSON.parse(JSON.stringify(whole)) as Spec;
+
+  const restyled = !same(layoutOf(was).layout, layoutOf(win).layout);
+  const resized = was.w !== win.w || was.h !== win.h;
+  const reframed = before.frame !== after.frame;
+  if (restyled) {
+    const { layout, preset } = layoutOf(win);
+    spec.layout = JSON.parse(JSON.stringify(layout)) as LayoutNode;
+    if (preset) spec.preset = preset; else delete spec.preset;
+  }
+  if (resized) {
+    Object.assign(spec, { width: win.w, height: win.h });
+    // Sections given in inches that no longer add up grow or shrink with the window.
+    if (spec.layout && !tryResolveLayout(spec.layout, win.w, win.h).resolved) spec.layout = scaleLayout(scaleLayout(spec.layout, "cols", win.w / was.w), "rows", win.h / was.h);
+  }
+  if (was.qty !== win.qty) spec.qty = win.qty;
+  if (reframed) spec.series = FRAME_SERIES[after.frame as LookFrame];
+  if (before.out !== after.out || before.in !== after.in) {
+    spec.colour_ext = BOOK_COLOUR[after.out] || after.out;
+    if (after.in === "black") spec.colour_int = "black"; else delete spec.colour_int;
+  }
+
+  const oldGlass = glazingOf(before, was), newGlass = glazingOf(after, win);
+  // A whole glass package or none of it, as an option changes it.
+  const changed = PACKAGE_KEYS.some((key) => !same(oldGlass[key], newGlass[key])) ? [...PACKAGE_KEYS] : [];
+  for (const key of Object.keys(GLASS_DEFAULTS)) if (!same(oldGlass[key], newGlass[key])) changed.push(key);
+  if (changed.length) {
+    const reglaze = (glazing: Record<string, unknown>) => {
+      for (const key of changed) if (newGlass[key] === undefined) delete glazing[key]; else glazing[key] = newGlass[key];
+      return glazing;
+    };
+    spec.glazing = reglaze(spec.glazing || {});
+    const sections = (node: LayoutNode): void => { if (isSplit(node)) node.children.forEach(sections); else if (node.glazing) reglaze(node.glazing); };
+    if (spec.layout) sections(spec.layout);
+  }
+
+  const oldBars = grilleChoice(before), newBars = grilleChoice(after), had = grilleOf(spec) || grilleOf(whole as Spec);
+  if (oldBars?.style !== newBars?.style || (restyled && newBars)) fitGrilles(spec, newBars && { ...newBars, ...(had && oldBars?.style === newBars.style ? { style: had.style } : {}) });
+  else if (oldBars && newBars && had) {
+    const bars = { style: had.style, colour: had.colour === oldBars.colour ? newBars.colour : had.colour };
+    if ((resized || reframed) && grillesFit(whole as Spec)) fitGrilles(spec, bars); // squares someone counted out stay
+    else if (bars.colour !== had.colour) recolour(spec, bars.colour);
+  }
+
+  // A bay's and a patio door's trim is their own.
+  if (!win.shape || win.shape.kind === "layout") {
+    const list = (spec.accessories || []) as Array<Record<string, unknown>>;
+    const jamb = jambFromAccessories(list, catalog);
+    let next = list;
+    if (trim.jamb_depth !== null && (jamb.wood_jamb ? jamb.jamb_depth : "") !== trim.jamb_depth) {
+      const made = jambOf(trim.jamb_depth, catalog);
+      next = [...next.filter((item) => item.kind !== "wood_jamb"), ...(made ? [made] : [])];
+    }
+    if (trim.brickmould !== null && next.some((item) => item.kind === "brickmould") !== trim.brickmould) {
+      next = trim.brickmould ? [...brickmouldOf(catalog), ...next] : next.filter((item) => item.kind !== "brickmould");
+    }
+    if (next !== list) spec.accessories = next;
+  }
+  return same(spec, whole) ? from.line.spec : spec as unknown as QuoteLineInput;
+}
+
+/** The squares on a line are the ones that fit its glass, as the designer counts them. */
+function grillesFit(line: Spec): boolean {
+  const bars = grilleOf(line);
+  if (!bars) return true;
+  const fitted = JSON.parse(JSON.stringify(line)) as Spec;
+  fitGrilles(fitted, bars);
+  const squares = (spec: Spec) => {
+    const sections = tryResolveLayout(spec.layout, spec.width, spec.height).resolved?.sections || [];
+    return sections.map(({ node }) => { const own = (node.grilles || spec.grilles || {}) as Record<string, unknown>; return [own.across, own.down]; });
+  };
+  return same(squares(line), squares(fitted));
+}
+
+function recolour(spec: Spec, colour: string) {
+  const paint = (grilles: unknown) => (grilles ? { ...(grilles as Record<string, unknown>), colour } : grilles);
+  if (spec.grilles) spec.grilles = paint(spec.grilles);
+  const sections = (node: LayoutNode): void => { if (isSplit(node)) node.children.forEach(sections); else if (node.grilles) node.grilles = paint(node.grilles) as LayoutLeaf["grilles"]; };
+  if (spec.layout) sections(spec.layout);
 }
 
 /** The finished line for the estimate. `tag`: its number on the estimate. */
 export function lineFor(look: Look, win: WalkWindow, trim: WalkTrim, catalog: QuoteCatalog | null, id: string, tag: string): CustomerWindowLine {
   const spec = specFor(look, win, trim, catalog);
-  const operations = sectionsOf(win.type).map((part) => part.op) as Parameters<typeof defaultScreen>[0];
+  const operations = operationsOf(win) as Parameters<typeof defaultScreen>[0];
+  const jamb = ((spec as Spec).accessories || []).find((item) => item.kind === "wood_jamb");
   const details: WindowDetails = {
     tag,
     elevation: null,
@@ -248,7 +432,7 @@ export function lineFor(look: Look, win: WalkWindow, trim: WalkTrim, catalog: Qu
     screen: defaultScreen(operations) ? { frame_colour: "white", mesh_colour: "black" } : null,
     hardware: defaultHardware(operations) || null,
     spacer: "Black",
-    jamb_finish: trim.jamb_depth ? "primed" : null,
+    jamb_finish: jamb ? String(jamb.finish || "primed") : null,
   } as WindowDetails;
   return { id, location: win.location.trim() || "Window", description: describeWindowSpec(spec, catalog, details), spec, details };
 }
@@ -261,8 +445,8 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stri
 
 /** What an option has to change on one line for it to become the other. */
 export function overridesBetween(from: QuoteLineInput, to: QuoteLineInput): TierOverrides {
-  const before = from as Record<string, unknown>;
-  const after = to as Record<string, unknown>;
+  const before = asUnit(from) as Record<string, unknown>;
+  const after = asUnit(to) as Record<string, unknown>;
   const oldGlass = (before.glazing || {}) as Record<string, unknown>;
   const newGlass = (after.glazing || {}) as Record<string, unknown>;
   const glazing: Record<string, unknown> = {};
@@ -286,7 +470,7 @@ export function overridesBetween(from: QuoteLineInput, to: QuoteLineInput): Tier
 }
 
 /** The style and colour of a line's grilles, wherever they are kept. */
-function grilleOf(spec: Record<string, unknown>): { style: string; colour: string } | null {
+export function grilleOf(spec: Record<string, unknown>): Bars | null {
   const find = (node: unknown): Record<string, unknown> | null => {
     if (!node || typeof node !== "object") return null;
     const value = node as { grilles?: Record<string, unknown>; children?: unknown[] };
@@ -298,7 +482,7 @@ function grilleOf(spec: Record<string, unknown>): { style: string; colour: strin
   return grilles ? { style: String(grilles.style), colour: String(grilles.colour) } : null;
 }
 
-const changes = (overrides: TierOverrides) => Boolean(
+export const changesSomething = (overrides: TierOverrides) => Boolean(
   overrides.series || overrides.colour_ext || overrides.colour_int || overrides.grilles || Object.keys(overrides.glazing || {}).length,
 );
 
@@ -319,7 +503,7 @@ export function tierBetween(
   const refit = each.find((overrides) => overrides.grilles?.style)?.grilles;
   before.forEach((line, index) => {
     const overrides = each[index];
-    if (!changes(overrides)) return;
+    if (!changesSomething(overrides)) return;
     const own = grilleOf(after[index].spec as Record<string, unknown>);
     if (refit && !overrides.grilles && own && own.style === refit.style && own.colour === refit.colour) overrides.grilles = refit;
     const key = JSON.stringify(overrides);
@@ -340,13 +524,16 @@ export function tierBetween(
 export function lookLine(look: Look): string {
   const made = settleLook(look);
   const out = colourOf(made.out).name.toLowerCase();
+  const mixed = (key: LookKey) => isMixed(look, key);
+  const colours = mixed("out") ? (mixed("in") ? "mixed colours" : `mixed colours outside, ${made.in} inside`)
+    : mixed("in") ? `${out} outside, mixed inside` : made.in === made.out ? `${out} inside and out` : `${out} outside, ${made.in} inside`;
   return [
-    frameOf(made.frame).name,
-    made.in === made.out ? `${out} inside and out` : `${out} outside, ${made.in} inside`,
-    `${made.panes} glass`,
-    made.coat === "sun" ? "sun-control coating" : made.coat === "warm" ? "extra-warm coating" : "",
-    made.tint === "clear" ? "" : `${made.tint} tint`,
-    made.grille === "grid" ? "colonial grilles" : made.grille === "bars" ? "divided lites" : "",
+    mixed("frame") ? "Mixed frames" : frameOf(made.frame).name,
+    colours,
+    mixed("panes") ? "double and triple glass" : `${made.panes} glass`,
+    mixed("coat") ? "" : made.coat === "sun" ? "sun-control coating" : made.coat === "warm" ? "extra-warm coating" : "",
+    mixed("tint") ? "some tinted" : made.tint === "clear" ? "" : `${made.tint} tint`,
+    mixed("grille") ? "grilles on some" : made.grille === "grid" ? "colonial grilles" : made.grille === "bars" ? "divided lites" : "",
   ].filter(Boolean).join(", ");
 }
 
@@ -376,6 +563,34 @@ export function countWindows(windows: WalkWindow[]): number {
   return windows.reduce((sum, win) => sum + win.qty, 0);
 }
 
+/** "4 windows and a patio door". */
+export function countText(windows: WalkWindow[]): string {
+  const doors = countWindows(windows.filter((win) => win.shape?.kind === "patio")), panes = countWindows(windows) - doors;
+  return [panes ? `${panes} window${panes === 1 ? "" : "s"}` : "", doors ? (doors === 1 ? "a patio door" : `${doors} patio doors`) : ""].filter(Boolean).join(" and ");
+}
+
+/** Where the windows opened from an estimate differ in one part of their look: "Kitchen: black. The rest: white." "" when they don't. */
+export function mixedLine(look: Look, windows: WalkWindow[], key: LookKey): string {
+  if (!isMixed(look, key)) return "";
+  const name = (value: string) => (key === "frame" ? frameOf(value as LookFrame).name : key === "out" ? colourOf(value).name.toLowerCase()
+    : key === "coat" ? { std: "everyday", sun: "sun control", warm: "extra warm" }[value] : key === "grille" ? { none: "no grilles", grid: "colonial", bars: "divided lites" }[value] : value) || value;
+  /** The room, with the size where another window has the same one, or none has a name. */
+  const called = (win: WalkWindow) => {
+    const room = win.location.trim();
+    const size = win.shape?.kind === "patio" ? "" : sizeText(win);
+    return !room ? [styleName(win), size].filter(Boolean).join(", ") : size && windows.some((other) => other !== win && other.location.trim() === room) ? `${room} (${size})` : room;
+  };
+  const groups = new Map<string, string[]>();
+  for (const win of windows) {
+    if (win.shape?.kind === "patio" && (key === "frame" || key === "grille")) continue;
+    const value = name(designFor(look, win).design[key]);
+    groups.set(value, [...(groups.get(value) || []), called(win)]);
+  }
+  const [rest, ...others] = Array.from(groups.entries()).sort((a, b) => b[1].length - a[1].length);
+  if (!others.length) return "";
+  return `${others.map(([value, rooms]) => `${rooms.length > 3 ? `${rooms.length} windows` : rooms.join(", ")}: ${value}.`).join(" ")} The rest: ${rest[0]}.`;
+}
+
 /** The windows that can't take the whole look, and why. */
 export function exceptionsTo(look: Look, windows: WalkWindow[]): Array<{ id: string; location: string; notes: string[] }> {
   return windows.map((win) => ({ id: win.id, location: win.location, notes: designFor(look, win).notes })).filter((item) => item.notes.length);
@@ -391,7 +606,7 @@ export function walkAssumptions(look: Look, windows: WalkWindow[]): string[] {
     made.coat === "sun" ? "Sun control is ordered as LoE 272. The book has one price for it and LoE 180; its energy rating isn't on file, so none is printed." : "",
     made.tint !== "clear" || windows.some((win) => win.frosted) ? "Tinted and frosted glass have one price in the book; the line says which to order. No energy rating is printed for them." : "",
     made.grille === "none" ? "" : "Grille squares are counted to match the picture (about 12″ × 14″ each).",
-    "Handles and screens are white, with black mesh, and spacers black, as on any new window line. Change them in the window builder.",
+    windows.some((win) => !win.from) ? "Handles and screens are white, with black mesh, and spacers black, as on any new window line. Change them in the window builder." : "",
   ].filter(Boolean);
 }
 
