@@ -1,6 +1,7 @@
 """Customer-facing product descriptions for estimate lines."""
 from __future__ import annotations
 
+import re
 from typing import Any
 
 
@@ -24,12 +25,36 @@ def _join(parts: list[str]) -> str:
     return " - ".join(result)
 
 
+# What a generated description says of a window, in today's wording or an earlier one
+# ('1 1/4" wood jamb 1 1/4" x 3/4"'). Mirrors SPEC_PART in the frontend's lib/windowReopen.ts.
+_SPEC_PART = re.compile(
+    r"^(exterior|interior) colour: |^loe \d|^i89$|\bpane( laminated)?$|^tri-pane|\bgas$|^sections: |^frost / tint$"
+    r"|^(frosted|tempered|grey tint|bronze tint)\b.*|\bwood jamb\b|\bbrickmould\b|\bgrilles \d|^[\d ./]+ x [\d ./]+( in)?$"
+    r"|^(fixed|casement|awning|single|double|end)\b.* [|/] ", re.IGNORECASE)
+
+
+def _own_notes(stored: str, generated: str) -> list[str] | None:
+    """The rep's own parts of a description generated in an earlier wording, or None when it isn't one of those.
+
+    An estimate keeps the text its windows were saved with, so after the wording changes it no longer
+    contains what is generated today, though it says the same.
+    """
+    parts, made = stored.split(" - "), generated.split(" - ")
+    if parts[0].casefold() != made[0].casefold() or not any(part.casefold().startswith("exterior colour: ") for part in parts):
+        return None
+    said = {part.casefold() for part in made}
+    return [part for part in parts[1:] if part.casefold() not in said and not _SPEC_PART.search(part)]
+
+
 def _with_custom_prefix(custom: Any, generated: str) -> str:
     prefix = _text(custom)
     if not prefix:
         return generated
     if not generated or generated.casefold() in prefix.casefold():
         return prefix
+    notes = _own_notes(prefix, generated)
+    if notes is not None:
+        return _join([generated, *notes])
     return _join([prefix, generated])
 
 
@@ -358,8 +383,9 @@ def refresh_window_description(description: Any, old_spec: dict[str, Any], new_s
     keep naming it. Auto-generated text, which starts with what the old spec
     generates (case aside; the frontend may add hinge notes after it), is
     rewritten for the new spec, keeping those notes. Text that merely contains
-    the old generated text has that part replaced. Anything else is the rep's
-    own wording and stays.
+    the old generated text has that part replaced, and text generated in an
+    earlier wording is written again, keeping the rep's notes. Anything else is
+    the rep's own wording and stays.
     """
     stored = _text(description)
     if not stored:
@@ -374,7 +400,8 @@ def refresh_window_description(description: Any, old_spec: dict[str, Any], new_s
     index = folded.find(old_folded)
     if index >= 0:
         return stored[:index] + new + stored[index + len(old):]
-    return stored
+    notes = _own_notes(stored, old)
+    return stored if notes is None else _join([new, *notes])
 
 
 OPENING_TYPE_LABELS = {

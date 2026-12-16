@@ -1,0 +1,2954 @@
+{
+ "about": "Written by frontend/lib/__tests__/windowReopen.test.ts (UPDATE_FIXTURES=1 npm test); read by tests/test_window_reopen.py.",
+ "lines": [
+  {
+   "id": "part",
+   "location": "Room part",
+   "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 30 x 60 in - Casement (left) | Fixed - Sections: Casement (left) 15 x 60, Fixed 15 x 60 - Exterior colour: black - LoE 180 - Triple pane - 90/5 gas - 1 1/4\" primed wood jamb",
+   "spec": {
+    "type": "unit",
+    "series": "classic",
+    "width": 30,
+    "height": 60,
+    "qty": 1,
+    "colour_ext": "black",
+    "glazing": {
+     "loe180": true,
+     "i89": false,
+     "gas": "90/5",
+     "triple": true,
+     "tri_pane_lami": false,
+     "frost_tint": false
+    },
+    "accessories": [
+     {
+      "kind": "wood_jamb",
+      "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+     }
+    ],
+    "layout": {
+     "split": "cols",
+     "sizes": [
+      "*",
+      "*"
+     ],
+     "children": [
+      {
+       "op": "casement",
+       "hinge": "left"
+      },
+      {
+       "op": "fixed"
+      }
+     ]
+    }
+   },
+   "details": null
+  },
+  {
+   "id": "one",
+   "location": "Room one",
+   "description": "Classic 3 1/4\" (WC-100 series) casement (left) window - 30 x 60 in - Exterior colour: black - LoE 180 - Triple pane - 90/5 gas - 1 1/4\" primed wood jamb",
+   "spec": {
+    "type": "unit",
+    "series": "classic",
+    "width": 30,
+    "height": 60,
+    "qty": 1,
+    "colour_ext": "black",
+    "glazing": {
+     "loe180": true,
+     "i89": false,
+     "gas": "90/5",
+     "triple": true,
+     "tri_pane_lami": false,
+     "frost_tint": false
+    },
+    "accessories": [
+     {
+      "kind": "wood_jamb",
+      "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+     }
+    ],
+    "layout": {
+     "op": "casement",
+     "hinge": "left"
+    },
+    "preset": "C1"
+   },
+   "details": null
+  },
+  {
+   "id": "over",
+   "location": "Room over",
+   "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 30 x 80 in - Fixed / Awning - Sections: Fixed 30 x 53.333, Awning 30 x 26.667 - Exterior colour: black - LoE 180 - Triple pane - 90/5 gas - 1 1/4\" primed wood jamb",
+   "spec": {
+    "type": "unit",
+    "series": "classic",
+    "width": 30,
+    "height": 80,
+    "qty": 1,
+    "colour_ext": "black",
+    "glazing": {
+     "loe180": true,
+     "i89": false,
+     "gas": "90/5",
+     "triple": true,
+     "tri_pane_lami": false,
+     "frost_tint": false
+    },
+    "accessories": [
+     {
+      "kind": "wood_jamb",
+      "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+     }
+    ],
+    "layout": {
+     "split": "rows",
+     "sizes": [
+      "2/3",
+      "*"
+     ],
+     "children": [
+      {
+       "op": "fixed"
+      },
+      {
+       "op": "awning",
+       "hinge": "top"
+      }
+     ]
+    },
+    "preset": "fixed_over_awning"
+   },
+   "details": null
+  },
+  {
+   "id": "patio",
+   "location": "Room patio",
+   "description": "Sliding patio door - 6 ft - Exterior colour: black - LoE 180 - Triple pane - argon gas",
+   "spec": {
+    "type": "patio_sliding",
+    "nominal_ft": 6,
+    "assembled": true,
+    "colour_ext": "black",
+    "glazing": {
+     "loe180": true,
+     "i89": false,
+     "gas": "argon",
+     "triple": true,
+     "tri_pane_lami": false,
+     "frost_tint": false
+    }
+   },
+   "details": null
+  },
+  {
+   "id": "wide",
+   "location": "Room wide",
+   "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 72 x 52 in - Fixed | Casement (right) - Sections: Fixed 48 x 52, Casement (right) 24 x 52 - Exterior colour: black - LoE 180 - Triple pane - 90/5 gas - 1 1/4\" primed wood jamb",
+   "spec": {
+    "type": "unit",
+    "series": "classic",
+    "width": 72,
+    "height": 52,
+    "qty": 1,
+    "colour_ext": "black",
+    "glazing": {
+     "loe180": true,
+     "i89": false,
+     "gas": "90/5",
+     "triple": true,
+     "tri_pane_lami": false,
+     "frost_tint": false
+    },
+    "accessories": [
+     {
+      "kind": "wood_jamb",
+      "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+     }
+    ],
+    "layout": {
+     "split": "cols",
+     "sizes": [
+      48,
+      "*"
+     ],
+     "children": [
+      {
+       "op": "fixed"
+      },
+      {
+       "op": "casement",
+       "hinge": "right"
+      }
+     ]
+    },
+    "preset": "C3"
+   },
+   "details": null
+  },
+  {
+   "id": "old",
+   "location": "Room old",
+   "description": "WC-100 - 30 x 60 in - Exterior colour: black - LoE 180 - Triple pane - 90/5 gas",
+   "spec": {
+    "type": "window",
+    "style": "WC-100",
+    "width": 30,
+    "height": 60,
+    "colour_ext": "black",
+    "glazing": {
+     "loe180": true,
+     "i89": false,
+     "gas": "90/5",
+     "triple": true,
+     "tri_pane_lami": false,
+     "frost_tint": false
+    },
+    "accessories": []
+   },
+   "details": null
+  },
+  {
+   "id": "c",
+   "location": "Room c",
+   "description": "Classic 3 1/4\" (WC-100 series) single slider (left) window - 60 x 42 in - Exterior colour: black - LoE 180 - Triple pane - 90/5 gas - 5 1/2\" primed wood jamb",
+   "spec": {
+    "type": "unit",
+    "series": "classic",
+    "width": 60,
+    "height": 42,
+    "qty": 1,
+    "colour_ext": "black",
+    "glazing": {
+     "loe180": true,
+     "i89": false,
+     "gas": "90/5",
+     "triple": true,
+     "tri_pane_lami": false,
+     "frost_tint": false
+    },
+    "accessories": [
+     {
+      "kind": "wood_jamb",
+      "name": "5 1/2\"",
+      "depth_in": 5.5,
+      "finish": "primed"
+     }
+    ],
+    "layout": {
+     "op": "single_slider",
+     "hinge": "left"
+    }
+   },
+   "details": {
+    "tag": "1",
+    "elevation": null,
+    "notes": null,
+    "sections": null,
+    "screen": {
+     "frame_colour": "white",
+     "mesh_colour": "black"
+    },
+    "hardware": null,
+    "spacer": "Black",
+    "jamb_finish": "primed"
+   }
+  },
+  {
+   "id": "f",
+   "location": "Room f",
+   "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 60 x 48 in - Casement (left) | Casement (right) - Sections: Casement (left) 30 x 48, Casement (right) 30 x 48 - Exterior colour: black - LoE 180 - Triple pane - Tempered glass (both sides) - 90/5 gas - 5 1/2\" primed wood jamb",
+   "spec": {
+    "type": "unit",
+    "series": "classic",
+    "width": 60,
+    "height": 48,
+    "qty": 1,
+    "colour_ext": "black",
+    "glazing": {
+     "loe180": true,
+     "i89": false,
+     "gas": "90/5",
+     "triple": true,
+     "tri_pane_lami": false,
+     "frost_tint": false,
+     "tempered": 2
+    },
+    "accessories": [
+     {
+      "kind": "wood_jamb",
+      "name": "5 1/2\"",
+      "depth_in": 5.5,
+      "finish": "primed"
+     }
+    ],
+    "layout": {
+     "split": "cols",
+     "sizes": [
+      "*",
+      "*"
+     ],
+     "children": [
+      {
+       "op": "casement",
+       "hinge": "left"
+      },
+      {
+       "op": "casement",
+       "hinge": "right"
+      }
+     ]
+    },
+    "preset": "twin_casement"
+   },
+   "details": {
+    "tag": "2",
+    "elevation": null,
+    "notes": null,
+    "sections": null,
+    "screen": {
+     "frame_colour": "white",
+     "mesh_colour": "black"
+    },
+    "hardware": "Fold-away handle (white)",
+    "spacer": "Black",
+    "jamb_finish": "primed"
+   }
+  },
+  {
+   "id": "h",
+   "location": "Room h",
+   "description": "Classic 3 1/4\" (WC-100 series) fixed window - 60 x 48 in - Exterior colour: black - LoE 180 - Tri-pane laminated - argon gas - 5 1/2\" primed wood jamb",
+   "spec": {
+    "type": "unit",
+    "series": "classic",
+    "width": 60,
+    "height": 48,
+    "qty": 1,
+    "colour_ext": "black",
+    "glazing": {
+     "loe180": true,
+     "i89": false,
+     "gas": "argon",
+     "triple": false,
+     "tri_pane_lami": true,
+     "frost_tint": false
+    },
+    "accessories": [
+     {
+      "kind": "wood_jamb",
+      "name": "5 1/2\"",
+      "depth_in": 5.5,
+      "finish": "primed"
+     }
+    ],
+    "layout": {
+     "op": "fixed"
+    }
+   },
+   "details": {
+    "tag": "3",
+    "elevation": null,
+    "notes": null,
+    "sections": null,
+    "screen": null,
+    "hardware": null,
+    "spacer": "Black",
+    "jamb_finish": "primed"
+   }
+  }
+ ],
+ "options": [
+  {
+   "name": "white",
+   "tier": {
+    "id": "white",
+    "name": "Option B",
+    "description": "Classic, white inside and out, triple glass",
+    "window_overrides": {
+     "colour_ext": "white",
+     "colour_int": "white",
+     "glazing": {}
+    },
+    "line_groups": []
+   },
+   "shown": [
+    {
+     "id": "part",
+     "location": "Room part",
+     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 30 x 60 in - Casement (left) | Fixed - Sections: Casement (left) 15 x 60, Fixed 15 x 60 - Exterior colour: white - LoE 180 - Triple pane - 90/5 gas - 1 1/4\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 30,
+      "height": 60,
+      "qty": 1,
+      "colour_ext": "white",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "split": "cols",
+       "sizes": [
+        "*",
+        "*"
+       ],
+       "children": [
+        {
+         "op": "casement",
+         "hinge": "left"
+        },
+        {
+         "op": "fixed"
+        }
+       ]
+      }
+     },
+     "details": null
+    },
+    {
+     "id": "one",
+     "location": "Room one",
+     "description": "Classic 3 1/4\" (WC-100 series) casement (left) window - 30 x 60 in - Exterior colour: white - LoE 180 - Triple pane - 90/5 gas - 1 1/4\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 30,
+      "height": 60,
+      "qty": 1,
+      "colour_ext": "white",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "op": "casement",
+       "hinge": "left"
+      },
+      "preset": "C1"
+     },
+     "details": null
+    },
+    {
+     "id": "over",
+     "location": "Room over",
+     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 30 x 80 in - Fixed / Awning - Sections: Fixed 30 x 53.333, Awning 30 x 26.667 - Exterior colour: white - LoE 180 - Triple pane - 90/5 gas - 1 1/4\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 30,
+      "height": 80,
+      "qty": 1,
+      "colour_ext": "white",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "split": "rows",
+       "sizes": [
+        "2/3",
+        "*"
+       ],
+       "children": [
+        {
+         "op": "fixed"
+        },
+        {
+         "op": "awning",
+         "hinge": "top"
+        }
+       ]
+      },
+      "preset": "fixed_over_awning"
+     },
+     "details": null
+    },
+    {
+     "id": "patio",
+     "location": "Room patio",
+     "description": "Sliding patio door - 6 ft - Exterior colour: white - LoE 180 - Triple pane - argon gas",
+     "spec": {
+      "type": "patio_sliding",
+      "nominal_ft": 6,
+      "assembled": true,
+      "colour_ext": "white",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "argon",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      }
+     },
+     "details": null
+    },
+    {
+     "id": "wide",
+     "location": "Room wide",
+     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 72 x 52 in - Fixed | Casement (right) - Sections: Fixed 48 x 52, Casement (right) 24 x 52 - Exterior colour: white - LoE 180 - Triple pane - 90/5 gas - 1 1/4\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 72,
+      "height": 52,
+      "qty": 1,
+      "colour_ext": "white",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "split": "cols",
+       "sizes": [
+        48,
+        "*"
+       ],
+       "children": [
+        {
+         "op": "fixed"
+        },
+        {
+         "op": "casement",
+         "hinge": "right"
+        }
+       ]
+      },
+      "preset": "C3"
+     },
+     "details": null
+    },
+    {
+     "id": "old",
+     "location": "Room old",
+     "description": "Classic 3 1/4\" (WC-100 series) casement (left) window - 30 x 60 in - Exterior colour: white - LoE 180 - Triple pane - 90/5 gas",
+     "spec": {
+      "type": "unit",
+      "width": 30,
+      "height": 60,
+      "colour_ext": "white",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [],
+      "series": "classic",
+      "layout": {
+       "op": "casement",
+       "hinge": "left"
+      }
+     },
+     "details": null
+    },
+    {
+     "id": "c",
+     "location": "Room c",
+     "description": "Classic 3 1/4\" (WC-100 series) single slider (left) window - 60 x 42 in - Exterior colour: white - LoE 180 - Triple pane - 90/5 gas - 5 1/2\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 60,
+      "height": 42,
+      "qty": 1,
+      "colour_ext": "white",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "5 1/2\"",
+        "depth_in": 5.5,
+        "finish": "primed"
+       }
+      ],
+      "layout": {
+       "op": "single_slider",
+       "hinge": "left"
+      }
+     },
+     "details": {
+      "tag": "1",
+      "elevation": null,
+      "notes": null,
+      "sections": null,
+      "screen": {
+       "frame_colour": "white",
+       "mesh_colour": "black"
+      },
+      "hardware": null,
+      "spacer": "Black",
+      "jamb_finish": "primed"
+     }
+    },
+    {
+     "id": "f",
+     "location": "Room f",
+     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 60 x 48 in - Casement (left) | Casement (right) - Sections: Casement (left) 30 x 48, Casement (right) 30 x 48 - Exterior colour: white - LoE 180 - Triple pane - Tempered glass (both sides) - 90/5 gas - 5 1/2\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 60,
+      "height": 48,
+      "qty": 1,
+      "colour_ext": "white",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false,
+       "tempered": 2
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "5 1/2\"",
+        "depth_in": 5.5,
+        "finish": "primed"
+       }
+      ],
+      "layout": {
+       "split": "cols",
+       "sizes": [
+        "*",
+        "*"
+       ],
+       "children": [
+        {
+         "op": "casement",
+         "hinge": "left"
+        },
+        {
+         "op": "casement",
+         "hinge": "right"
+        }
+       ]
+      },
+      "preset": "twin_casement"
+     },
+     "details": {
+      "tag": "2",
+      "elevation": null,
+      "notes": null,
+      "sections": null,
+      "screen": {
+       "frame_colour": "white",
+       "mesh_colour": "black"
+      },
+      "hardware": "Fold-away handle (white)",
+      "spacer": "Black",
+      "jamb_finish": "primed"
+     }
+    },
+    {
+     "id": "h",
+     "location": "Room h",
+     "description": "Classic 3 1/4\" (WC-100 series) fixed window - 60 x 48 in - Exterior colour: white - LoE 180 - Tri-pane laminated - argon gas - 5 1/2\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 60,
+      "height": 48,
+      "qty": 1,
+      "colour_ext": "white",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": true,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "5 1/2\"",
+        "depth_in": 5.5,
+        "finish": "primed"
+       }
+      ],
+      "layout": {
+       "op": "fixed"
+      }
+     },
+     "details": {
+      "tag": "3",
+      "elevation": null,
+      "notes": null,
+      "sections": null,
+      "screen": null,
+      "hardware": null,
+      "spacer": "Black",
+      "jamb_finish": "primed"
+     }
+    }
+   ]
+  },
+  {
+   "name": "warm",
+   "tier": {
+    "id": "warm",
+    "name": "Option B",
+    "description": "Classic, sandstone outside, white inside, double glass, extra-warm coating",
+    "window_overrides": {
+     "colour_ext": "sandstone",
+     "colour_int": "white",
+     "glazing": {
+      "loe180": true,
+      "i89": true,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false
+     }
+    },
+    "line_groups": [
+     {
+      "id": "warm-1",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": true,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": true
+       }
+      }
+     }
+    ]
+   },
+   "shown": [
+    {
+     "id": "part",
+     "location": "Room part",
+     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 30 x 60 in - Casement (left) | Fixed - Sections: Casement (left) 15 x 60, Fixed 15 x 60 - Exterior colour: sandstone - LoE 180 - i89 - argon gas - 1 1/4\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 30,
+      "height": 60,
+      "qty": 1,
+      "colour_ext": "sandstone",
+      "glazing": {
+       "loe180": true,
+       "i89": true,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "split": "cols",
+       "sizes": [
+        "*",
+        "*"
+       ],
+       "children": [
+        {
+         "op": "casement",
+         "hinge": "left"
+        },
+        {
+         "op": "fixed"
+        }
+       ]
+      }
+     },
+     "details": null
+    },
+    {
+     "id": "one",
+     "location": "Room one",
+     "description": "Classic 3 1/4\" (WC-100 series) casement (left) window - 30 x 60 in - Exterior colour: sandstone - LoE 180 - i89 - argon gas - 1 1/4\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 30,
+      "height": 60,
+      "qty": 1,
+      "colour_ext": "sandstone",
+      "glazing": {
+       "loe180": true,
+       "i89": true,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "op": "casement",
+       "hinge": "left"
+      },
+      "preset": "C1"
+     },
+     "details": null
+    },
+    {
+     "id": "over",
+     "location": "Room over",
+     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 30 x 80 in - Fixed / Awning - Sections: Fixed 30 x 53.333, Awning 30 x 26.667 - Exterior colour: sandstone - LoE 180 - i89 - argon gas - 1 1/4\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 30,
+      "height": 80,
+      "qty": 1,
+      "colour_ext": "sandstone",
+      "glazing": {
+       "loe180": true,
+       "i89": true,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "split": "rows",
+       "sizes": [
+        "2/3",
+        "*"
+       ],
+       "children": [
+        {
+         "op": "fixed"
+        },
+        {
+         "op": "awning",
+         "hinge": "top"
+        }
+       ]
+      },
+      "preset": "fixed_over_awning"
+     },
+     "details": null
+    },
+    {
+     "id": "patio",
+     "location": "Room patio",
+     "description": "Sliding patio door - 6 ft - Exterior colour: sandstone - LoE 180 - i89 - argon gas",
+     "spec": {
+      "type": "patio_sliding",
+      "nominal_ft": 6,
+      "assembled": true,
+      "colour_ext": "sandstone",
+      "glazing": {
+       "loe180": true,
+       "i89": true,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      }
+     },
+     "details": null
+    },
+    {
+     "id": "wide",
+     "location": "Room wide",
+     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 72 x 52 in - Fixed | Casement (right) - Sections: Fixed 48 x 52, Casement (right) 24 x 52 - Exterior colour: sandstone - LoE 180 - i89 - argon gas - 1 1/4\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 72,
+      "height": 52,
+      "qty": 1,
+      "colour_ext": "sandstone",
+      "glazing": {
+       "loe180": true,
+       "i89": true,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "split": "cols",
+       "sizes": [
+        48,
+        "*"
+       ],
+       "children": [
+        {
+         "op": "fixed"
+        },
+        {
+         "op": "casement",
+         "hinge": "right"
+        }
+       ]
+      },
+      "preset": "C3"
+     },
+     "details": null
+    },
+    {
+     "id": "old",
+     "location": "Room old",
+     "description": "Classic 3 1/4\" (WC-100 series) casement (left) window - 30 x 60 in - Exterior colour: sandstone - LoE 180 - i89 - argon gas",
+     "spec": {
+      "type": "unit",
+      "width": 30,
+      "height": 60,
+      "colour_ext": "sandstone",
+      "glazing": {
+       "loe180": true,
+       "i89": true,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [],
+      "series": "classic",
+      "layout": {
+       "op": "casement",
+       "hinge": "left"
+      }
+     },
+     "details": null
+    },
+    {
+     "id": "c",
+     "location": "Room c",
+     "description": "Classic 3 1/4\" (WC-100 series) single slider (left) window - 60 x 42 in - Exterior colour: sandstone - LoE 180 - i89 - argon gas - 5 1/2\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 60,
+      "height": 42,
+      "qty": 1,
+      "colour_ext": "sandstone",
+      "glazing": {
+       "loe180": true,
+       "i89": true,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "5 1/2\"",
+        "depth_in": 5.5,
+        "finish": "primed"
+       }
+      ],
+      "layout": {
+       "op": "single_slider",
+       "hinge": "left"
+      }
+     },
+     "details": {
+      "tag": "1",
+      "elevation": null,
+      "notes": null,
+      "sections": null,
+      "screen": {
+       "frame_colour": "white",
+       "mesh_colour": "black"
+      },
+      "hardware": null,
+      "spacer": "Black",
+      "jamb_finish": "primed"
+     }
+    },
+    {
+     "id": "f",
+     "location": "Room f",
+     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 60 x 48 in - Casement (left) | Casement (right) - Sections: Casement (left) 30 x 48, Casement (right) 30 x 48 - Exterior colour: sandstone - LoE 180 - i89 - Tempered glass (both sides) - argon gas - 5 1/2\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 60,
+      "height": 48,
+      "qty": 1,
+      "colour_ext": "sandstone",
+      "glazing": {
+       "loe180": true,
+       "i89": true,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": false,
+       "frost_tint": false,
+       "tempered": 2
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "5 1/2\"",
+        "depth_in": 5.5,
+        "finish": "primed"
+       }
+      ],
+      "layout": {
+       "split": "cols",
+       "sizes": [
+        "*",
+        "*"
+       ],
+       "children": [
+        {
+         "op": "casement",
+         "hinge": "left"
+        },
+        {
+         "op": "casement",
+         "hinge": "right"
+        }
+       ]
+      },
+      "preset": "twin_casement"
+     },
+     "details": {
+      "tag": "2",
+      "elevation": null,
+      "notes": null,
+      "sections": null,
+      "screen": {
+       "frame_colour": "white",
+       "mesh_colour": "black"
+      },
+      "hardware": "Fold-away handle (white)",
+      "spacer": "Black",
+      "jamb_finish": "primed"
+     }
+    },
+    {
+     "id": "h",
+     "location": "Room h",
+     "description": "Classic 3 1/4\" (WC-100 series) fixed window - 60 x 48 in - Exterior colour: sandstone - LoE 180 - i89 - Tri-pane laminated - argon gas - 5 1/2\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 60,
+      "height": 48,
+      "qty": 1,
+      "colour_ext": "sandstone",
+      "glazing": {
+       "loe180": true,
+       "i89": true,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": true,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "5 1/2\"",
+        "depth_in": 5.5,
+        "finish": "primed"
+       }
+      ],
+      "layout": {
+       "op": "fixed"
+      }
+     },
+     "details": {
+      "tag": "3",
+      "elevation": null,
+      "notes": null,
+      "sections": null,
+      "screen": null,
+      "hardware": null,
+      "spacer": "Black",
+      "jamb_finish": "primed"
+     }
+    }
+   ]
+  },
+  {
+   "name": "max",
+   "tier": {
+    "id": "max",
+    "name": "Option B",
+    "description": "Heritage Max, charcoal outside, white inside, triple glass, divided lites",
+    "window_overrides": {
+     "series": "heritage_maximum",
+     "colour_ext": "charcoal",
+     "colour_int": "white",
+     "grilles": {
+      "style": "sdl",
+      "colour": "two-tone",
+      "fit": true
+     },
+     "glazing": {}
+    },
+    "line_groups": [
+     {
+      "id": "max-1",
+      "line_ids": [
+       "patio"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "glazing": {}
+      }
+     },
+     {
+      "id": "max-2",
+      "line_ids": [
+       "c"
+      ],
+      "overrides": {
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {}
+      }
+     }
+    ]
+   },
+   "shown": [
+    {
+     "id": "part",
+     "location": "Room part",
+     "description": "Heritage Maximum (HC-400 series) 2-section window unit - 30 x 60 in - Casement (left) | Fixed - Sections: Casement (left) 15 x 60, Fixed 15 x 60 - Exterior colour: charcoal - LoE 180 - Triple pane - 90/5 gas - 1 1/4\" primed wood jamb - Simulated divided lite grilles 1 x 4, two-tone",
+     "spec": {
+      "type": "unit",
+      "series": "heritage_maximum",
+      "width": 30,
+      "height": 60,
+      "qty": 1,
+      "colour_ext": "charcoal",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "split": "cols",
+       "sizes": [
+        "*",
+        "*"
+       ],
+       "children": [
+        {
+         "op": "casement",
+         "hinge": "left"
+        },
+        {
+         "op": "fixed"
+        }
+       ]
+      },
+      "grilles": {
+       "style": "sdl",
+       "colour": "two-tone",
+       "across": 1,
+       "down": 4,
+       "squares": 4
+      }
+     },
+     "details": null
+    },
+    {
+     "id": "one",
+     "location": "Room one",
+     "description": "Heritage Maximum (HC-400 series) casement (left) window - 30 x 60 in - Exterior colour: charcoal - LoE 180 - Triple pane - 90/5 gas - 1 1/4\" primed wood jamb - Simulated divided lite grilles 2 x 4, two-tone",
+     "spec": {
+      "type": "unit",
+      "series": "heritage_maximum",
+      "width": 30,
+      "height": 60,
+      "qty": 1,
+      "colour_ext": "charcoal",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "op": "casement",
+       "hinge": "left"
+      },
+      "preset": "C1",
+      "grilles": {
+       "style": "sdl",
+       "colour": "two-tone",
+       "across": 2,
+       "down": 4,
+       "squares": 8
+      }
+     },
+     "details": null
+    },
+    {
+     "id": "over",
+     "location": "Room over",
+     "description": "Heritage Maximum (HC-400 series) 2-section window unit - 30 x 80 in - Fixed / Awning - Sections: Fixed 30 x 53.333, Awning 30 x 26.667 - Exterior colour: charcoal - LoE 180 - Triple pane - 90/5 gas - 1 1/4\" primed wood jamb - Simulated divided lite grilles 2 x 4 | 2 x 2, two-tone",
+     "spec": {
+      "type": "unit",
+      "series": "heritage_maximum",
+      "width": 30,
+      "height": 80,
+      "qty": 1,
+      "colour_ext": "charcoal",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "split": "rows",
+       "sizes": [
+        "2/3",
+        "*"
+       ],
+       "children": [
+        {
+         "op": "fixed",
+         "grilles": {
+          "style": "sdl",
+          "colour": "two-tone",
+          "across": 2,
+          "down": 4,
+          "squares": 8
+         }
+        },
+        {
+         "op": "awning",
+         "hinge": "top",
+         "grilles": {
+          "style": "sdl",
+          "colour": "two-tone",
+          "across": 2,
+          "down": 2,
+          "squares": 4
+         }
+        }
+       ]
+      },
+      "preset": "fixed_over_awning"
+     },
+     "details": null
+    },
+    {
+     "id": "patio",
+     "location": "Room patio",
+     "description": "Sliding patio door - 6 ft - Exterior colour: charcoal - LoE 180 - Triple pane - argon gas",
+     "spec": {
+      "type": "patio_sliding",
+      "nominal_ft": 6,
+      "assembled": true,
+      "colour_ext": "charcoal",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "argon",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      }
+     },
+     "details": null
+    },
+    {
+     "id": "wide",
+     "location": "Room wide",
+     "description": "Heritage Maximum (HC-400 series) 2-section window unit - 72 x 52 in - Fixed | Casement (right) - Sections: Fixed 48 x 52, Casement (right) 24 x 52 - Exterior colour: charcoal - LoE 180 - Triple pane - 90/5 gas - 1 1/4\" primed wood jamb - Simulated divided lite grilles 4 x 3 | 2 x 3, two-tone",
+     "spec": {
+      "type": "unit",
+      "series": "heritage_maximum",
+      "width": 72,
+      "height": 52,
+      "qty": 1,
+      "colour_ext": "charcoal",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "split": "cols",
+       "sizes": [
+        48,
+        "*"
+       ],
+       "children": [
+        {
+         "op": "fixed",
+         "grilles": {
+          "style": "sdl",
+          "colour": "two-tone",
+          "across": 4,
+          "down": 3,
+          "squares": 12
+         }
+        },
+        {
+         "op": "casement",
+         "hinge": "right",
+         "grilles": {
+          "style": "sdl",
+          "colour": "two-tone",
+          "across": 2,
+          "down": 3,
+          "squares": 6
+         }
+        }
+       ]
+      },
+      "preset": "C3"
+     },
+     "details": null
+    },
+    {
+     "id": "old",
+     "location": "Room old",
+     "description": "Heritage Maximum (HC-400 series) casement (left) window - 30 x 60 in - Exterior colour: charcoal - LoE 180 - Triple pane - 90/5 gas - Simulated divided lite grilles 2 x 4, two-tone",
+     "spec": {
+      "type": "unit",
+      "width": 30,
+      "height": 60,
+      "colour_ext": "charcoal",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [],
+      "series": "heritage_maximum",
+      "layout": {
+       "op": "casement",
+       "hinge": "left"
+      },
+      "grilles": {
+       "style": "sdl",
+       "colour": "two-tone",
+       "across": 2,
+       "down": 4,
+       "squares": 8
+      }
+     },
+     "details": null
+    },
+    {
+     "id": "c",
+     "location": "Room c",
+     "description": "Classic 3 1/4\" (WC-100 series) single slider (left) window - 60 x 42 in - Exterior colour: black - LoE 180 - Triple pane - 90/5 gas - 5 1/2\" primed wood jamb - Simulated divided lite grilles 4 x 2, two-tone",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 60,
+      "height": 42,
+      "qty": 1,
+      "colour_ext": "black",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "5 1/2\"",
+        "depth_in": 5.5,
+        "finish": "primed"
+       }
+      ],
+      "layout": {
+       "op": "single_slider",
+       "hinge": "left"
+      },
+      "grilles": {
+       "style": "sdl",
+       "colour": "two-tone",
+       "across": 4,
+       "down": 2,
+       "squares": 8
+      }
+     },
+     "details": {
+      "tag": "1",
+      "elevation": null,
+      "notes": null,
+      "sections": null,
+      "screen": {
+       "frame_colour": "white",
+       "mesh_colour": "black"
+      },
+      "hardware": null,
+      "spacer": "Black",
+      "jamb_finish": "primed"
+     }
+    },
+    {
+     "id": "f",
+     "location": "Room f",
+     "description": "Heritage Maximum (HC-400 series) 2-section window unit - 60 x 48 in - Casement (left) | Casement (right) - Sections: Casement (left) 30 x 48, Casement (right) 30 x 48 - Exterior colour: charcoal - LoE 180 - Triple pane - Tempered glass (both sides) - 90/5 gas - 5 1/2\" primed wood jamb - Simulated divided lite grilles 2 x 3, two-tone",
+     "spec": {
+      "type": "unit",
+      "series": "heritage_maximum",
+      "width": 60,
+      "height": 48,
+      "qty": 1,
+      "colour_ext": "charcoal",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false,
+       "tempered": 2
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "5 1/2\"",
+        "depth_in": 5.5,
+        "finish": "primed"
+       }
+      ],
+      "layout": {
+       "split": "cols",
+       "sizes": [
+        "*",
+        "*"
+       ],
+       "children": [
+        {
+         "op": "casement",
+         "hinge": "left"
+        },
+        {
+         "op": "casement",
+         "hinge": "right"
+        }
+       ]
+      },
+      "preset": "twin_casement",
+      "grilles": {
+       "style": "sdl",
+       "colour": "two-tone",
+       "across": 2,
+       "down": 3,
+       "squares": 6
+      }
+     },
+     "details": {
+      "tag": "2",
+      "elevation": null,
+      "notes": null,
+      "sections": null,
+      "screen": {
+       "frame_colour": "white",
+       "mesh_colour": "black"
+      },
+      "hardware": "Fold-away handle (white)",
+      "spacer": "Black",
+      "jamb_finish": "primed"
+     }
+    },
+    {
+     "id": "h",
+     "location": "Room h",
+     "description": "Heritage Maximum (HC-400 series) fixed window - 60 x 48 in - Exterior colour: charcoal - LoE 180 - Tri-pane laminated - argon gas - 5 1/2\" primed wood jamb - Simulated divided lite grilles 5 x 3, two-tone",
+     "spec": {
+      "type": "unit",
+      "series": "heritage_maximum",
+      "width": 60,
+      "height": 48,
+      "qty": 1,
+      "colour_ext": "charcoal",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": true,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "5 1/2\"",
+        "depth_in": 5.5,
+        "finish": "primed"
+       }
+      ],
+      "layout": {
+       "op": "fixed"
+      },
+      "grilles": {
+       "style": "sdl",
+       "colour": "two-tone",
+       "across": 5,
+       "down": 3,
+       "squares": 15
+      }
+     },
+     "details": {
+      "tag": "3",
+      "elevation": null,
+      "notes": null,
+      "sections": null,
+      "screen": null,
+      "hardware": null,
+      "spacer": "Black",
+      "jamb_finish": "primed"
+     }
+    }
+   ]
+  },
+  {
+   "name": "heritage",
+   "tier": {
+    "id": "heritage",
+    "name": "Option B",
+    "description": "Heritage, black outside, white inside, double glass, colonial grilles",
+    "window_overrides": {
+     "series": "heritage",
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "fit": true
+     },
+     "glazing": {
+      "loe180": true,
+      "i89": false,
+      "gas": "argon",
+      "triple": false,
+      "tri_pane_lami": false
+     }
+    },
+    "line_groups": [
+     {
+      "id": "heritage-1",
+      "line_ids": [
+       "patio"
+      ],
+      "overrides": {
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "heritage-2",
+      "line_ids": [
+       "c"
+      ],
+      "overrides": {
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "heritage-3",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {}
+      }
+     }
+    ]
+   },
+   "shown": [
+    {
+     "id": "part",
+     "location": "Room part",
+     "description": "Heritage (HC-100 series) 2-section window unit - 30 x 60 in - Casement (left) | Fixed - Sections: Casement (left) 15 x 60, Fixed 15 x 60 - Exterior colour: black - LoE 180 - argon gas - 1 1/4\" primed wood jamb - Colonial grilles 1 x 4, white",
+     "spec": {
+      "type": "unit",
+      "series": "heritage",
+      "width": 30,
+      "height": 60,
+      "qty": 1,
+      "colour_ext": "black",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "split": "cols",
+       "sizes": [
+        "*",
+        "*"
+       ],
+       "children": [
+        {
+         "op": "casement",
+         "hinge": "left"
+        },
+        {
+         "op": "fixed"
+        }
+       ]
+      },
+      "grilles": {
+       "style": "colonial",
+       "colour": "white",
+       "across": 1,
+       "down": 4,
+       "squares": 4
+      }
+     },
+     "details": null
+    },
+    {
+     "id": "one",
+     "location": "Room one",
+     "description": "Heritage (HC-100 series) casement (left) window - 30 x 60 in - Exterior colour: black - LoE 180 - argon gas - 1 1/4\" primed wood jamb - Colonial grilles 2 x 4, white",
+     "spec": {
+      "type": "unit",
+      "series": "heritage",
+      "width": 30,
+      "height": 60,
+      "qty": 1,
+      "colour_ext": "black",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "op": "casement",
+       "hinge": "left"
+      },
+      "preset": "C1",
+      "grilles": {
+       "style": "colonial",
+       "colour": "white",
+       "across": 2,
+       "down": 4,
+       "squares": 8
+      }
+     },
+     "details": null
+    },
+    {
+     "id": "over",
+     "location": "Room over",
+     "description": "Heritage (HC-100 series) 2-section window unit - 30 x 80 in - Fixed / Awning - Sections: Fixed 30 x 53.333, Awning 30 x 26.667 - Exterior colour: black - LoE 180 - argon gas - 1 1/4\" primed wood jamb - Colonial grilles 2 x 4 | 2 x 2, white",
+     "spec": {
+      "type": "unit",
+      "series": "heritage",
+      "width": 30,
+      "height": 80,
+      "qty": 1,
+      "colour_ext": "black",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "split": "rows",
+       "sizes": [
+        "2/3",
+        "*"
+       ],
+       "children": [
+        {
+         "op": "fixed",
+         "grilles": {
+          "style": "colonial",
+          "colour": "white",
+          "across": 2,
+          "down": 4,
+          "squares": 8
+         }
+        },
+        {
+         "op": "awning",
+         "hinge": "top",
+         "grilles": {
+          "style": "colonial",
+          "colour": "white",
+          "across": 2,
+          "down": 2,
+          "squares": 4
+         }
+        }
+       ]
+      },
+      "preset": "fixed_over_awning"
+     },
+     "details": null
+    },
+    {
+     "id": "patio",
+     "location": "Room patio",
+     "description": "Sliding patio door - 6 ft - Exterior colour: black - LoE 180 - argon gas",
+     "spec": {
+      "type": "patio_sliding",
+      "nominal_ft": 6,
+      "assembled": true,
+      "colour_ext": "black",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      }
+     },
+     "details": null
+    },
+    {
+     "id": "wide",
+     "location": "Room wide",
+     "description": "Heritage (HC-100 series) 2-section window unit - 72 x 52 in - Fixed | Casement (right) - Sections: Fixed 48 x 52, Casement (right) 24 x 52 - Exterior colour: black - LoE 180 - argon gas - 1 1/4\" primed wood jamb - Colonial grilles 4 x 3 | 2 x 3, white",
+     "spec": {
+      "type": "unit",
+      "series": "heritage",
+      "width": 72,
+      "height": 52,
+      "qty": 1,
+      "colour_ext": "black",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "split": "cols",
+       "sizes": [
+        48,
+        "*"
+       ],
+       "children": [
+        {
+         "op": "fixed",
+         "grilles": {
+          "style": "colonial",
+          "colour": "white",
+          "across": 4,
+          "down": 3,
+          "squares": 12
+         }
+        },
+        {
+         "op": "casement",
+         "hinge": "right",
+         "grilles": {
+          "style": "colonial",
+          "colour": "white",
+          "across": 2,
+          "down": 3,
+          "squares": 6
+         }
+        }
+       ]
+      },
+      "preset": "C3"
+     },
+     "details": null
+    },
+    {
+     "id": "old",
+     "location": "Room old",
+     "description": "Heritage (HC-100 series) casement (left) window - 30 x 60 in - Exterior colour: black - LoE 180 - argon gas - Colonial grilles 2 x 4, white",
+     "spec": {
+      "type": "unit",
+      "width": 30,
+      "height": 60,
+      "colour_ext": "black",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [],
+      "series": "heritage",
+      "layout": {
+       "op": "casement",
+       "hinge": "left"
+      },
+      "grilles": {
+       "style": "colonial",
+       "colour": "white",
+       "across": 2,
+       "down": 4,
+       "squares": 8
+      }
+     },
+     "details": null
+    },
+    {
+     "id": "c",
+     "location": "Room c",
+     "description": "Classic 3 1/4\" (WC-100 series) single slider (left) window - 60 x 42 in - Exterior colour: black - LoE 180 - argon gas - 5 1/2\" primed wood jamb - Colonial grilles 4 x 2, white",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 60,
+      "height": 42,
+      "qty": 1,
+      "colour_ext": "black",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "5 1/2\"",
+        "depth_in": 5.5,
+        "finish": "primed"
+       }
+      ],
+      "layout": {
+       "op": "single_slider",
+       "hinge": "left"
+      },
+      "grilles": {
+       "style": "colonial",
+       "colour": "white",
+       "across": 4,
+       "down": 2,
+       "squares": 8
+      }
+     },
+     "details": {
+      "tag": "1",
+      "elevation": null,
+      "notes": null,
+      "sections": null,
+      "screen": {
+       "frame_colour": "white",
+       "mesh_colour": "black"
+      },
+      "hardware": null,
+      "spacer": "Black",
+      "jamb_finish": "primed"
+     }
+    },
+    {
+     "id": "f",
+     "location": "Room f",
+     "description": "Heritage (HC-100 series) 2-section window unit - 60 x 48 in - Casement (left) | Casement (right) - Sections: Casement (left) 30 x 48, Casement (right) 30 x 48 - Exterior colour: black - LoE 180 - Tempered glass (both sides) - argon gas - 5 1/2\" primed wood jamb - Colonial grilles 2 x 3, white",
+     "spec": {
+      "type": "unit",
+      "series": "heritage",
+      "width": 60,
+      "height": 48,
+      "qty": 1,
+      "colour_ext": "black",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": false,
+       "frost_tint": false,
+       "tempered": 2
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "5 1/2\"",
+        "depth_in": 5.5,
+        "finish": "primed"
+       }
+      ],
+      "layout": {
+       "split": "cols",
+       "sizes": [
+        "*",
+        "*"
+       ],
+       "children": [
+        {
+         "op": "casement",
+         "hinge": "left"
+        },
+        {
+         "op": "casement",
+         "hinge": "right"
+        }
+       ]
+      },
+      "preset": "twin_casement",
+      "grilles": {
+       "style": "colonial",
+       "colour": "white",
+       "across": 2,
+       "down": 3,
+       "squares": 6
+      }
+     },
+     "details": {
+      "tag": "2",
+      "elevation": null,
+      "notes": null,
+      "sections": null,
+      "screen": {
+       "frame_colour": "white",
+       "mesh_colour": "black"
+      },
+      "hardware": "Fold-away handle (white)",
+      "spacer": "Black",
+      "jamb_finish": "primed"
+     }
+    },
+    {
+     "id": "h",
+     "location": "Room h",
+     "description": "Heritage (HC-100 series) fixed window - 60 x 48 in - Exterior colour: black - LoE 180 - Tri-pane laminated - argon gas - 5 1/2\" primed wood jamb - Colonial grilles 5 x 3, white",
+     "spec": {
+      "type": "unit",
+      "series": "heritage",
+      "width": 60,
+      "height": 48,
+      "qty": 1,
+      "colour_ext": "black",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": true,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "5 1/2\"",
+        "depth_in": 5.5,
+        "finish": "primed"
+       }
+      ],
+      "layout": {
+       "op": "fixed"
+      },
+      "grilles": {
+       "style": "colonial",
+       "colour": "white",
+       "across": 5,
+       "down": 3,
+       "squares": 15
+      }
+     },
+     "details": {
+      "tag": "3",
+      "elevation": null,
+      "notes": null,
+      "sections": null,
+      "screen": null,
+      "hardware": null,
+      "spacer": "Black",
+      "jamb_finish": "primed"
+     }
+    }
+   ]
+  },
+  {
+   "name": "tinted",
+   "tier": {
+    "id": "tinted",
+    "name": "Option B",
+    "description": "Classic, sandalwood outside, white inside, triple glass, grey tint",
+    "window_overrides": {
+     "colour_ext": "sandalwood",
+     "colour_int": "white",
+     "glazing": {
+      "tint": "grey",
+      "frost_tint": true
+     }
+    },
+    "line_groups": [
+     {
+      "id": "tinted-1",
+      "line_ids": [
+       "h"
+      ],
+      "overrides": {
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "glazing": {}
+      }
+     }
+    ]
+   },
+   "shown": [
+    {
+     "id": "part",
+     "location": "Room part",
+     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 30 x 60 in - Casement (left) | Fixed - Sections: Casement (left) 15 x 60, Fixed 15 x 60 - Exterior colour: sandalwood - LoE 180 - Triple pane - Grey tint - 90/5 gas - 1 1/4\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 30,
+      "height": 60,
+      "qty": 1,
+      "colour_ext": "sandalwood",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": true,
+       "tint": "grey"
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "split": "cols",
+       "sizes": [
+        "*",
+        "*"
+       ],
+       "children": [
+        {
+         "op": "casement",
+         "hinge": "left"
+        },
+        {
+         "op": "fixed"
+        }
+       ]
+      }
+     },
+     "details": null
+    },
+    {
+     "id": "one",
+     "location": "Room one",
+     "description": "Classic 3 1/4\" (WC-100 series) casement (left) window - 30 x 60 in - Exterior colour: sandalwood - LoE 180 - Triple pane - Grey tint - 90/5 gas - 1 1/4\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 30,
+      "height": 60,
+      "qty": 1,
+      "colour_ext": "sandalwood",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": true,
+       "tint": "grey"
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "op": "casement",
+       "hinge": "left"
+      },
+      "preset": "C1"
+     },
+     "details": null
+    },
+    {
+     "id": "over",
+     "location": "Room over",
+     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 30 x 80 in - Fixed / Awning - Sections: Fixed 30 x 53.333, Awning 30 x 26.667 - Exterior colour: sandalwood - LoE 180 - Triple pane - Grey tint - 90/5 gas - 1 1/4\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 30,
+      "height": 80,
+      "qty": 1,
+      "colour_ext": "sandalwood",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": true,
+       "tint": "grey"
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "split": "rows",
+       "sizes": [
+        "2/3",
+        "*"
+       ],
+       "children": [
+        {
+         "op": "fixed"
+        },
+        {
+         "op": "awning",
+         "hinge": "top"
+        }
+       ]
+      },
+      "preset": "fixed_over_awning"
+     },
+     "details": null
+    },
+    {
+     "id": "patio",
+     "location": "Room patio",
+     "description": "Sliding patio door - 6 ft - Exterior colour: sandalwood - LoE 180 - Triple pane - Grey tint - argon gas",
+     "spec": {
+      "type": "patio_sliding",
+      "nominal_ft": 6,
+      "assembled": true,
+      "colour_ext": "sandalwood",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "argon",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": true,
+       "tint": "grey"
+      }
+     },
+     "details": null
+    },
+    {
+     "id": "wide",
+     "location": "Room wide",
+     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 72 x 52 in - Fixed | Casement (right) - Sections: Fixed 48 x 52, Casement (right) 24 x 52 - Exterior colour: sandalwood - LoE 180 - Triple pane - Grey tint - 90/5 gas - 1 1/4\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 72,
+      "height": 52,
+      "qty": 1,
+      "colour_ext": "sandalwood",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": true,
+       "tint": "grey"
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "split": "cols",
+       "sizes": [
+        48,
+        "*"
+       ],
+       "children": [
+        {
+         "op": "fixed"
+        },
+        {
+         "op": "casement",
+         "hinge": "right"
+        }
+       ]
+      },
+      "preset": "C3"
+     },
+     "details": null
+    },
+    {
+     "id": "old",
+     "location": "Room old",
+     "description": "Classic 3 1/4\" (WC-100 series) casement (left) window - 30 x 60 in - Exterior colour: sandalwood - LoE 180 - Triple pane - Grey tint - 90/5 gas",
+     "spec": {
+      "type": "unit",
+      "width": 30,
+      "height": 60,
+      "colour_ext": "sandalwood",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": true,
+       "tint": "grey"
+      },
+      "accessories": [],
+      "series": "classic",
+      "layout": {
+       "op": "casement",
+       "hinge": "left"
+      }
+     },
+     "details": null
+    },
+    {
+     "id": "c",
+     "location": "Room c",
+     "description": "Classic 3 1/4\" (WC-100 series) single slider (left) window - 60 x 42 in - Exterior colour: sandalwood - LoE 180 - Triple pane - Grey tint - 90/5 gas - 5 1/2\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 60,
+      "height": 42,
+      "qty": 1,
+      "colour_ext": "sandalwood",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": true,
+       "tint": "grey"
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "5 1/2\"",
+        "depth_in": 5.5,
+        "finish": "primed"
+       }
+      ],
+      "layout": {
+       "op": "single_slider",
+       "hinge": "left"
+      }
+     },
+     "details": {
+      "tag": "1",
+      "elevation": null,
+      "notes": null,
+      "sections": null,
+      "screen": {
+       "frame_colour": "white",
+       "mesh_colour": "black"
+      },
+      "hardware": null,
+      "spacer": "Black",
+      "jamb_finish": "primed"
+     }
+    },
+    {
+     "id": "f",
+     "location": "Room f",
+     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 60 x 48 in - Casement (left) | Casement (right) - Sections: Casement (left) 30 x 48, Casement (right) 30 x 48 - Exterior colour: sandalwood - LoE 180 - Triple pane - Grey tint - Tempered glass (both sides) - 90/5 gas - 5 1/2\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 60,
+      "height": 48,
+      "qty": 1,
+      "colour_ext": "sandalwood",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": true,
+       "tempered": 2,
+       "tint": "grey"
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "5 1/2\"",
+        "depth_in": 5.5,
+        "finish": "primed"
+       }
+      ],
+      "layout": {
+       "split": "cols",
+       "sizes": [
+        "*",
+        "*"
+       ],
+       "children": [
+        {
+         "op": "casement",
+         "hinge": "left"
+        },
+        {
+         "op": "casement",
+         "hinge": "right"
+        }
+       ]
+      },
+      "preset": "twin_casement"
+     },
+     "details": {
+      "tag": "2",
+      "elevation": null,
+      "notes": null,
+      "sections": null,
+      "screen": {
+       "frame_colour": "white",
+       "mesh_colour": "black"
+      },
+      "hardware": "Fold-away handle (white)",
+      "spacer": "Black",
+      "jamb_finish": "primed"
+     }
+    },
+    {
+     "id": "h",
+     "location": "Room h",
+     "description": "Classic 3 1/4\" (WC-100 series) fixed window - 60 x 48 in - Exterior colour: sandalwood - LoE 180 - Tri-pane laminated - argon gas - 5 1/2\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 60,
+      "height": 48,
+      "qty": 1,
+      "colour_ext": "sandalwood",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": true,
+       "frost_tint": false
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "5 1/2\"",
+        "depth_in": 5.5,
+        "finish": "primed"
+       }
+      ],
+      "layout": {
+       "op": "fixed"
+      }
+     },
+     "details": {
+      "tag": "3",
+      "elevation": null,
+      "notes": null,
+      "sections": null,
+      "screen": null,
+      "hardware": null,
+      "spacer": "Black",
+      "jamb_finish": "primed"
+     }
+    }
+   ]
+  },
+  {
+   "name": "inside",
+   "tier": {
+    "id": "inside",
+    "name": "Option B",
+    "description": "Classic, black inside and out, triple glass, sun-control coating",
+    "window_overrides": {
+     "colour_ext": "black",
+     "colour_int": "black",
+     "glazing": {
+      "coating": "loe272"
+     }
+    },
+    "line_groups": [
+     {
+      "id": "inside-1",
+      "line_ids": [
+       "patio"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "black",
+       "glazing": {}
+      }
+     },
+     {
+      "id": "inside-2",
+      "line_ids": [
+       "c"
+      ],
+      "overrides": {
+       "glazing": {
+        "coating": "loe272"
+       }
+      }
+     }
+    ]
+   },
+   "shown": [
+    {
+     "id": "part",
+     "location": "Room part",
+     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 30 x 60 in - Casement (left) | Fixed - Sections: Casement (left) 15 x 60, Fixed 15 x 60 - Exterior colour: black - Interior colour: black - LoE 272 (sun control) - Triple pane - 90/5 gas - 1 1/4\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 30,
+      "height": 60,
+      "qty": 1,
+      "colour_ext": "black",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false,
+       "coating": "loe272"
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "split": "cols",
+       "sizes": [
+        "*",
+        "*"
+       ],
+       "children": [
+        {
+         "op": "casement",
+         "hinge": "left"
+        },
+        {
+         "op": "fixed"
+        }
+       ]
+      },
+      "colour_int": "black"
+     },
+     "details": null
+    },
+    {
+     "id": "one",
+     "location": "Room one",
+     "description": "Classic 3 1/4\" (WC-100 series) casement (left) window - 30 x 60 in - Exterior colour: black - Interior colour: black - LoE 272 (sun control) - Triple pane - 90/5 gas - 1 1/4\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 30,
+      "height": 60,
+      "qty": 1,
+      "colour_ext": "black",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false,
+       "coating": "loe272"
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "op": "casement",
+       "hinge": "left"
+      },
+      "preset": "C1",
+      "colour_int": "black"
+     },
+     "details": null
+    },
+    {
+     "id": "over",
+     "location": "Room over",
+     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 30 x 80 in - Fixed / Awning - Sections: Fixed 30 x 53.333, Awning 30 x 26.667 - Exterior colour: black - Interior colour: black - LoE 272 (sun control) - Triple pane - 90/5 gas - 1 1/4\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 30,
+      "height": 80,
+      "qty": 1,
+      "colour_ext": "black",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false,
+       "coating": "loe272"
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "split": "rows",
+       "sizes": [
+        "2/3",
+        "*"
+       ],
+       "children": [
+        {
+         "op": "fixed"
+        },
+        {
+         "op": "awning",
+         "hinge": "top"
+        }
+       ]
+      },
+      "preset": "fixed_over_awning",
+      "colour_int": "black"
+     },
+     "details": null
+    },
+    {
+     "id": "patio",
+     "location": "Room patio",
+     "description": "Sliding patio door - 6 ft - Exterior colour: black - Interior colour: black - LoE 180 - Triple pane - argon gas",
+     "spec": {
+      "type": "patio_sliding",
+      "nominal_ft": 6,
+      "assembled": true,
+      "colour_ext": "black",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "argon",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false
+      },
+      "colour_int": "black"
+     },
+     "details": null
+    },
+    {
+     "id": "wide",
+     "location": "Room wide",
+     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 72 x 52 in - Fixed | Casement (right) - Sections: Fixed 48 x 52, Casement (right) 24 x 52 - Exterior colour: black - Interior colour: black - LoE 272 (sun control) - Triple pane - 90/5 gas - 1 1/4\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 72,
+      "height": 52,
+      "qty": 1,
+      "colour_ext": "black",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false,
+       "coating": "loe272"
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "1 1/4\" wood jamb 1 1/4\" x 3/4\""
+       }
+      ],
+      "layout": {
+       "split": "cols",
+       "sizes": [
+        48,
+        "*"
+       ],
+       "children": [
+        {
+         "op": "fixed"
+        },
+        {
+         "op": "casement",
+         "hinge": "right"
+        }
+       ]
+      },
+      "preset": "C3",
+      "colour_int": "black"
+     },
+     "details": null
+    },
+    {
+     "id": "old",
+     "location": "Room old",
+     "description": "Classic 3 1/4\" (WC-100 series) casement (left) window - 30 x 60 in - Exterior colour: black - Interior colour: black - LoE 272 (sun control) - Triple pane - 90/5 gas",
+     "spec": {
+      "type": "unit",
+      "width": 30,
+      "height": 60,
+      "colour_ext": "black",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false,
+       "coating": "loe272"
+      },
+      "accessories": [],
+      "series": "classic",
+      "layout": {
+       "op": "casement",
+       "hinge": "left"
+      },
+      "colour_int": "black"
+     },
+     "details": null
+    },
+    {
+     "id": "c",
+     "location": "Room c",
+     "description": "Classic 3 1/4\" (WC-100 series) single slider (left) window - 60 x 42 in - Exterior colour: black - LoE 272 (sun control) - Triple pane - 90/5 gas - 5 1/2\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 60,
+      "height": 42,
+      "qty": 1,
+      "colour_ext": "black",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false,
+       "coating": "loe272"
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "5 1/2\"",
+        "depth_in": 5.5,
+        "finish": "primed"
+       }
+      ],
+      "layout": {
+       "op": "single_slider",
+       "hinge": "left"
+      }
+     },
+     "details": {
+      "tag": "1",
+      "elevation": null,
+      "notes": null,
+      "sections": null,
+      "screen": {
+       "frame_colour": "white",
+       "mesh_colour": "black"
+      },
+      "hardware": null,
+      "spacer": "Black",
+      "jamb_finish": "primed"
+     }
+    },
+    {
+     "id": "f",
+     "location": "Room f",
+     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 60 x 48 in - Casement (left) | Casement (right) - Sections: Casement (left) 30 x 48, Casement (right) 30 x 48 - Exterior colour: black - Interior colour: black - LoE 272 (sun control) - Triple pane - Tempered glass (both sides) - 90/5 gas - 5 1/2\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 60,
+      "height": 48,
+      "qty": 1,
+      "colour_ext": "black",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "90/5",
+       "triple": true,
+       "tri_pane_lami": false,
+       "frost_tint": false,
+       "tempered": 2,
+       "coating": "loe272"
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "5 1/2\"",
+        "depth_in": 5.5,
+        "finish": "primed"
+       }
+      ],
+      "layout": {
+       "split": "cols",
+       "sizes": [
+        "*",
+        "*"
+       ],
+       "children": [
+        {
+         "op": "casement",
+         "hinge": "left"
+        },
+        {
+         "op": "casement",
+         "hinge": "right"
+        }
+       ]
+      },
+      "preset": "twin_casement",
+      "colour_int": "black"
+     },
+     "details": {
+      "tag": "2",
+      "elevation": null,
+      "notes": null,
+      "sections": null,
+      "screen": {
+       "frame_colour": "white",
+       "mesh_colour": "black"
+      },
+      "hardware": "Fold-away handle (white)",
+      "spacer": "Black",
+      "jamb_finish": "primed"
+     }
+    },
+    {
+     "id": "h",
+     "location": "Room h",
+     "description": "Classic 3 1/4\" (WC-100 series) fixed window - 60 x 48 in - Exterior colour: black - Interior colour: black - LoE 272 (sun control) - Tri-pane laminated - argon gas - 5 1/2\" primed wood jamb",
+     "spec": {
+      "type": "unit",
+      "series": "classic",
+      "width": 60,
+      "height": 48,
+      "qty": 1,
+      "colour_ext": "black",
+      "glazing": {
+       "loe180": true,
+       "i89": false,
+       "gas": "argon",
+       "triple": false,
+       "tri_pane_lami": true,
+       "frost_tint": false,
+       "coating": "loe272"
+      },
+      "accessories": [
+       {
+        "kind": "wood_jamb",
+        "name": "5 1/2\"",
+        "depth_in": 5.5,
+        "finish": "primed"
+       }
+      ],
+      "layout": {
+       "op": "fixed"
+      },
+      "colour_int": "black"
+     },
+     "details": {
+      "tag": "3",
+      "elevation": null,
+      "notes": null,
+      "sections": null,
+      "screen": null,
+      "hardware": null,
+      "spacer": "Black",
+      "jamb_finish": "primed"
+     }
+    }
+   ]
+  }
+ ]
+}

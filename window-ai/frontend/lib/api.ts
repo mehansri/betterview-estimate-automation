@@ -111,6 +111,8 @@ export type SalesPresetConfig = {
 export type CostContext = {
   project_id: string;
   scope: "append" | "replace_windows" | "replace_doors";
+  /** Saved window lines the request carries again, so they aren't counted twice. */
+  without_windows?: string[];
 };
 
 export type DeterministicQuoteRequest = {
