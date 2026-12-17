@@ -87,6 +87,21 @@ def test_designs_that_will_be_options_match_the_options_on_the_estimate(tmp_path
     assert answer["steel"]["project_total"] < answer["fiberglass"]["project_total"]
 
 
+def test_a_door_opened_again_takes_its_own_place(tmp_path, monkeypatch):
+    """Changing a saved door: it isn't counted beside itself, and the price shown is the estimate's once it's saved."""
+    client = _client(tmp_path, monkeypatch)
+    estimate_id = _estimate(client)["id"]
+    added = _add(client, estimate_id, STEEL)
+    was = _priced(client, estimate_id)["totals"]["total"]
+    answer = _by_id(_compare(client, FIBERGLASS, OPTIONS, project_id=estimate_id, without_door_id="new1"))
+    assert answer["steel"]["project_total"] == was
+
+    keep = {key: added[key] for key in ("customer_name", "windows", "commercial")}
+    doors = [{**added["doors"][0], "spec": FIBERGLASS}]
+    assert client.put(f"/api/customer-estimates/{estimate_id}", json={**keep, "doors": doors}).status_code == 200
+    assert _priced(client, estimate_id)["totals"]["total"] == answer["fiberglass"]["project_total"]
+
+
 def test_a_door_that_cannot_be_made_says_why_and_the_rest_are_priced(tmp_path, monkeypatch):
     client = _client(tmp_path, monkeypatch)
     wrong = json.loads(json.dumps(STEEL))

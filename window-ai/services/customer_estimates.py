@@ -7,7 +7,7 @@ import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from services import business_settings
 from services.doors.presentation import customer_door_openings
@@ -581,6 +581,10 @@ def _with_spec(line: dict[str, Any], spec: dict[str, Any]) -> dict[str, Any]:
     return changed
 
 
+# An option's own priced lines, kept in its part of the snapshot.
+OPTION_QUOTES = ("window_quote", "door_quote", "adder_quote")
+
+
 def _find_tier(tiers: list[dict[str, Any]], tier_id: str | None) -> dict[str, Any] | None:
     if not tier_id:
         return None
@@ -627,6 +631,55 @@ def quoted_tier(tiers: list[dict[str, Any]], selected_tier: str | None) -> dict[
     all together; until the rep picks a main price it shows the first option.
     """
     return _find_tier(tiers, selected_tier) or next((tier for tier in tiers if is_door_option(tier)), None)
+
+
+def option_changes_nothing(tier: dict[str, Any]) -> bool:
+    """An option that leaves every window as quoted (it may still name its doors)."""
+    overrides = tier.get("window_overrides") or {}
+    if tier.get("line_groups") or isinstance(overrides.get("grilles"), dict):  # grilles {} takes the grilles off
+        return False
+    return not any(value not in (None, "", {}, []) for value in overrides.values())
+
+
+def bought_option(
+    *,
+    windows: list[dict[str, Any]],
+    doors: list[dict[str, Any]],
+    tiers: list[dict[str, Any]],
+    summary: dict[str, Any],
+    reprice: Callable[[], dict[str, Any]],
+) -> dict[str, Any]:
+    """What an estimate is once the customer accepts one of its options: that option's windows, doors and priced lines.
+
+    Returns `scope` (the option's part of the price snapshot) and, when the option's own windows are known, the saved
+    lines as bought: `windows`, `doors` and `tiers`. The option itself stays, changing nothing now that the windows are
+    its own; the others were changes to the windows it replaced, so they go (the snapshot still lists what was offered).
+
+    An estimate sent before options kept their windows is priced again (`reprice`), and that is used only when it comes
+    to the very price the customer accepted. Otherwise the lines stay as they were.
+    """
+    tier_id = str(summary.get("id"))
+    scope = dict(summary.get("scope") or {})
+    if "changed_windows" not in scope:
+        try:
+            again = next((item for item in reprice().get("tiers") or [] if str(item.get("id")) == tier_id), {})
+        except (CustomerEstimatePricingError, SalesPricingError):
+            again = {}
+        if again.get("scope") and (again.get("subtotal"), again.get("total")) == (summary.get("subtotal"), summary.get("total")):
+            scope.update({key: again["scope"].get(key) for key in (*OPTION_QUOTES, "changed_windows")})
+    changed = scope.pop("changed_windows", None)
+    tier = next((item for item in tiers if str(item.get("id")) == tier_id), None)
+    if changed is None or tier is None:
+        return {"scope": scope}
+    bought = {str(line.get("id")): line for line in changed}
+    openings = ((scope.get("sections") or {}).get("doors") or {}).get("openings") or []
+    door_ids = {str(opening.get("id")) for opening in openings}
+    return {
+        "scope": scope,
+        "windows": [bought.get(str(line.get("id")), line) for line in windows],
+        "doors": [door for door in doors if str(door.get("id")) in door_ids],
+        "tiers": [{**tier, "window_overrides": {}, "line_groups": []}],
+    }
 
 
 def _door_options(doors: list[dict[str, Any]], tiers: list[dict[str, Any]], summaries: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -1021,9 +1074,10 @@ def price_customer_estimate(
                     "sections": priced["sections"],
                     "totals": priced["totals"],
                     "profitability": priced["profitability"],
-                    # With doors offered as options, the option's own priced lines, so the accepted estimate
-                    # (and the CRM, which reads them) carries the doors bought, not the first option's.
-                    **({key: priced.get(key) for key in ("window_quote", "door_quote", "adder_quote")} if main_doors else {}),
+                    # The option's own priced lines, and the windows it changes, so the accepted estimate (and the
+                    # CRM and the measure sheet, which read them) carries what was bought, not what was first quoted.
+                    **{key: priced.get(key) for key in OPTION_QUOTES},
+                    "changed_windows": [line for line in tier_windows if line.get("id") in report["changed"]],
                 },
             })
         tier_summaries.append(summary)

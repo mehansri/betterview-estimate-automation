@@ -1010,6 +1010,8 @@ export type EstimateDocumentCopy = {
   payment_schedule?: PaymentMilestone[] | null;
   default_payment_schedule?: PaymentMilestone[];
   collections: EstimateCollectionCopy[];
+  /** What each option's windows do that the others' don't, by option. */
+  option_reasons?: Record<string, string[]>;
 };
 
 export type CustomerEstimateSummary = {
@@ -1057,6 +1059,7 @@ export type SendEstimateResult = {
 export type CompanySettings = { name: string; phone: string; email: string; address: string; website: string; gst_number: string };
 
 /** Customer-safe estimate as the public portal and PDF see it. */
+export type PublicTotals = Pick<EstimateTotals, "subtotal" | "hst" | "tax_label" | "tax_lines" | "total" | "base_subtotal" | "discount" | "currency">;
 export type PublicEstimate = {
   estimate_number?: string | null;
   status: CustomerEstimateStatus;
@@ -1075,8 +1078,13 @@ export type PublicEstimate = {
   notes: string;
   terms: string;
   sections: EstimateSections;
-  totals: Pick<EstimateTotals, "subtotal" | "hst" | "tax_label" | "tax_lines" | "total" | "base_subtotal" | "discount" | "currency">;
-  tiers: Array<Pick<TierSummary, "id" | "name" | "description" | "customer_note" | "subtotal" | "hst" | "total" | "financing" | "deposit" | "selected" | "door_ids">>;
+  totals: PublicTotals;
+  tiers: Array<Pick<TierSummary, "id" | "name" | "description" | "customer_note" | "subtotal" | "hst" | "total" | "financing" | "deposit" | "selected" | "door_ids"> & {
+    /** What this option's windows do that another's don't. */
+    reasons?: string[];
+    /** The option's own lines and product details, where they aren't what the estimate lists. */
+    included?: (Pick<EstimateSections, "windows"> & Partial<Pick<EstimateSections, "doors">> & Pick<EstimateDocumentCopy, "collections" | "general_notes"> & { totals: PublicTotals }) | null;
+  }>;
   selected_tier?: string | null;
   quoted_tier?: string | null;
   /** Doors offered as options; null once one is accepted. */
@@ -1417,6 +1425,8 @@ export async function compareDoors(request: {
   project_id?: string;
   /** Designs that will be door options: the saved doors every option keeps. */
   with_door_ids?: string[] | null;
+  /** The project's door this one takes the place of, when it was opened to be changed. */
+  without_door_id?: string | null;
 }): Promise<DoorComparison> {
   const res = await apiFetch("/api/doors/compare", {
     method: "POST",

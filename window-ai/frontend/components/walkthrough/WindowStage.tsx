@@ -176,7 +176,7 @@ export default function WindowStage({ design, view, onView, line, onFrame, onPan
 
   const chip = (on: boolean) => `pointer-events-auto absolute left-0 top-0 whitespace-nowrap rounded-md px-2 py-1 text-center text-[0.74rem] font-bold leading-tight shadow-[0_1px_5px_rgba(8,36,58,0.25)] lg:px-3 lg:text-[0.85rem] ${on ? "bg-[#248fd0] text-white" : "bg-white/95 text-[#08243a]"}`;
   const tag = (name: string) => ({ ref: (el: HTMLElement | null) => { labels.current[name] = el; }, style: { visibility: "hidden" as const } });
-  const tab = `inline-flex items-center whitespace-nowrap rounded-full font-semibold ${big ? "min-h-10 px-2.5 text-[0.84rem] sm:px-4" : "min-h-8 px-1.5 text-[0.76rem] min-[380px]:px-2 sm:px-3 sm:text-[0.78rem] lg:min-h-9 lg:px-4"}`;
+  const tab = `inline-flex items-center whitespace-nowrap rounded-full font-semibold ${big ? "min-h-10 px-2.5 text-[0.84rem] sm:px-4" : "min-h-8 px-1.5 text-[0.76rem] min-[380px]:px-2 sm:px-3 sm:text-[0.78rem] lg:min-h-9 lg:px-2.5 xl:px-4"}`;
 
   const views = (
     <div role="group" aria-label="Show the window from" className={PILLS}>

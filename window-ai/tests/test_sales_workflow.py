@@ -282,9 +282,91 @@ def test_customer_portal_send_view_accept(client):
     kinds = [event["kind"] for event in client.get(f"/api/customer-estimates/{estimate['id']}/events").json()]
     for kind in ("accepted", "viewed", "sent", "finalized", "created"):
         assert kind in kinds
+    # So do the saved windows, which the measure sheet and the CRM read, with the prices of those very lines.
+    assert internal["windows"][0]["spec"]["glazing"]["triple"] is True
+    assert [tier["id"] for tier in internal["tiers"]] == ["best"]
+    assert not any(internal["tiers"][0]["window_overrides"].values())
+    quoted = internal["pricing"]["window_quote"]["lines"][0]
+    assert round(quoted["sell_each"] * quoted["qty"], 2) == internal["pricing"]["sections"]["windows"]["lines"][0]["line_total"]
+    copy_of_it = client.post(f"/api/customer-estimates/{estimate['id']}/duplicate").json()
+    assert copy_of_it["windows"] == internal["windows"] and copy_of_it["tiers"] == [] and copy_of_it["selected_tier"] is None
     signed_pdf = client.get(f"/api/customer-estimates/{estimate['id']}/pdf")
     assert signed_pdf.content.startswith(b"%PDF")
     assert client.get("/api/public/estimates/not-a-real-token-value").status_code == 404
+
+
+def _accept(client, token: str, tier_id: str):
+    return client.post(f"/api/public/estimates/{token}/accept",
+                       json={"name": "Ada Lovelace", "signature": PNG_SIGNATURE, "accepted_terms": True, "tier_id": tier_id})
+
+
+def _without_option_windows(client, estimate_id: str, change=None) -> None:
+    """Make the saved prices what they were before options kept their windows."""
+    import uuid
+
+    from db.models import CustomerEstimate
+    from db.session import get_session
+
+    with get_session() as session:
+        row = session.get(CustomerEstimate, uuid.UUID(estimate_id))
+        snapshot = copy.deepcopy(row.pricing_snapshot)
+        for tier in snapshot["tiers"]:
+            for key in ("window_quote", "door_quote", "adder_quote", "changed_windows"):
+                tier["scope"].pop(key, None)
+            if change:
+                change(tier)
+        row.pricing_snapshot = snapshot
+
+
+def test_each_option_shows_its_own_windows_to_the_customer(client):
+    draft = _draft()
+    draft["tiers"] = [
+        {"id": "good", "name": "Good"},
+        {"id": "best", "name": "Best", "window_overrides": {"glazing": {"triple": True}}},
+    ]
+    estimate = _finalized(client, draft)
+    view = client.get(f"/api/public/estimates/{estimate['public_token']}").json()
+    good, best = view["tiers"]
+    assert good["included"] is None and good["reasons"] == []  # what the estimate lists anyway
+    assert "Triple pane" in best["included"]["windows"]["lines"][0]["description"]
+    assert best["included"]["windows"]["subtotal"] + best["included"]["doors"]["subtotal"] == pytest.approx(best["subtotal"])
+    assert best["reasons"] == ["Triple glass: warmer to sit beside, with less condensation in winter"]
+    # An option's own priced lines have our costs in them: not for the customer, and not sent to the rep's page either.
+    for secret in ("dealer", "profit", "margin", "quote\"", "changed_windows"):
+        assert secret not in json.dumps(view["tiers"]), secret
+    internal = client.get(f"/api/customer-estimates/{estimate['id']}").json()
+    assert set(internal["pricing"]["tiers"][1]["scope"]) == {"sections", "totals", "profitability"}
+    # The builder's preview and the PDF say why, and what it adds, in the same words.
+    assert internal["document"]["option_reasons"] == {"good": [], "best": best["reasons"]}
+    from pypdf import PdfReader
+    import io
+    pdf = client.get(f"/api/customer-estimates/{estimate['id']}/pdf")
+    text = " ".join(" ".join(page.extract_text() for page in PdfReader(io.BytesIO(pdf.content)).pages).split())
+    assert best["reasons"][0] in text
+    assert f"${best['total'] - good['total']:,.2f} more than Good" in text
+
+
+def test_accepting_an_option_sent_before_options_kept_their_windows(client):
+    draft = _draft()
+    draft["tiers"] = [{"id": "good", "name": "Good"}, {"id": "best", "name": "Best", "window_overrides": {"glazing": {"triple": True}}}]
+    same = _finalized(client, draft)
+    _without_option_windows(client, same["id"])
+    assert _accept(client, same["public_token"], "best").status_code == 200
+    internal = client.get(f"/api/customer-estimates/{same['id']}").json()
+    assert internal["windows"][0]["spec"]["glazing"]["triple"] is True
+
+    # Prices changed since it was sent: the customer still gets the price they accepted, and the lines are left alone.
+    moved = _finalized(client, draft)
+
+    def dearer(tier):
+        tier["total"] += 10
+
+    _without_option_windows(client, moved["id"], dearer)
+    accepted = _accept(client, moved["public_token"], "best")
+    assert accepted.status_code == 200
+    internal = client.get(f"/api/customer-estimates/{moved['id']}").json()
+    assert not internal["windows"][0]["spec"]["glazing"].get("triple")
+    assert [tier["id"] for tier in internal["tiers"]] == ["good", "best"]
 
 
 def test_revision_supersedes_old_link_and_lost_flow(client):

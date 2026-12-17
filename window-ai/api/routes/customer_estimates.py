@@ -29,11 +29,13 @@ from db.models import CustomerEstimate, CustomerEstimateCounter, EstimateEvent, 
 from db.session import get_session
 from services import business_settings, mailer
 from services.customer_estimates import (
+    OPTION_QUOTES,
     CustomerEstimatePricingError,
     apply_tier_checked,
     is_door_option,
     tier_doors,
     nothing_applied_reason,
+    option_changes_nothing,
     canonical_pricing_payload,
     price_customer_estimate,
     pricing_hash,
@@ -61,7 +63,21 @@ def _now() -> datetime:
 
 
 def _iso(value: Optional[datetime]) -> Optional[str]:
-    return value.isoformat() if value else None
+    """A moment with its time zone. SQLite gives UTC back without one, which a browser would read as local time."""
+    if not value:
+        return None
+    return (value if value.tzinfo else value.replace(tzinfo=timezone.utc)).isoformat()
+
+
+def _pricing_response(snapshot: Optional[dict]) -> Optional[dict]:
+    """The saved prices without each option's own priced lines: those are only for the moment one is accepted."""
+    if not snapshot or not snapshot.get("tiers"):
+        return snapshot
+    kept = (*OPTION_QUOTES, "changed_windows")
+    return {**snapshot, "tiers": [
+        {**tier, "scope": {key: value for key, value in tier["scope"].items() if key not in kept}} if tier.get("scope") else tier
+        for tier in snapshot["tiers"]
+    ]}
 
 
 def _log(session, row: CustomerEstimate, kind: str, **detail) -> None:
@@ -116,10 +132,10 @@ def _row_response(row: CustomerEstimate) -> CustomerEstimateResponse:
         tiers=row.tiers or [],
         selected_tier=row.selected_tier,
         follow_up_on=row.follow_up_on,
-        pricing=row.pricing_snapshot,
+        pricing=_pricing_response(row.pricing_snapshot),
         pricing_hash=row.pricing_hash,
-        created_at=row.created_at.isoformat() if row.created_at else _now().isoformat(),
-        updated_at=row.updated_at.isoformat() if row.updated_at else _now().isoformat(),
+        created_at=_iso(row.created_at or _now()),
+        updated_at=_iso(row.updated_at or _now()),
         finalized_at=_iso(row.finalized_at),
         sent_at=_iso(row.sent_at),
         viewed_at=_iso(row.viewed_at),
@@ -276,7 +292,7 @@ def _summary(row: CustomerEstimate) -> CustomerEstimateSummary:
         salesperson=row.salesperson or "",
         total=(pricing.get("totals") or {}).get("total"),
         margin_percent=(pricing.get("profitability") or {}).get("margin_percent"),
-        updated_at=row.updated_at.isoformat() if row.updated_at else _now().isoformat(),
+        updated_at=_iso(row.updated_at or _now()),
         finalized_at=_iso(row.finalized_at),
         sent_at=_iso(row.sent_at),
         follow_up_on=row.follow_up_on,
@@ -538,6 +554,9 @@ def finalize_customer_estimate(estimate_id: str) -> CustomerEstimateResponse:
 
 # ------------------------------------------------------------------ copies
 def _copy_fields(source: CustomerEstimate) -> dict:
+    tiers = source.tiers or []
+    # A signed estimate is the option that was bought: its copy is that estimate, with nothing to choose between.
+    signed = source.status == "accepted" and all(option_changes_nothing(tier) for tier in tiers)
     valid_days = int(business_settings.get_group("sales_process").get("estimate_valid_days") or 30)
     return dict(
         status="draft",
@@ -562,8 +581,8 @@ def _copy_fields(source: CustomerEstimate) -> dict:
         commercial=source.commercial or {},
         province=source.province or "ON",
         adders=source.adders or [],
-        tiers=source.tiers or [],
-        selected_tier=source.selected_tier,
+        tiers=[] if signed else tiers,
+        selected_tier=None if signed else source.selected_tier,
         address_key=source.address_key,
         is_preliminary=bool(source.is_preliminary),
         home_model_id=source.home_model_id,
@@ -572,12 +591,7 @@ def _copy_fields(source: CustomerEstimate) -> dict:
 
 def _is_as_quoted_tier(tier: dict) -> bool:
     """A variation that changes nothing: the estimate exactly as quoted."""
-    if tier.get("line_groups") or is_door_option(tier):
-        return False
-    overrides = tier.get("window_overrides") or {}
-    if isinstance(overrides.get("grilles"), dict):  # {} takes the grilles off
-        return False
-    return not any(value not in (None, "", {}, []) for value in overrides.values())
+    return not is_door_option(tier) and option_changes_nothing(tier)
 
 
 @router.post("/{estimate_id}/apply-variation", response_model=ApplyVariationResponse)

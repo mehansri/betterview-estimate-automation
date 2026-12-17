@@ -298,7 +298,7 @@ export default function EstimateDocument({
       {choosing ? (
         <section>
           <h2>Choose your option</h2>
-          <OptionCards doorOptions={doorOptions} tiers={optionTiers} quotedId={pricing?.quoted_tier} taxLabel={taxLabel} money={money} />
+          <OptionCards doorOptions={doorOptions} tiers={optionTiers} reasons={copy?.option_reasons} quotedId={pricing?.quoted_tier} taxLabel={taxLabel} money={money} />
         </section>
       ) : null}
 

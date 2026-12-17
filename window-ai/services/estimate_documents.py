@@ -244,9 +244,11 @@ def product_collections(items: list[tuple[dict[str, Any], int]]) -> list[dict[st
     return blocks
 
 
-def document_copy(row) -> dict[str, Any]:
-    """Standing estimate copy (GST/HST number, general notes, payment terms, product features)."""
-    pricing = row.pricing_snapshot or {}
+def document_copy(row, pricing: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Standing estimate copy (GST/HST number, general notes, payment terms, product features).
+
+    `pricing`: the saved prices, or one option's own (`_option_included`)."""
+    pricing = pricing or row.pricing_snapshot or {}
     settings = business_settings.get_group("estimate_document")
     tier = next((t for t in row.tiers or [] if str(t.get("id")) == str(pricing.get("selected_tier") or pricing.get("quoted_tier"))), None)
     window_lines = ((pricing.get("sections") or {}).get("windows") or {}).get("lines") or []
@@ -270,6 +272,8 @@ def document_copy(row) -> dict[str, Any]:
         "payment_schedule": schedule,
         "default_payment_schedule": default_schedule,
         "collections": product_collections(items),
+        # Why one option rather than another, for the builder's preview: the customer's page and the PDF say the same.
+        "option_reasons": option_reasons(row, [offered for offered in pricing.get("tiers") or [] if not offered.get("error")]),
     }
 
 
@@ -285,19 +289,95 @@ def _company_schedule(settings: dict[str, Any]) -> list[dict[str, Any]]:
         return payment_schedule.normalize(payment_schedule.DEFAULT_SCHEDULE)
 
 
+def _customer_totals(totals: dict[str, Any]) -> dict[str, Any]:
+    return {key: totals.get(key) for key in ("subtotal", "hst", "tax_label", "tax_lines", "total", "base_subtotal", "discount", "currency")}
+
+
+def _option_included(row, pricing: dict[str, Any], tier: dict[str, Any], door_section) -> dict[str, Any] | None:
+    """What an option includes, line by line, for the customer who picks it: its own windows with their prices, colours
+    and ratings. None when that is what the estimate lists anyway."""
+    sections = (tier.get("scope") or {}).get("sections")
+    if not sections or row.status == "accepted" or sections.get("windows") == (pricing.get("sections") or {}).get("windows"):
+        return None
+    as_option = {**pricing, "sections": sections, "selected_tier": tier.get("id"), "quoted_tier": tier.get("id")}
+    copy = document_copy(row, as_option)
+    return {
+        "totals": _customer_totals(tier["scope"].get("totals") or {}),
+        "windows": _with_window_colours(sections.get("windows") or {"lines": [], "subtotal": 0}, row, as_option),
+        # Doors offered as options are listed on their own (`door_options`), each with its option's price.
+        **({} if pricing.get("door_options") else {"doors": door_section(sections)}),
+        "collections": copy["collections"],
+        "general_notes": copy["general_notes"],
+    }
+
+
+# What a better window does for the home, in the window designer's own words (windowParts.tsx GOOD_TO_KNOW and
+# COAT_NOTES, lib/windowWalkthrough.ts THREE_WAYS), so the customer reads at home what they heard at the visit.
+_TRIPLE = "Triple glass: warmer to sit beside, with less condensation in winter"
+_EXTRA_WARM = "A second coating facing the room, so double glass gets closer to triple"
+_SUN = "Turns away about a third more of the sun's heat"
+_FRAMES = {
+    "heritage": "Heritage frame: rounded mouldings, like a hand-made wood window",
+    "heritage_maximum": "Heritage Max frame: the slimmest, so more glass and light",
+}
+
+
+def _window_reasons(specs: list[dict[str, Any]]) -> list[str]:
+    """What is true of every window here and worth telling. Patio doors are made their own way, so they aren't counted."""
+    windows = [spec for spec in specs if not str(spec.get("type") or "").startswith("patio")]
+    glazing = [spec.get("glazing") or {} for spec in windows]
+    if not windows:
+        return []
+    out = []
+    series = {collection_key(spec) for spec in windows}
+    if len(series) == 1 and next(iter(series)) in _FRAMES:
+        out.append(_FRAMES[next(iter(series))])
+    triple = all(glass.get("triple") for glass in glazing)
+    if triple:
+        out.append(_TRIPLE)
+    elif all(glass.get("i89") for glass in glazing):
+        out.append(_EXTRA_WARM)
+    if all(glass.get("coating") == "loe272" for glass in glazing):
+        out.append(_SUN)
+    return out
+
+
+def option_reasons(row, tiers: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Option id -> what its windows do that another option's don't. Nothing where every option has it."""
+    from services.customer_estimates import apply_tier, is_door_option
+
+    if row.status == "accepted":
+        return {}
+    looks = [tier for tier in row.tiers or [] if not is_door_option(tier) and any(str(shown.get("id")) == str(tier.get("id")) for shown in tiers)]
+    if len(looks) < 2:
+        return {}
+    found = {str(tier.get("id")): _window_reasons([line.get("spec") or {} for line in apply_tier(row.windows or [], tier)]) for tier in looks}
+    shared = set.intersection(*(set(lines) for lines in found.values()))
+    return {key: [line for line in lines if line not in shared] for key, lines in found.items()}
+
+
 def customer_view(row) -> dict[str, Any]:
     pricing = row.pricing_snapshot or {}
     sections = pricing.get("sections") or {}
+    house = _house_photos(row)
+
+    def doors_of(source: dict[str, Any]) -> dict[str, Any]:
+        section = source.get("doors") or {"openings": [], "subtotal": 0}
+        return {**section, "openings": _with_house_photos(_with_door_handles(section.get("openings") or [], row), house)}
+
+    offered = [tier for tier in pricing.get("tiers") or [] if not tier.get("error")]
+    reasons = option_reasons(row, offered)
     tiers = [
-        {key: tier.get(key) for key in ("id", "name", "description", "customer_note", "subtotal", "hst", "total", "financing", "deposit", "selected", "door_ids")}
-        for tier in pricing.get("tiers") or []
-        if not tier.get("error")
+        {
+            **{key: tier.get(key) for key in ("id", "name", "description", "customer_note", "subtotal", "hst", "total", "financing", "deposit", "selected", "door_ids")},
+            "reasons": reasons.get(str(tier.get("id"))) or [],
+            "included": _option_included(row, pricing, tier, doors_of),
+        }
+        for tier in offered
     ]
     acceptance = row.acceptance or None
     expired = bool(row.valid_until and row.valid_until < date.today())
-    door_section = sections.get("doors") or {"openings": [], "subtotal": 0}
-    house = _house_photos(row)
-    door_section = {**door_section, "openings": _with_house_photos(_with_door_handles(door_section.get("openings") or [], row), house)}
+    door_section = doors_of(sections)
     door_options = pricing.get("door_options") if row.status != "accepted" else None
     if door_options and door_options.get("openings"):
         door_options = {**door_options, "openings": _with_house_photos(_with_door_handles(door_options["openings"], row), house)}
@@ -326,10 +406,7 @@ def customer_view(row) -> dict[str, Any]:
             "doors": door_section,
             "adders": sections.get("adders") or {"lines": [], "subtotal": 0},
         },
-        "totals": {
-            key: (pricing.get("totals") or {}).get(key)
-            for key in ("subtotal", "hst", "tax_label", "tax_lines", "total", "base_subtotal", "discount", "currency")
-        },
+        "totals": _customer_totals(pricing.get("totals") or {}),
         "tiers": tiers,
         "selected_tier": pricing.get("selected_tier"),
         "quoted_tier": pricing.get("quoted_tier"),
@@ -1938,6 +2015,7 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
     option_part = ParagraphStyle("option_part", parent=small, fontSize=8.5, leading=10.5, leftIndent=7, bulletIndent=0)
     option_fact = ParagraphStyle("option_fact", parent=small, fontSize=8.5, leading=11)
     option_tax = ParagraphStyle("option_tax", parent=small, fontSize=8, leading=10)
+    option_more = ParagraphStyle("option_more", parent=small, fontName="Helvetica-Bold", fontSize=9, leading=11.5, textColor=navy)
     option_note = ParagraphStyle("option_note", parent=option_fact, textColor=colors.HexColor("#7a4a00"))
 
     def option_door(tier: dict[str, Any]) -> dict[str, Any]:
@@ -1945,7 +2023,15 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
         return next((door for door in (door_options or {}).get("openings") or [] if not door.get("in_every_option")
                      and any(str(option.get("id")) == str(tier.get("id")) for option in door.get("options") or [])), {})
 
-    def option_card(tier: dict[str, Any], width: float, drawings: bool) -> Any:
+    def option_difference(tier: dict[str, Any], first: dict[str, Any]) -> str:
+        """What it adds or saves beside the first one, so nobody has to subtract (optionDifference in the site's cards)."""
+        more = float(tier.get("total") or 0) - float(first.get("total") or 0)
+        if tier is first or abs(more) < 0.5:
+            return ""
+        name = "as quoted" if first.get("name") == "As quoted" else first.get("name")
+        return f"{_money(abs(more))} {'more' if more > 0 else 'less'} than {name}"
+
+    def option_card(tier: dict[str, Any], width: float, drawings: bool, first: dict[str, Any]) -> Any:
         door = option_door(tier) if drawings else {}
         parts: list[Any] = []
         sketch = door_drawing_flowable(door.get("drawing"), width - 30, 1.95 * inch, dimensions=True)
@@ -1966,6 +2052,8 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
                                          material[:1].upper() + material[1:], door.get("finish_label")]))
         if facts:
             text.append(p(facts, option_fact))
+        if tier.get("reasons"):
+            text += [Spacer(1, 3), *(Paragraph(safe(item), option_part, bulletText="•") for item in tier["reasons"])]
         if tier.get("customer_note"):  # "Priced with the Option E door."
             text.append(p(tier["customer_note"], option_note))
         # What sets this option apart from the others (spec lines not shared by every option).
@@ -1973,7 +2061,8 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
         if different:
             text += [Spacer(1, 3), *(Paragraph(safe(item), option_part, bulletText="•") for item in different)]
         parts.append((text, None, (11, 9, 11, 4), 0))
-        price = [p(_money(tier.get("total")), option_price),
+        more = option_difference(tier, first)
+        price = [p(_money(tier.get("total")), option_price), *([p(more, option_more)] if more else []),
                  p(f"Tax included ({_money(tier.get('subtotal'))} + {_money(tier.get('hst'))} {tax_label})", option_tax)]
         parts.append((price, None, (11, 3, 11, 9), 0))
         return Card(width, parts, line=PDF_BRAND["line"], stretch=-2)
@@ -1987,7 +2076,7 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
             if not tiers:
                 continue
             columns = per_row(len(tiers))
-            cards = [option_card(tier, card_width(columns), tiers is pickers) for tier in tiers]
+            cards = [option_card(tier, card_width(columns), tiers is pickers, tiers[0]) for tier in tiers]
             first_row = max(card.height for card in cards[:columns])
             if position == 0 or not both:
                 heading("Choose your option", needs=first_row + (20 if both else 0))

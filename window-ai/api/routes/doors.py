@@ -84,6 +84,8 @@ def compare_door_choices(
         from api.schemas.quote import CostContext
 
         project = _context_products(CostContext(project_id=body.project_id))
+        if body.without_door_id:
+            project["doors"] = [door for door in project["doors"] if str(door.get("id")) != body.without_door_id]
     return CompareDoorsResponse(**compare_doors(
         body.door.model_dump(),
         [{"id": option.id, "spec": option.spec.model_dump()} for option in body.options],

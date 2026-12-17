@@ -1,12 +1,13 @@
 "use client";
 
-import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import WindowUnitDrawing from "@/components/WindowUnitDrawing";
 import { money } from "@/components/configurator/parts";
 import { isDoorOption, tierIsAsQuoted } from "@/components/estimate/OptionTiersCard";
 import { GoodToKnow, Icon, type IconName, Note, Pill, pickClass, Segments, Step, Swatch } from "@/components/walkthrough/controls";
 import { GlassCutaway } from "@/components/walkthrough/Cutaways";
 import DesignerShell, { ChoiceCard, difference, Part } from "@/components/walkthrough/DesignerShell";
+import { Answers, CaresPicker, CHECK_BAR, CheckPrice, Helps, Matches } from "@/components/walkthrough/HomeParts";
 import WindowStage, { frameMarks, GLASS_VIEWS, isGlassView, type StageView } from "@/components/walkthrough/WindowStage";
 import {
   BREAK_NOTES, COAT_NOTES, Counter, FrameTable, GlassBars, GOOD_TO_KNOW, NumberedList, SectionIcon, SizeBox, TextBox, TINT_NOTES, TypeIcon,
@@ -21,14 +22,16 @@ import {
   priceCustomerEstimate, type QuoteCatalog, updateCustomerEstimate, type WindowComparison,
 } from "@/lib/api";
 import { freshOptionNames, optionName } from "@/lib/doorWalkthrough";
+import { type Care, caresIn, doorFrameColours, keepHome, memoWith, readHome, restSaving, windowAnswers } from "@/lib/homeNotes";
 import { jambDepthOptions } from "@/lib/productOptions";
 import { estimateToDraft, newEstimateLineId } from "@/lib/quoteHandoff";
+import { useViewMode } from "@/lib/viewMode";
 import type { LayoutNode } from "@/lib/windowLayout";
-import { notShown, type Opened, openEstimate, savedEstimate, type SavedLook } from "@/lib/windowReopen";
+import { notShown, type Opened, openEstimate, savedEstimate, type SavedLook, wordsWith } from "@/lib/windowReopen";
 import {
-  asUnit, countText, countWindows, designFor, exceptionsTo, inRange, isMixed, lineFor, type Look, LOOK_FRAMES, LOOK_GRILLES, LOOK_KEYS, type LookFrame, type LookKey, lookLine, lookNotes, mixedLine, newWindow,
+  asUnit, countText, countWindows, designFor, exceptionsTo, inRange, isMixed, lineFor, type Look, LOOK_FRAMES, LOOK_GRILLES, LOOK_KEYS, type LookFrame, type LookKey, lookLine, lookNotes, mainWindow, mixedLine, newWindow,
   optionLine, optionLineWith, rangeText, settleLook, type SizeRange, sizeRange, sizeText, specFor, START_LOOK, START_TRIM, START_WALL, styleName, THREE_WAYS, tierBetween, walkAssumptions, type WalkTrim,
-  type WalkWindow, websiteDesign, withLook,
+  type WalkWindow, websiteDesign, withLook, usualType,
 } from "@/lib/windowWalkthrough";
 
 /**
@@ -37,6 +40,9 @@ import {
  * docs/mockups/mockup-windows.webp). Each window has its room, style and size; one look (frame, colour, glass, grilles)
  * goes on them all, and beside every choice is what it would add to this house, priced as the estimate will price it.
  * The looks the customer likes become the estimate's options.
+ *
+ * It starts with the home: its walls, so every picture after looks like theirs, and what matters to them. What they say
+ * comes back as a tag on the choices that help with it, and beside the price as what the design does about it.
  *
  * On an estimate that has windows, those are the windows it opens (lib/windowReopen.ts): they're changed here, with what
  * that does to the estimate's price, and saved back to the same lines.
@@ -51,10 +57,14 @@ type Kept = {
 type Answer = { data?: WindowComparison; error?: string };
 
 type StepId = "windows" | "frame" | "colour" | "glass" | "grilles" | "house" | "price";
+// The home first, so the pictures are theirs; the rooms before the look, so a look's price is for this house; the frame
+// before the colour, since it decides which colours are made.
 const STEPS: Array<{ id: StepId; name: string }> = [
-  { id: "windows", name: "Windows" }, { id: "frame", name: "Frame" }, { id: "colour", name: "Colour" }, { id: "glass", name: "Glass" },
-  { id: "grilles", name: "Grilles" }, { id: "house", name: "House" }, { id: "price", name: "Your windows" },
+  { id: "house", name: "Home" }, { id: "windows", name: "Windows" }, { id: "frame", name: "Frame" }, { id: "colour", name: "Colour" },
+  { id: "glass", name: "Glass" }, { id: "grilles", name: "Grilles" }, { id: "price", name: "Your windows" },
 ];
+/** The picture that explains a step, shown the first time it opens: the frames side by side, the glass taken apart. */
+const TEACHING_VIEW: Partial<Record<StepId, StageView>> = { frame: "line", glass: "layers" };
 const GRILLE_LINES: Record<Look["grille"], string> = { none: "The clearest view", grid: "Flat bars sealed between the panes", bars: "Raised bars, like an old wood window" };
 /** A hint of each wall; the picture shows the real one. */
 const WALL_LOOK: Record<Wall, CSSProperties> = {
@@ -98,6 +108,8 @@ function freeRoom(taken: Array<{ location: string }>): string {
 const changesEvery = (tier: EstimateTier) => !tierIsAsQuoted({ ...tier, line_groups: [], door_ids: undefined });
 /** Still the window the page opened on. */
 const untouched = (win: WalkWindow) => { const { id, location } = win; return JSON.stringify(win) === JSON.stringify(newWindow(id, "three", location)); };
+/** Nothing but the room was picked for this window yet, so another room can bring its usual style. */
+const asStarted = (win: WalkWindow) => JSON.stringify(win) === JSON.stringify(newWindow(win.id, win.type, win.location));
 
 /** The size a window has in another style: one nobody has typed yet follows the style; a real one stays. */
 function sizeFor(win: WalkWindow, type: VinylType) {
@@ -146,13 +158,15 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
   const [toMeasure, setToMeasure] = useState(true);
   const [prices, setPrices] = useState(true);
 
-  const [step, setStep] = useState<StepId>("windows");
-  const [seen, setSeen] = useState<string[]>(["windows"]);
+  const [step, setStep] = useState<StepId>("house");
+  const [seen, setSeen] = useState<string[]>(["house"]);
+  const [cares, setCares] = useState<Care[]>([]);
+  const { setMode } = useViewMode();
   const [view, setView] = useState<StageView>("outside");
   const [measuring, setMeasuring] = useState(false);
   const [link, setLink] = useState<string | null>(null);
   const [linkNote, setLinkNote] = useState<string[]>([]);
-  const [answers, setAnswers] = useState<Record<string, Answer>>({}); // by what was asked
+  const [priceAnswers, setPriceAnswers] = useState<Record<string, Answer>>({}); // by what was asked
   const [latest, setLatest] = useState<{ windows: string; data: WindowComparison } | null>(null);
   const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -166,6 +180,11 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
       .then(([nextCatalog, loaded]) => {
         setCatalog(nextCatalog);
         setProject(loaded);
+        // The customer is looking from here on, also once this opens the estimate: no costs until the rep asks for them.
+        setMode("customer");
+        const home = readHome(projectId);
+        setCares(home.cares ?? caresIn(loaded.internal_memo));
+        if (home.wall) setWall(home.wall);
         const found = start ? null : openEstimate(loaded, nextCatalog);
         const mark = found ? markOf(loaded) : undefined;
         // A refresh mid-visit picks up where it was: kept in this browser tab only. Not once the estimate itself changed
@@ -191,17 +210,26 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
           if (reopened && kept.changed) setLinkNote(["These are your changes from before. They aren’t saved on the estimate yet."]);
         } else if (reopened) {
           openWindows(reopened, loaded);
+          if (home.wall) setSeen(["house", "windows"]);
           if (last?.opened && last.changed) setLinkNote(["The estimate was changed somewhere else since you were here, so these are its windows as they are now."]);
         } else {
           const first = newWindow(FIRST_ID, "three", freeRoom(loaded.windows));
           setWindows([first]);
           if (start) openWebsiteDesign(start, [first]);
+          else if (home.wall) { // the door's designer asked about the home already
+            setStep("windows");
+            setSeen(["house", "windows"]);
+          }
         }
         setRestored(true);
       })
       .catch((reason) => setLoadError(reason instanceof Error ? reason.message : "Could not load the price book or the project."));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
+
+  // The home is kept for the door's designer too, and for coming back to this one.
+  const asked = seen.includes("house") && step !== "house"; // a wall is only theirs once its step is done
+  useEffect(() => { if (restored) keepHome(projectId, { ...(asked ? { wall } : {}), cares }); }, [restored, projectId, asked, wall, cares]);
 
   /** Something is different from the estimate that was opened. */
   const changed = useMemo(() => Boolean(opened && project) && (
@@ -224,6 +252,24 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
 
   const shown = useMemo(() => settleLook(look), [look]);
   const win = windows.find((item) => item.id === active) || windows[0];
+
+  // The window on screen is always in sight in the strip, also the one just added at its end.
+  const strip = useRef<HTMLUListElement | null>(null);
+  useEffect(() => {
+    const row = strip.current;
+    const card = row?.querySelector<HTMLElement>('[aria-pressed="true"]')?.parentElement;
+    const add = row?.lastElementChild as HTMLElement | null;
+    if (!row || !card || !add) return undefined;
+    const show = () => {
+      const left = card.offsetLeft - 16;
+      const right = card.offsetLeft + card.offsetWidth - (row.clientWidth - add.offsetWidth - 12);
+      if (left < row.scrollLeft || right > row.scrollLeft) row.scrollTo({ left: left < row.scrollLeft ? left : Math.min(left, right), behavior: "smooth" });
+    };
+    show();
+    const turned = new ResizeObserver(show); // a tablet turned round
+    turned.observe(row);
+    return () => turned.disconnect();
+  }, [active, windows.length, step, restored]);
 
   const request = useMemo(() => {
     if (!catalog || !project) return null;
@@ -269,6 +315,9 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
       LOOK_GRILLES.forEach(([key]) => add(`grille:${key}`, withLook(look, { grille: key })));
     } else if (step === "price") {
       THREE_WAYS.forEach((way) => add(`way:${way.key}`, withLook(look, way.change)));
+      // What would help with something the customer said.
+      add("panes:triple", withLook(look, { panes: "triple" }));
+      add("coat:sun", withLook(look, { coat: "sun" }));
     }
     const asDesigned = JSON.stringify(lines);
     return { key: JSON.stringify([asDesigned, options, swaps, tries]), asDesigned, lines, options, swaps, asked };
@@ -286,7 +335,7 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
     return () => stop.abort();
   }, [opened, project, costContext]);
 
-  const answer = request ? answers[request.key] : undefined;
+  const answer = request ? priceAnswers[request.key] : undefined;
   useEffect(() => {
     if (!request || !project) return undefined;
     if (answer) {
@@ -302,8 +351,8 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
         commercial: { ...project.commercial, presentation_mode: "internal" },
         cost_context: costContext,
       }, stop.signal)
-        .then((data) => setAnswers((all) => ({ ...all, [request.key]: { data } })))
-        .catch((reason) => { if (!stop.signal.aborted) setAnswers((all) => ({ ...all, [request.key]: { error: reason instanceof Error ? reason.message : "Could not price the windows." } })); });
+        .then((data) => setPriceAnswers((all) => ({ ...all, [request.key]: { data } })))
+        .catch((reason) => { if (!stop.signal.aborted) setPriceAnswers((all) => ({ ...all, [request.key]: { error: reason instanceof Error ? reason.message : "Could not price the windows." } })); });
     }, 300);
     return () => { clearTimeout(timer); stop.abort(); };
     // `request.key` is everything that is sent.
@@ -354,17 +403,23 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
   const pickType = (type: VinylType) => change({ type, ...sizeFor(win, type), shape: undefined });
 
   function goTo(id: string) {
-    setStep(id as StepId);
+    const to = id as StepId;
+    const teaches = seen.includes(id) ? undefined : TEACHING_VIEW[to];
+    // The whole house is shown on its main window, not on the last little one that was added.
+    if (step === "windows" && to !== "windows" && to !== "house") setActive(mainWindow(windows).id);
+    setStep(to);
     setSeen((list) => (list.includes(id) ? list : [...list, id]));
     // The close-up views belong to one step: the frame's and the glass's.
-    if ((isGlassView(view) && id !== "glass") || ((view === "cut" || view === "line") && id !== "frame")) setView("outside");
+    if (teaches) setView(teaches);
+    else if ((isGlassView(view) && to !== "glass") || ((view === "cut" || view === "line") && to !== "frame")) setView("outside");
   }
 
   const nextRoom = (list = windows) => freeRoom([...list, ...(project?.windows || [])]);
 
   function addWindow(from?: WalkWindow) {
     const id = newEstimateLineId("window");
-    const next = from ? { ...from, id, location: nextRoom() } : newWindow(id, "casement", nextRoom());
+    const room = nextRoom();
+    const next = from ? { ...from, id, location: room } : newWindow(id, usualType(room), room);
     setWindows((list) => [...list, next]);
     setActive(id);
     setView("outside");
@@ -434,8 +489,8 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
     setPhase("design");
     setView("outside");
     setLinkNote([]);
-    setSeen(["windows"]);
-    setStep("windows");
+    setSeen(["house"]);
+    setStep("house");
   }
 
   /** What the next options are called, after the ones the estimate and this page have. */
@@ -539,12 +594,16 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
       added = true;
       setMadeId(estimate.id);
       window.sessionStorage.removeItem(keptKey(projectId));
-      const patch: { tiers?: EstimateTier[]; is_preliminary?: boolean } = {};
+      const patch: { tiers?: EstimateTier[]; is_preliminary?: boolean; internal_memo?: string } = {};
+      // What the customer said matters goes with the estimate, for the office and the CRM.
+      const memo = memoWith(estimate.internal_memo, cares);
+      if (memo !== (estimate.internal_memo || "")) patch.internal_memo = memo;
       // Beside other windows, an option says which rooms its look is for. An option already there has
-      // these windows in the first look, unless it changes every window on the estimate: then it changes these too.
+      // these windows in the first look; one that changes every window on the estimate changes these too.
       const rooms = project.windows.length ? windows.map((item) => item.location) : [];
       const existing = (estimate.tiers || []).map((tier) => (
-        rooms.length && tier.description && !isDoorOption(tier) && !changesEvery(tier) ? { ...tier, description: optionLineWith(tier.description, saved[0].look, rooms) } : tier
+        !rooms.length || !tier.description || isDoorOption(tier) ? tier
+          : { ...tier, description: changesEvery(tier) ? wordsWith(tier, quoted, catalog) : optionLineWith(tier.description, saved[0].look, rooms) }
       ));
       if (existing.length) patch.tiers = existing;
       if (saved.length > 1) {
@@ -578,7 +637,7 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
       if (isLockedStatus(current.status)) throw new Error("This estimate was finalized in the meantime. Make a revision on the project page to change it.");
       if (markOf(current) !== markOf(project)) throw new Error("This estimate’s windows or options were changed somewhere else since you opened it. Reload this page to open them as they are now.");
       const next = savedEstimate(current, opened, { windows, saved, trim }, catalog, () => newEstimateLineId("tier"));
-      const estimate = await updateCustomerEstimate(current.id, estimateToDraft(current, { windows: next.windows, tiers: next.tiers, is_preliminary: toMeasure }));
+      const estimate = await updateCustomerEstimate(current.id, estimateToDraft(current, { windows: next.windows, tiers: next.tiers, is_preliminary: toMeasure, internal_memo: memoWith(current.internal_memo, cares) }));
       done = true;
       setMadeId(estimate.id);
       window.sessionStorage.removeItem(keptKey(projectId));
@@ -749,16 +808,8 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
               </Step>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-b-2xl border-t border-[#dfe9f1] bg-[#f6fafd] px-5 py-4 lg:px-8">
+          <div className="space-y-3 px-5 pb-6 lg:px-8">
             {oldNote ? <div className="w-full">{oldNote}</div> : null}
-            {opened && own && before != null ? <p className="w-full text-[0.95rem] text-[#4d6577]">{agreed != null ? "At regular prices, before the changes" : old != null ? "Before the changes, at today’s prices" : "The estimate now"}: <b className="tabular-nums text-[#08243a]">{money(before)}</b>. With these changes: <b className="tabular-nums text-[#08243a]">{money(own.project_total ?? own.total ?? 0)}</b>{moved != null && Math.abs(moved) >= 0.5 ? ` (${difference(moved)})` : ""}.</p> : null}
-            <button type="button" onClick={() => make("estimate")} disabled={stuck || nothing}
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#1b74ae] px-6 text-sm font-bold text-white hover:bg-[#0a5f96] disabled:opacity-60">
-              {opened ? (busy ? "Saving the changes…" : "Save the changes") : busy ? "Making the estimate…" : saved.length > 1 ? `Make estimate with ${saved.length} options` : "Make estimate"}<Icon name="arrow" size={16} />
-            </button>
-            <button type="button" onClick={() => make("door")} disabled={stuck || nothing}
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#cfdce6] bg-white px-6 text-sm font-bold text-[#08243a] hover:border-[#248fd0] disabled:opacity-40"><Icon name="door" size={16} />{opened ? "Save, then design a door" : "Make it, then design a door"}</button>
-            <button type="button" className="text-[0.85rem] font-semibold text-[#0a5f96] hover:underline" onClick={backToDesign}>Back to designing</button>
             {opened ? <p className="w-full text-[0.8rem] leading-snug text-[#4d6577]">
               {nothing ? "Nothing is different from the estimate yet. " : ""}Any window opens in the full builder afterwards.
               {opened.otherOptions.length ? ` The estimate’s other options (${opened.otherOptions.join(", ")}) stay, and change these windows the way they did.` : ""}
@@ -770,6 +821,17 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
             </p>}
             {agreed != null ? <p className="w-full rounded-lg bg-[#fff6e5] px-3 py-2.5 text-sm text-[#7a4a00]">This project has an agreed total of {money(agreed)}. {opened ? "Changing the windows doesn’t change it" : "Adding windows doesn’t raise it"}: set a new total on the project page afterwards.</p> : null}
             {locked ? <p className="w-full rounded-lg bg-[#fff6e5] px-3 py-2.5 text-sm text-[#7a4a00]">This estimate is finalized: make a revision on the project page to {opened ? "change" : "add"} windows.</p> : null}
+          </div>
+          <div className={CHECK_BAR}>
+            {opened && own && before != null ? <p className="w-full text-[0.95rem] text-[#4d6577]">{agreed != null ? "At regular prices, before the changes" : old != null ? "Before the changes, at today’s prices" : "The estimate now"}: <b className="tabular-nums text-[#08243a]">{money(before)}</b>. With these changes: <b className="tabular-nums text-[#08243a]">{money(own.project_total ?? own.total ?? 0)}</b>{moved != null && Math.abs(moved) >= 0.5 ? ` (${difference(moved)})` : ""}.</p> : null}
+            {opened ? null : <CheckPrice totals={saved.map((option) => priced(`saved:${option.id}`)?.total ?? null)} />}
+            <button type="button" onClick={() => make("estimate")} disabled={stuck || nothing}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#1b74ae] px-6 text-sm font-bold text-white hover:bg-[#0a5f96] disabled:opacity-60">
+              {opened ? (busy ? "Saving the changes…" : "Save the changes") : busy ? "Making the estimate…" : saved.length > 1 ? `Make estimate with ${saved.length} options` : "Make estimate"}<Icon name="arrow" size={16} />
+            </button>
+            <button type="button" onClick={() => make("door")} disabled={stuck || nothing}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#cfdce6] bg-white px-6 text-sm font-bold text-[#08243a] hover:border-[#248fd0] disabled:opacity-40"><Icon name="door" size={16} />{opened ? "Save, then design a door" : "Make it, then design a door"}</button>
+            <button type="button" className="text-[0.85rem] font-semibold text-[#0a5f96] hover:underline" onClick={backToDesign}>Back to designing</button>
             {error ? <p className="w-full text-sm font-bold text-[#b42318]" role="alert">{error}{madeId ? <a href={`/projects/${madeId}`} className="ml-2 underline">Open the estimate</a> : null}</p> : null}
           </div>
         </div>
@@ -778,6 +840,10 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
   }
 
   // ------------------------------------------------ what is on screen now
+  const fresh = step === "house" && !touched; // no window has been chosen yet, so there is no price to show
+  const taken = [...windows, ...project.windows].map((item) => item.location.trim().toLowerCase());
+  const roomChips = ROOMS.filter((room) => !taken.includes(room.toLowerCase())).slice(0, 6);
+  const doorColours = doorFrameColours(project.doors);
   const { design, notes: windowNotes } = designFor(look, win, wall);
   const type = typeOf(win.type);
   const frame = frameOf(shown.frame);
@@ -810,20 +876,34 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
   const colours = coloursFor({ frame: shown.frame, type: "picture" });
   const insides = insidesFor({ frame: shown.frame, type: "picture", out: shown.out });
   const everyone = count > 1 ? (plural.includes("door") ? `On the ${plural.replace("and a ", "and the ")}.` : `On all ${plural}.`) : opened ? "On this window, and any you add." : "On every window you add.";
+  const spare = opened ? null : restSaving(project, own);
   const pricesSay = prices ? " Prices are what each choice adds to the whole job, with tax." : "";
   const saveWords = savedAs >= 0 ? `Saved as ${nameAt(savedAs)}` : `Save as ${opened ? newNames(1, saved)[0] : optionName(saved.length)}`;
   /** Another look on an estimate without options: it goes on the estimate, or beside it to choose between. */
   const another = opened && !saved.length;
   const otherLook = Boolean(opened) && !sameLook(look, opened!.look);
 
+  const laminated = windows.filter((item) => item.safe === "lam").map((item) => roomName(nameOf(item)));
+  const goodWay = priced("way:good")?.total;
+  const answers = windowAnswers(cares, {
+    triple: shown.panes === "triple" && !mixed("panes"), coat: mixed("coat") ? "std" : shown.coat, laminated,
+    line: `${frame.name} frame, ${outName.toLowerCase()} outside`, lowest: total == null || goodWay == null ? null : total <= goodWay + 0.5,
+  });
+  function act(key: string) {
+    if (key === "windows") goTo("windows");
+    else if (key === "way:good") { setLook(withLook(look, THREE_WAYS[0].change)); setEditing(null); }
+    else if (key === "panes:triple") pick("panes", "triple");
+    else if (key === "coat:sun") pick("coat", "sun");
+  }
+
   const roomCards = (
-    <ul className={`flex shrink-0 gap-2 overflow-x-auto border-t border-[#dfe9f1] bg-white px-3 py-2 [scrollbar-width:thin] lg:gap-3 lg:px-4 lg:py-3 ${step === "windows" || step === "price" ? "" : "max-lg:hidden"}`} aria-label="The windows">
+    <ul ref={strip} className={`relative flex shrink-0 gap-2 overflow-x-auto border-t border-[#dfe9f1] bg-white pl-3 pt-2 [scrollbar-width:thin] lg:gap-3 lg:pl-4 lg:pt-3 ${step === "windows" || step === "price" ? "" : "max-lg:hidden"}`} aria-label="The windows">
       {windows.map((item) => {
         const on = item.id === win.id;
         const wrong = misfits.includes(item);
         const spec = drawn(look, item);
         return (
-          <li key={item.id} className="shrink-0">
+          <li key={item.id} className="shrink-0 pb-2 lg:pb-3">
             <button type="button" aria-pressed={on} onClick={() => { setActive(item.id); if (view !== "inside") setView("outside"); }}
               className={`flex h-full items-center gap-2 rounded-xl border p-1.5 text-left lg:w-[9.5rem] lg:flex-col lg:items-stretch lg:gap-1.5 lg:p-2 ${on ? "border-[#1b74ae] bg-[#f3f8fc] shadow-[inset_0_0_0_1px_#1b74ae]" : "border-[#d5e2ec] bg-white hover:border-[#248fd0]"}`}>
               <span className="flex h-10 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#dfe8ef] max-lg:[&>*]:scale-[0.6] lg:h-[4.25rem] lg:w-full"><WindowUnitDrawing layout={spec.layout} width={item.w} height={item.h} grilles={spec.grilles} colour={spec.colour_ext} size={58} showDimensions={false} showIndexes={false} /></span>
@@ -835,8 +915,9 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
           </li>
         );
       })}
-      <li className="shrink-0">
-        <button type="button" onClick={() => { addWindow(); goTo("windows"); }} className="flex h-full min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-dashed border-[#9cc4de] px-3 text-[0.84rem] font-bold text-[#0a5f96] hover:bg-[#eef5fb] lg:w-[9.5rem] lg:flex-col"><Icon name="plus" size={18} />Add a window</button>
+      {/* Stays in reach however many windows there are. */}
+      <li className="!sticky right-0 shrink-0 bg-white pb-2 pl-1 pr-3 shadow-[-12px_0_12px_-8px_rgba(8,36,58,0.12)] lg:pb-3 lg:pr-4">
+        <button type="button" onClick={() => { addWindow(); goTo("windows"); }} className="flex h-full min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-dashed border-[#9cc4de] px-3 text-[0.84rem] font-bold text-[#0a5f96] hover:bg-[#eef5fb] lg:w-[6.5rem] lg:flex-col lg:whitespace-normal lg:text-center lg:leading-tight"><Icon name="plus" size={18} />Add a window</button>
       </li>
     </ul>
   );
@@ -855,6 +936,14 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
             <Counter label="How many" value={win.qty} onChange={(qty) => change({ qty })} />
           </div>
           <datalist id="walk-rooms">{ROOMS.map((room) => <option key={room} value={room} />)}</datalist>
+          {win.from ? null : (
+            <div className="-mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Pick the room">
+              {roomChips.map((room) => (
+                <button key={room} type="button" onClick={() => change({ location: room, ...(asStarted(win) ? { type: usualType(room), ...sizeFor(win, usualType(room)) } : {}) })}
+                  className="min-h-9 rounded-full border border-[#cfdce6] bg-white px-3 text-[0.8rem] font-semibold text-[#24435a] hover:border-[#248fd0]">{room}</button>
+              ))}
+            </div>
+          )}
           {inBuilder ? <Note><b className="text-[#08243a]">{styleName(win)}, {sizeText(win)}.</b> Its colours and glass follow the house. Its style and size are changed in the window builder: Edit, on the estimate.</Note> : <Part title="Style" now={styleName(win)}>
             <div className="grid grid-cols-4 items-stretch gap-2" role="group" aria-label="Window style">
               {TYPES.map((key) => {
@@ -871,6 +960,7 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
               })}
             </div>
             <Note>{win.shape ? "This window has its own layout, so it’s shown as a drawing. Picking a style here replaces it." : type.line}{prices && !win.shape && !win.from && win.w === type.start[0] && win.h === type.start[1] ? " Prices here are for each style in its usual size, until you type yours." : ""}</Note>
+            {cares.includes("cold") && !win.shape ? <Note>For cold rooms: windows that crank shut, like casements and awnings, seal the tightest.</Note> : null}
             {type.side && !win.shape ? <Segments label="Which side opens" options={SIDES} value={win.side} onChange={(side) => change({ side })} /> : null}
           </Part>}
           {inBuilder ? null : <Part title="Size" now={range ? `Made ${rangeText(range)}` : undefined}>
@@ -890,7 +980,7 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
           {inBuilder && report && (report.error || report.review.length) ? <p className="rounded-lg bg-[#fff6e5] px-3 py-2.5 text-[0.84rem] leading-snug text-[#7a4a00]">{[report.error, ...report.review].filter(Boolean).join(" ")}</p> : null}
           {win.shape?.kind === "patio" ? windowNotes.map((note) => <Note key={note}><b>{note}</b></Note>) : <Part title="Glass for this window only">
             <div className="flex flex-wrap gap-2">
-              {SAFETY.map(([key, text]) => <Pill key={key} on={win.safe === key} onClick={() => change({ safe: key, ...(key === "lam" ? { frosted: false } : {}) })}>{text}{cost(`safe:${key}`, win.safe === key, true)}</Pill>)}
+              {SAFETY.map(([key, text]) => <Pill key={key} on={win.safe === key} onClick={() => change({ safe: key, ...(key === "lam" ? { frosted: false } : {}) })}>{text}{cost(`safe:${key}`, win.safe === key, true)}<Helps cares={cares} id={`safe:${key}`} inline /></Pill>)}
               {win.safe === "lam" ? null : <Pill on={win.frosted} onClick={() => change({ frosted: !win.frosted })}><Icon name={win.frosted ? "check" : "plus"} />Frosted{cost("frosted", win.frosted, true)}</Pill>}
               {shown.grille === "none" ? null : <Pill on={win.plain} onClick={() => change({ plain: !win.plain })}><Icon name={win.plain ? "check" : "plus"} />No grilles here{cost("plain", win.plain, true)}</Pill>}
             </div>
@@ -915,7 +1005,7 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
           <div className="grid grid-cols-3 items-stretch gap-2 lg:gap-3">
             {LOOK_FRAMES.map((id) => (
               <button key={id} type="button" aria-pressed={shown.frame === id && !mixed("frame")} onClick={() => pick("frame", id)} className={pickCard(shown.frame === id && !mixed("frame"))}>
-                <SectionIcon id={id} /><span className="mt-2 text-[0.95rem] font-bold">{frameOf(id).name}</span><span className="text-[0.76rem] font-normal text-[#4d6577]">{frameOf(id).deep}</span><span className="mt-auto pt-1.5">{cost(`frame:${id}`, shown.frame === id && !mixed("frame"))}</span>
+                <SectionIcon id={id} /><span className="mt-2 text-[0.95rem] font-bold">{frameOf(id).name}</span><span className="text-[0.76rem] font-normal text-[#4d6577]">{frameOf(id).deep}</span><span className="mt-auto pt-1.5">{cost(`frame:${id}`, shown.frame === id && !mixed("frame"))}<Helps cares={cares} id={`frame:${id}`} /></span>
               </button>
             ))}
           </div>
@@ -947,6 +1037,7 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
               <div key={colour.id} className="text-center">
                 <Swatch on={shown.out === colour.id && !mixed("out")} onClick={() => pick("out", colour.id)} name={colour.name} style={{ backgroundColor: colour.hex, ...(colour.img ? { backgroundImage: `url(${colour.img})` } : {}) }} />
                 <span className="text-[#4d6577]">{cost(`out:${colour.id}`, shown.out === colour.id && !mixed("out"))}</span>
+                {doorColours.includes(colour.name.toLowerCase()) ? <Matches text="Like the door" /> : null}
               </div>
             ))}
           </div>
@@ -974,6 +1065,7 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
               return (
                 <ChoiceCard key={key} on={on} onClick={() => pick("panes", key)} title={text} art={<GlassCutaway panes={key} frame={colourOf(shown.out).hex} />}
                   points={[key === "triple" ? "The warmest glass to sit beside" : "Right for most homes", `${facts.feels} °C beside the glass when it’s −18 °C out`, `Loses ${facts.lost}% of the heat old glass does`]}
+                  note={<Helps cares={cares} id={`panes:${key}`} inline />}
                   price={prices && !on ? priced(`panes:${key}`)?.change ?? "…" : undefined} />
               );
             })}
@@ -984,7 +1076,7 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
           </div>
           {view === "layers" ? <NumberedList items={layersOf(design)} /> : null}
           <Part title="Low-E coating" now="Invisible, in every window">
-            <div className="flex flex-wrap gap-2">{coatsFor(shown).map(([key, text]) => <Pill key={key} on={shown.coat === key && !mixed("coat")} onClick={() => pick("coat", key)}>{text}{cost(`coat:${key}`, shown.coat === key && !mixed("coat"), true)}</Pill>)}</div>
+            <div className="flex flex-wrap gap-2">{coatsFor(shown).map(([key, text]) => <Pill key={key} on={shown.coat === key && !mixed("coat")} onClick={() => pick("coat", key)}>{text}{cost(`coat:${key}`, shown.coat === key && !mixed("coat"), true)}<Helps cares={cares} id={`coat:${key}`} inline /></Pill>)}</div>
             {differ("coat")}
             <Note>{COAT_NOTES[shown.coat]}</Note>
           </Part>
@@ -1024,9 +1116,11 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
       ),
     },
     house: {
-      title: project.customer_name ? `What is ${project.customer_name}’s house like?` : "What is the house like?",
-      line: "So the windows are seen against a similar wall. Only the picture changes, not the price.",
+      title: project.customer_name ? `First, ${project.customer_name}’s home` : "First, your home",
+      line: "So every picture looks like your house, and we talk about what matters to you.",
       content: (
+        <>
+        <Part title="What are the walls like?" now="Only the picture changes">
         <div className="grid grid-cols-2 gap-3">
           {WALLS.map(([key, text]) => (
             <button key={key} type="button" aria-pressed={wall === key} onClick={() => { setWall(key); if (view !== "outside") setView("outside"); }} className={`flex min-h-16 items-center justify-between gap-2 rounded-xl px-4 text-left text-[0.95rem] font-semibold text-[#08243a] ${pickClass(wall === key)}`}>
@@ -1034,6 +1128,10 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
             </button>
           ))}
         </div>
+        </Part>
+        <CaresPicker cares={cares} onChange={setCares} />
+        {cares.length ? <Note>The choices that help are marked as you go, and the last step shows what the windows do about each.</Note> : null}
+        </>
       ),
     },
     price: {
@@ -1046,6 +1144,7 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
             {priceError ? <p className="mt-2 text-sm text-[#ffd5a8]" role="alert">{priceError}{answer?.error ? <button type="button" className="ml-2 font-bold underline" onClick={() => setTries(tries + 1)}>Try again</button> : null}</p> : null}
             {total != null ? <p className="mt-2 text-[0.9rem] text-[#b9d3e6]">{money(own?.subtotal)} + {money(own?.hst)} tax. The windows and professional installation.</p> : null}
             {whole != null ? <p className="mt-1 text-[0.9rem] text-[#b9d3e6]">With everything else on this estimate: <b className="text-white">{money(whole)}</b></p> : null}
+            {spare ? <p className="mt-1 text-[0.9rem] text-[#b9d3e6]">Done as one job, the rest of the estimate costs <b className="text-white">{money(spare)}</b> less than on its own.</p> : null}
             {moved != null && before != null ? <p className="mt-1 text-[0.9rem] font-bold text-white">{against(moved, other)} ({money(before)}).</p> : null}
             {opened && agreed != null ? <p className="mt-1 text-[0.9rem] text-[#b9d3e6]">These are regular prices. The agreed total on this estimate is <b className="text-white">{money(agreed)}</b>.</p> : null}
             {misfitText ? <p className="mt-2 text-[0.9rem] font-bold text-[#ffd5a8]">{misfitText}.</p> : null}
@@ -1063,6 +1162,7 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
               {savedAs >= 0 ? <button type="button" onClick={() => goTo("frame")} className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-5 text-[0.92rem] font-bold text-white hover:bg-white/10">Try another look</button> : null}
             </div>
           </div>
+          <Answers answers={answers} cost={prices ? (key) => priced(key)?.change ?? null : undefined} onAct={act} />
           {saved.length ? (
             <Part title={saved.length > 1 ? "Saved, side by side" : "Saved"}>
               <div className={`grid items-stretch gap-3 ${saved.length > 2 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2"}`}>
@@ -1155,9 +1255,9 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
           flat={<WindowUnitDrawing layout={flatSpec.layout} width={win.w} height={win.h} grilles={flatSpec.grilles} colour={flatSpec.colour_ext} size={420} showIndexes={false} />}
         />
       )}
-      foot={roomCards}
-      price={total != null ? money(total) : priceError ? "Not priced" : latest?.data.total != null ? <span className="opacity-50">{money(latest.data.total)}</span> : "Pricing…"}
-      priceNote={priceError ? <span className="font-semibold text-[#b42318]">{priceError}{answer?.error ? <button type="button" className="ml-1.5 underline" onClick={() => setTries(tries + 1)}>Try again</button> : null}</span>
+      foot={fresh ? undefined : roomCards}
+      price={fresh ? "Let’s start" : total != null ? money(total) : priceError ? "Not priced" : latest?.data.total != null ? <span className="opacity-50">{money(latest.data.total)}</span> : "Pricing…"}
+      priceNote={fresh ? "The price shows from the first window on." : priceError ? <span className="font-semibold text-[#b42318]">{priceError}{answer?.error ? <button type="button" className="ml-1.5 underline" onClick={() => setTries(tries + 1)}>Try again</button> : null}</span>
         : misfitText ? <span className="font-semibold text-[#b42318]">{misfitText}</span> : `${plural}, installed, tax included${moved != null ? `. ${against(moved, other)}` : opened && agreed != null ? ". Regular price, not the agreed total" : ""}`}
       action={step !== "price" ? undefined
         : savedAs < 0 && saved.length ? (opened && editingIndex >= 0 ? { text: `Update ${nameAt(editingIndex)}`, onClick: updateLook, disabled: Boolean(priceError) } : { text: saveWords, onClick: saveLook, disabled: Boolean(priceError) })

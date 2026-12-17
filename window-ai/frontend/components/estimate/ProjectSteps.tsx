@@ -29,8 +29,23 @@ export function StepTabs({ current, done, attention, onGo }: {
   attention: Partial<Record<ProjectStep, boolean>>;
   onGo: (step: ProjectStep) => void;
 }) {
+  const row = useRef<HTMLElement | null>(null);
+  // On a phone the five steps run past the screen: the one you're on is always in view.
+  useEffect(() => {
+    const bar = row.current;
+    if (!bar) return undefined;
+    const centre = () => {
+      const tab = bar.querySelector("[aria-current]")?.getBoundingClientRect(), frame = bar.getBoundingClientRect();
+      if (tab) bar.scrollTo({ left: bar.scrollLeft + tab.left - frame.left - (frame.width - tab.width) / 2, behavior: "smooth" });
+    };
+    centre();
+    const turned = new ResizeObserver(centre);
+    turned.observe(bar);
+    return () => turned.disconnect();
+  }, [current]);
+
   return (
-    <nav aria-label="Estimate steps" className="no-print -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+    <nav ref={row} aria-label="Estimate steps" className="no-print -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
       <ol className="mx-auto flex w-max items-center gap-1 rounded-xl border border-[#d5e2ec] bg-white p-1 sm:gap-1.5">
         {PROJECT_STEPS.map((step, index) => {
           const active = step.id === current;

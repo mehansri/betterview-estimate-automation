@@ -20,7 +20,7 @@ import { tierLineOverrides } from "@/lib/tierOverrides";
 import { defaultHardware, defaultScreen } from "@/lib/windowDetails";
 import { isSplit, type LayoutLeaf, type LayoutNode, OPERATION_LABELS, resolveLayout, SERIES_SHORT_LABELS, tryResolveLayout } from "@/lib/windowLayout";
 import {
-  asUnit, changesSomething, designFor, fitGrilles, FRAME_SERIES, grilleOf, layoutOf, lineFor, type Look, LOOK_KEYS, type LookFrame, type LookKey, lookLine, operationsOf, optionLine,
+  asUnit, changesSomething, designFor, fitGrilles, FRAME_SERIES, grilleOf, layoutOf, lineFor, type Look, LOOK_KEYS, type LookFrame, type LookKey, lookLine, operationsOf, optionLine, optionLineWith,
   overridesBetween, settleLook, specFor, START_LOOK, tierBetween, type WalkShape, type WalkTrim, type WalkWindow, withLook,
 } from "@/lib/windowWalkthrough";
 
@@ -292,6 +292,22 @@ function refreshLook(stored: string, look: Look, whole: string): string {
 }
 /** What lookLine writes. */
 const SAYS_LOOK = /\b(?:Mixed frames|Classic|Heritage Max|Heritage), [^;:.]*?\b(?:double|triple) glass(?:, (?:sun-control coating|extra-warm coating|some tinted|\w+ tint|grilles on some|colonial grilles|divided lites))*/gi;
+
+/**
+ * An option that changes every window also changes the ones added later, but not into its own look where it leaves a part
+ * alone: "Heritage Max, white inside and out" beside a new black window. What it says once these lines join them.
+ */
+export function wordsWith(tier: EstimateTier, lines: CustomerWindowLine[], catalog: QuoteCatalog | null): string | undefined {
+  if (!tier.description?.match(SAYS_LOOK)) return tier.description;
+  const opened = openEstimate({ windows: lines, tiers: [] }, catalog);
+  if (!opened) return tier.description;
+  const made = lines.map((line) => {
+    const win = opened.windows.find((item) => item.id === line.id);
+    return win ? { ...line, spec: withOverrides(line.spec, tier.window_overrides, win) } : line;
+  });
+  const look = openEstimate({ windows: made, tiers: [] }, catalog)?.look;
+  return look ? optionLineWith(tier.description, look, lines.map((line) => line.location)) : tier.description;
+}
 const ANY_LOOK = /\b(white|black|charcoal|bronze|sandstone|sandalwood|glass|pane|grilles?|lites|classic|heritage|exterior)\b/i;
 
 /** An opened window's line, changed only where the window did: exactly the line it was when nothing is different. */

@@ -15,7 +15,7 @@ import WindowUnitDrawing from "@/components/WindowUnitDrawing";
 import DoorOpeningCard, { doorCardHeading } from "@/components/estimate/DoorOpeningCard";
 import { WindowSpecsBox } from "@/components/estimate/WindowSpecs";
 import { sharedWindowSpecs, windowGroups, windowLineParts } from "@/lib/windowSpecs";
-import { OptionDifferences, doorOptionCards, doorOptionKicker } from "@/components/estimate/DoorOptions";
+import { optionDifference, OptionDifferences, doorOptionCards, doorOptionKicker } from "@/components/estimate/DoorOptions";
 import { paymentAmounts } from "@/lib/paymentSchedule";
 import { productTitle } from "@/lib/estimateTitle";
 import { DoorGeometryDrawing } from "@/components/DoorDrawing";
@@ -248,10 +248,12 @@ export default function CustomerPortal({ token }: { token: string }) {
   }
 
   const company = estimate.company ?? { name: "", phone: "", email: "", address: "", website: "", gst_number: "" };
-  const copy = estimate.document;
+  // Everything listed is for the option picked: its own windows, prices, colours and ratings.
+  const included = chosenTier?.included ?? null;
+  const copy = estimate.document && included ? { ...estimate.document, collections: included.collections, general_notes: included.general_notes } : estimate.document;
   const gstNumber = copy?.gst_number || company.gst_number;
   const companyName = company.name || "Better View Solutions Inc.";
-  const sections = estimate.sections;
+  const sections = included ? { ...estimate.sections, windows: included.windows, doors: included.doors ?? estimate.sections.doors } : estimate.sections;
   const windowLines = sections?.windows?.lines ?? [];
   const windowSpecs = sharedWindowSpecs(windowLines.map((line) => line.description || ""));
   // Many windows: grouped by where they are, each group headed by its name, count and subtotal.
@@ -261,7 +263,7 @@ export default function CustomerPortal({ token }: { token: string }) {
   const doorOptions = estimate.door_options?.openings?.length ? estimate.door_options : null;
   const optionDoors = new Map(doorOptions ? doorOptionCards(doorOptions, tiers).map(({ tier, doors }) => [tier.id, doors[0]]) : []);
   const adderLines = sections?.adders?.lines ?? [];
-  const totals = estimate.totals;
+  const totals = included?.totals ?? estimate.totals;
   const discount = Number(totals?.discount || 0);
   const taxLines =
     totals?.tax_lines && totals.tax_lines.length > 0
@@ -330,7 +332,8 @@ export default function CustomerPortal({ token }: { token: string }) {
   const asQuoted = !chosenTier || Math.abs(Number(chosenTier.total || 0) - Number(totals?.total || 0)) < 0.01;
   const summaryLines = asQuoted ? taxLines : [{ label: taxLines.length === 1 ? taxLines[0].label : totals?.tax_label || "HST", amount: Number(chosenTier?.hst || 0) }];
   const payments = paymentAmounts(copy?.payment_schedule, Number(summaryTotal), Number(summaryDeposit));
-  const quotedName = tiers.find((tier) => tier.id === estimate.quoted_tier)?.name;
+  /** The option the lines are for while none is picked: the main price, else the one that costs what they add up to. */
+  const quotedTier = tiers.find((tier) => tier.id === estimate.quoted_tier) ?? tiers.find((tier) => !tier.included && Math.abs(Number(tier.total || 0) - Number(totals?.total || 0)) < 0.01);
   const undecided = hasTiers && !chosenTier;
 
   // Options that change the windows and options that change the door, each under its own heading (one is picked overall).
@@ -340,7 +343,9 @@ export default function CustomerPortal({ token }: { token: string }) {
     ? [{ label: "Windows", tiers: otherChoices }, { label: "Door", tiers: doorChoices }]
     : [{ label: "", tiers }];
 
-  const optionCard = (tier: PublicTier) => {
+  const optionCard = (tier: PublicTier, at: number, group: PublicTier[]) => {
+    // Beside the first one: what this one adds or saves, so nobody has to subtract.
+    const more = optionDifference(tier, at ? group[0] : undefined, money);
     const checked = tier.id === chosenTierId;
     const monthly = lowestMonthly(tier.financing);
     const door = optionDoors.get(tier.id);
@@ -375,12 +380,20 @@ export default function CustomerPortal({ token }: { token: string }) {
             {checked ? <span className="rounded-full bg-[#d3e6f3] px-2.5 py-1 text-[0.7rem] font-bold uppercase tracking-wide text-[#0a5f96]">{isAccepted ? "Accepted" : "Selected"}</span> : null}
           </span>
         {tier.description ? <span className="mt-1 whitespace-pre-line text-sm leading-snug text-[#4d6577]">{tier.description}</span> : null}
+        {tier.reasons?.length ? (
+          <span className="mt-2 block space-y-1 text-sm leading-snug text-[#24435a]">
+            {tier.reasons.map((line) => (
+              <span key={line} className="flex gap-2"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#1f7a3a" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 h-4 w-4 shrink-0"><path d="M20 6 9 17l-5-5" /></svg>{line}</span>
+            ))}
+          </span>
+        ) : null}
         {finish ? <span className="mt-0.5 text-xs text-[#4d6577]">{finish}</span> : null}
         {tier.customer_note ? <span className="mt-1 text-xs leading-snug text-[#7a4a00]">{tier.customer_note}</span> : null}
         <OptionDifferences lines={doorOptions?.differences?.[tier.id]} />
         <span className="mt-auto flex flex-wrap items-end justify-between gap-x-3 gap-y-2 pt-4">
           <span>
             <span className="block text-2xl font-bold tracking-tight tabular-nums text-[#08243a]">{tier.total != null ? money(tier.total) : "—"}</span>
+            {more ? <span className="block text-sm font-semibold tabular-nums text-[#08243a]">{more}</span> : null}
             <span className="block text-xs text-[#4d6577]">Tax included{tier.subtotal != null ? ` (${money(tier.subtotal)} + ${totals?.tax_label || "HST"})` : ""}</span>
             {monthly != null ? <span className="mt-1 block text-sm font-medium text-[#0a5f96]">or from {money(monthly)}/mo</span> : null}
           </span>
@@ -518,7 +531,10 @@ export default function CustomerPortal({ token }: { token: string }) {
             <section aria-labelledby={`${uid}-included`} className="space-y-6">
               <div>
                 <Heading id={`${uid}-included`}>What&apos;s included</Heading>
-                {quotedName && !asQuoted && windowLines.length ? <p className="-mt-1 text-sm text-[#4d6577]">The drawings and prices below are for {quotedName}. {chosenTier?.name} changes them as described above; its total is in the summary.</p> : null}
+                {hasTiers && !isAccepted && tiers.length > 1 && windowLines.length ? (
+                  chosenTier ? <p className="-mt-1 text-sm text-[#4d6577]">The windows and prices below are for {chosenTier.name}.</p>
+                    : quotedTier ? <p className="-mt-1 text-sm text-[#4d6577]">The windows and prices below are for {quotedTier.name}. Pick another option and they change to it.</p> : null
+                ) : null}
               </div>
 
               {windowLines.length > 0 ? (

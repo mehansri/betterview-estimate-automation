@@ -62,14 +62,15 @@ function sceneLayout(house: House, ratio: number, aspect: number): Layout & { to
 function useBoxShape(fallback: number) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [shape, setShape] = useState(fallback);
+  const [pixels, setPixels] = useState(0);
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === "undefined") return undefined;
-    const watch = new ResizeObserver(() => { if (el.clientHeight) setShape(Math.round((el.clientWidth / el.clientHeight) * 100) / 100); });
+    const watch = new ResizeObserver(() => { if (el.clientHeight) { setShape(Math.round((el.clientWidth / el.clientHeight) * 100) / 100); setPixels(el.clientWidth); } });
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
-  return [ref, shape] as const;
+  return [ref, shape, pixels] as const;
 }
 
 /** A slice of the photo, x `sx` to `sx + sw`, drawn at x `x`, `w` wide (stretched when they differ). */
@@ -107,7 +108,7 @@ export default function HouseScene(props: { house: House; drawing: Omit<DoorDraw
 }
 
 function Scene({ house, drawing, labels = [], className = "" }: { house: House; drawing: Omit<DoorDrawingProps, "size">; labels?: SceneLabel[]; className?: string }) {
-  const [ref, shape] = useBoxShape(1.2);
+  const [ref, shape, pixels] = useBoxShape(1.2);
   const frame = drawingFrameSize(drawing);
   const layout = sceneLayout(house, frame.width / frame.height, shape);
   const [vx, vy, vw, vh] = layout.view;
@@ -151,7 +152,8 @@ function Scene({ house, drawing, labels = [], className = "" }: { house: House; 
         const x = ((ox + width * label.at[0] - vx) / vw) * 100;
         const y = ((oy + oh * label.at[1] - vy) / vh) * 100;
         const beside = Boolean(label.side);
-        const toRight = label.side === "right";
+        // A label on the right that would run off the picture goes on the left.
+        const toRight = label.side === "right" && !(pixels && (x / 100) * pixels + 24 + label.text.length * 7.2 + 24 > pixels);
         return (
           <span key={label.key} className="pointer-events-none absolute hidden lg:block" style={{ left: `${x}%`, top: `${y}%` }}>
             <span className={`absolute bg-white ${beside ? `h-px w-6 ${toRight ? "left-0" : "right-0"}` : `h-6 w-px ${label.below ? "top-0" : "bottom-0"}`}`} />

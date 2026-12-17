@@ -188,6 +188,7 @@ button, input, select, textarea { max-width: 100%; }
 .estimate-card-price { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; padding: 0.25rem 1rem 0.8rem; color: var(--estimate-navy); }
 .estimate-card-price strong { font-size: 0.95rem; font-variant-numeric: tabular-nums; }
 .estimate-option-group .estimate-card-price strong { display: block; font-size: 1.3rem; line-height: 1.25; }
+.estimate-option-more { display: block; color: var(--estimate-navy); font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .estimate-card-price small { color: var(--estimate-muted); font-size: 0.7rem; }
 .estimate-table-frame { border: 1px solid var(--estimate-line); border-radius: 0.6rem; overflow: hidden; }
 .estimate-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }

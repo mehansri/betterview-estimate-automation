@@ -445,7 +445,7 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
     } finally { setBusy(false); }
   }
 
-  async function openDoorWorkspace(mode: "add" | "edit" | "design" = "edit", doorId?: string) {
+  async function openDoorWorkspace(mode: "add" | "edit" | "design" | "change" = "edit", doorId?: string) {
     const focus = doorId ? `&editDoorId=${encodeURIComponent(doorId)}` : "";
     if (!editable) {
       window.location.href = `/doors?projectId=${estimate.id}&editDoors=1${focus}`;
@@ -456,8 +456,8 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
       const saved = await saveCurrent();
       window.location.href = mode === "edit"
         ? `/doors?projectId=${saved.id}&editDoors=1${focus}`
-        : mode === "design"
-          ? `/doors/walkthrough?projectId=${saved.id}`
+        : mode === "design" || mode === "change"
+          ? `/doors/walkthrough?projectId=${saved.id}${mode === "change" ? "&change=1" : ""}`
           : `/doors?projectId=${saved.id}`;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save the project before opening the door quote.");
@@ -650,7 +650,7 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
   return (
     <div className="project-estimate-shell xl:-mx-12" ref={top}>
       <div className="project-toolbar no-print">
-        <div><p className="eyebrow">Project estimate</p><h2>{estimate.estimate_number || "New Better View estimate"}{(estimate.revision_number || 1) > 1 ? <span className="status-pill ml-2 align-middle">Rev {estimate.revision_number}</span> : null}{estimate.deleted_at ? <span className="status-pill status-lost ml-2 align-middle">In trash</span> : null}{estimate.crm_opportunity_id ? <span className="status-pill ml-2 align-middle" title="Started from a CRM opportunity; it imports back to the same opportunity">Linked to CRM</span> : null}{estimate.is_preliminary ? <span className="status-pill status-sent ml-2 align-middle" title={estimate.home_model_id ? "Openings copied from a same-model home; confirm with a site measure" : "Sizes not measured on site yet; confirm with a site measure"}>Preliminary</span> : null}</h2><p className="text-muted">{[estimate.customer_name.trim(), estimate.project_name.trim()].filter(Boolean).join(" · ") || "Prices update by themselves as you choose."}{locked ? " · Finalized: create a revision to change it" : ""}</p></div>
+        <div><p className="eyebrow">Project estimate</p><h2>{estimate.estimate_number || (estimate.customer_name.trim() ? `${estimate.customer_name.trim()}’s estimate` : "New Better View estimate")}{(estimate.revision_number || 1) > 1 ? <span className="status-pill ml-2 align-middle">Rev {estimate.revision_number}</span> : null}{estimate.deleted_at ? <span className="status-pill status-lost ml-2 align-middle">In trash</span> : null}{estimate.crm_opportunity_id ? <span className="status-pill ml-2 align-middle" title="Started from a CRM opportunity; it imports back to the same opportunity">Linked to CRM</span> : null}{estimate.is_preliminary ? <span className="status-pill status-sent ml-2 align-middle" title={estimate.home_model_id ? "Openings copied from a same-model home; confirm with a site measure" : "Sizes not measured on site yet; confirm with a site measure"}>Preliminary</span> : null}</h2><p className="text-muted">{[estimate.estimate_number ? estimate.customer_name.trim() : "", estimate.project_name.trim() || (estimate.estimate_number ? "" : (estimate.project_address || "").trim())].filter(Boolean).join(" · ") || "Prices update by themselves as you choose."}{locked ? " · Finalized: create a revision to change it" : ""}</p></div>
         <div className="project-actions">
           {locked
             ? <><a className="button secondary" href={estimatePdfUrl(estimate.id)} target="_blank" rel="noreferrer">Download PDF</a><button className="button secondary" type="button" onClick={() => window.print()}>Print</button></>
@@ -716,10 +716,11 @@ export default function ProjectEstimateBuilder({ estimateId }: { estimateId?: st
               priceNote={doorOptions && mainOption ? `${mainOption}, tax included` : undefined}
               empty="None yet. Design one with the customer in steel or fiberglass, or enter it yourself."
               thumbs={doorThumbs(estimate)}
-              primary={<button type="button" className="button primary" onClick={() => openDoorWorkspace("design")} disabled={working || locked} title="Design a door with the customer step by step, price it and save options">Design with the customer</button>}
+              primary={<button type="button" className="button primary" onClick={() => openDoorWorkspace(estimate.doors.length ? "change" : "design")} disabled={working || locked} title={estimate.doors.length ? "Open the door again with the customer: change it, see the new price and save it back" : "Design a door with the customer step by step, price it and save options"}>{estimate.doors.length ? "Change with the customer" : "Design with the customer"}</button>}
               links={<>
                 {estimate.doors.length ? <button type="button" className={quietAction} onClick={() => openDoorWorkspace("edit")} disabled={working || locked}>Edit</button> : null}
-                <button type="button" className={quietAction} onClick={() => openDoorWorkspace("add")} disabled={working || locked}>{estimate.doors.length ? "Add another" : "Enter it yourself"}</button>
+                {estimate.doors.length ? <button type="button" className={quietAction} onClick={() => openDoorWorkspace("design")} disabled={working || locked} title="Design another door with the customer, for another opening or to choose between">Design another</button> : null}
+                <button type="button" className={quietAction} onClick={() => openDoorWorkspace("add")} disabled={working || locked}>{estimate.doors.length ? "Enter another yourself" : "Enter it yourself"}</button>
               </>}
             />
             {estimate.pricing?.review_required ? <div className="review-box"><strong>Review required before finalization</strong>{estimate.pricing.warnings.map((warning, index) => <p key={`${warning.code}-${index}`}>{warning.message}</p>)}</div> : estimate.pricing?.warnings.length ? <div className="review-box"><strong>Warnings (finalizing is allowed)</strong>{estimate.pricing.warnings.map((warning, index) => <p key={`${warning.code}-${index}`}>{warning.message}</p>)}</div> : null}

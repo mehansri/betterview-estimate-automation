@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { CustomerWindowLine, EstimateTier, QuoteLineInput } from "@/lib/api";
 import { describeWindowSpec } from "@/lib/productDescriptions";
-import { lineAgain, notShown, openEstimate, type Opened, refreshDescription, type SavedLook, savedEstimate } from "@/lib/windowReopen";
+import { lineAgain, notShown, openEstimate, type Opened, refreshDescription, type SavedLook, savedEstimate, wordsWith } from "@/lib/windowReopen";
 import { lineFor, type Look, lookLine, lookOn, newWindow, START_LOOK, START_TRIM, tierBetween, type WalkWindow, withLook } from "@/lib/windowWalkthrough";
 
 const look = (change: Partial<Look> = {}): Look => ({ ...START_LOOK, ...change });
@@ -233,6 +233,18 @@ describe("the options on the estimate", () => {
     expect(opened.saved).toEqual([{ id: "A", look: look(), name: "Option A" }, { id: "B", look: look({ out: "black" }), name: "Option B" }, { id: "C", look: max, name: "Option C" }]);
     expect(opened.otherOptions).toEqual([]);
     expect(save(lines, opened, {}, tiers).tiers).toEqual(tiers);
+  });
+
+  it("say what windows added later look like in them, where that isn't the option's own look", () => {
+    const words = "Heritage Max, white inside and out, triple glass";
+    const best: EstimateTier = { id: "b", name: "Option B", description: words, window_overrides: { series: "heritage_maximum", glazing: { ...GLASS } }, line_groups: [] };
+    const added = (change: Partial<Look>) => designed(look(change), [win("7", "three")]);
+    // It sets the frame and the glass, so the new window takes those. The colour stays the window's own.
+    expect(wordsWith(best, added({ out: "black" }), null)).toBe(`${words}; Room 7: Heritage Max, black outside, white inside, triple glass`);
+    expect(wordsWith(best, added({}), null)).toBe(words);
+    // Words that only name the change are true of the new windows too.
+    const named = { ...best, description: "Triple pane glass" };
+    expect(wordsWith(named, added({ out: "black" }), null)).toBe("Triple pane glass");
   });
 
   it("read what the estimate page's own options change", () => {

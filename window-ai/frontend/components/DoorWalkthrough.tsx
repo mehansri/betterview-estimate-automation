@@ -8,6 +8,7 @@ import { money } from "@/components/configurator/parts";
 import { GoodToKnow, Icon, type IconName, More, Note, Pick, Pill, pickClass, Signs, Step, Swatch } from "@/components/walkthrough/controls";
 import DoorCutaway from "@/components/walkthrough/Cutaways";
 import DesignerShell, { ChoiceCard, difference, Part } from "@/components/walkthrough/DesignerShell";
+import { Answers, CaresPicker, CHECK_BAR, CheckPrice, Helps, Matches } from "@/components/walkthrough/HomeParts";
 import { PAINT_COLOUR_NOTE } from "@/components/estimate/DoorOpeningCard";
 import { isDoorOption } from "@/components/estimate/OptionTiersCard";
 import { selectionDrawingProps } from "@/components/selectionDrawing";
@@ -19,12 +20,14 @@ import {
   type DoorCatalog,
   type DoorOpeningSpec,
   type DoorPrice,
+  type EstimateTier,
   fetchCustomerEstimate,
   fetchDoorCatalog,
   isLockedStatus,
   priceCustomerEstimate,
   updateCustomerEstimate,
 } from "@/lib/api";
+import { changedDoor, type OpenedDoor, openDoors, sameDoor } from "@/lib/doorReopen";
 import { glassDesignKey, glassDesignSrc } from "@/lib/doorGlass";
 import { handleFinishes, handlePhoto } from "@/lib/doorHandles";
 import { type DoorMaterial, frameDepths, type PipelineCatalog, type PipelineSelection, pullBarLengths, sills, specFromSelection } from "@/lib/doorPipeline";
@@ -65,9 +68,11 @@ import {
   walkthroughTiers,
   walkWidths,
 } from "@/lib/doorWalkthrough";
+import { type Care, caresIn, doorAnswers, houseFor, keepHome, memoWith, readHome, restSaving, wallFor, windowColours } from "@/lib/homeNotes";
 import { stainKey } from "@/lib/palmaColours";
 import { describeDoorLine } from "@/lib/productDescriptions";
 import { estimateToDraft, newEstimateLineId } from "@/lib/quoteHandoff";
+import { useViewMode } from "@/lib/viewMode";
 
 /**
  * Designing an entry door with the customer at the home visit, steel or fiberglass: the door on a house (or drawn to
@@ -79,18 +84,21 @@ import { estimateToDraft, newEstimateLineId } from "@/lib/quoteHandoff";
  *
  * The door is the configurator's own selection (lib/doorWalkthrough.ts buildSelection), so it prices, draws and
  * prints exactly as a door built in /doors, and the rep can open it there afterwards for anything not asked here.
+ *
+ * `change` opens a door that's on the estimate already (lib/doorReopen.ts): the same steps, what it costs against what it
+ * was, and the door is saved back in its place.
  */
 
 type Phase = "design" | "check";
 type View = "home" | "plain" | "inside";
 type SavedOption = { id: string; choices: WalkChoices };
-type Kept = { choices: WalkChoices; saved: SavedOption[]; location: string; editing: string | null; phase: Phase; step?: string; seen?: string[]; last?: LastStyles; house?: string; prices?: boolean };
+type Kept = { /** The door that was opened, as it was then. */ was?: string; choices: WalkChoices; saved: SavedOption[]; location: string; editing: string | null; phase: Phase; step?: string; seen?: string[]; last?: LastStyles; house?: string; prices?: boolean };
 
-const keptKey = (projectId: string) => `door-walkthrough:${projectId}`;
+const keptKey = (projectId: string, doorId?: string) => `door-walkthrough:${projectId}${doorId ? `:${doorId}` : ""}`;
 
-function readKept(projectId: string): Kept | null {
+function readKept(projectId: string, doorId?: string): Kept | null {
   try {
-    const raw = window.sessionStorage.getItem(keptKey(projectId));
+    const raw = window.sessionStorage.getItem(keptKey(projectId, doorId));
     const kept = raw ? (JSON.parse(raw) as Kept) : null;
     if (!kept || !kept.choices || !Array.isArray(kept.saved)) return null;
     return kept;
@@ -204,7 +212,7 @@ function ChoiceDrawing({ catalog, choices, size, view = "outside", dimensions = 
 
 type StepId = "house" | "size" | "material" | "style" | "colour" | "glass" | "handle" | "price";
 const STEPS: Array<{ id: StepId; name: string }> = [
-  { id: "house", name: "House" }, { id: "size", name: "Size" }, { id: "material", name: "Material" }, { id: "style", name: "Style" },
+  { id: "house", name: "Home" }, { id: "size", name: "Size" }, { id: "material", name: "Material" }, { id: "style", name: "Style" },
   { id: "colour", name: "Colour" }, { id: "glass", name: "Glass" }, { id: "handle", name: "Handle" }, { id: "price", name: "Your door" },
 ];
 type Lists = { styles: boolean; colours: boolean; designs: boolean; decorating: boolean; sizing: boolean };
@@ -265,9 +273,10 @@ function changesFor(step: StepId, pipe: PipelineCatalog, shown: WalkChoices, off
     pipe.heights.forEach((height) => add("height", height.key, { height: height.key, openingWidth: undefined }));
     walkWidths(pipe).forEach((width) => add("width", width, { width, openingWidth: undefined }));
     if (configurationFor(pipe, shown.layout, true)) add("transom", "", { transom: !shown.transom });
-  } else if (step === "material") {
+  } else if (step === "material" || step === "price") {
+    // At the price too: the other material may be what helps with something the customer said.
     offered.materials.forEach((material) => { const twin = materialStyle(pipe, shown, material, last[material]); if (twin) add("material", material, { style: twin.key }); });
-    offered.taste.forEach((item) => add("style", item.key, { style: item.key }));
+    if (step === "material") offered.taste.forEach((item) => add("style", item.key, { style: item.key }));
   } else if (step === "style") {
     offered.shownStyles.forEach((item) => add("style", item.key, { style: item.key }));
   } else if (step === "colour") {
@@ -306,7 +315,7 @@ const PRIVACIES = Object.keys(PRIVACY_LABELS) as GlassPrivacy[];
 
 // ---------------------------------------------------------------- the walkthrough
 
-export default function DoorWalkthrough({ projectId }: { projectId: string }) {
+export default function DoorWalkthrough({ projectId, change: toChange }: { projectId: string; change?: string }) {
   const [catalog, setCatalog] = useState<DoorCatalog | null>(null);
   const [project, setProject] = useState<CustomerEstimate | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -330,22 +339,54 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
   const [restored, setRestored] = useState(false);
   const [big, setBig] = useState(false);
   const [lists, setLists] = useState<Lists>(SHORT);
+  const [cares, setCares] = useState<Care[]>([]);
+  const { setMode } = useViewMode();
+  const [doors, setDoors] = useState<OpenedDoor[]>([]); // those on the estimate, when one of them is to be changed
+  const [opened, setOpened] = useState<OpenedDoor | null>(null);
+  const changing = opened?.choices ? opened : null;
 
   useEffect(() => {
     if (!restored) return;
     try {
-      const kept: Kept = { choices, saved, location, editing, phase, step, seen, last, house: houseKey, prices: showPrices };
-      window.sessionStorage.setItem(keptKey(projectId), JSON.stringify(kept));
+      const kept: Kept = { choices, saved, location, editing, phase, step, seen, last, house: houseKey, prices: showPrices, ...(changing ? { was: JSON.stringify(changing.door.spec) } : {}) };
+      window.sessionStorage.setItem(keptKey(projectId, changing?.door.id), JSON.stringify(kept));
     } catch {
       // Private browsing or a full store: the walkthrough still works, it just won't survive a refresh.
     }
-  }, [restored, projectId, choices, saved, location, editing, phase, step, seen, last, houseKey, showPrices]);
+  }, [restored, projectId, changing, choices, saved, location, editing, phase, step, seen, last, houseKey, showPrices]);
 
   useEffect(() => {
     Promise.all([fetchDoorCatalog(), fetchCustomerEstimate(projectId)])
       .then(([nextCatalog, loaded]) => {
         setCatalog(nextCatalog);
         setProject(loaded);
+        // The customer is looking from here on, also once this opens the estimate: no costs until the rep asks for them.
+        setMode("customer");
+        const home = readHome(projectId);
+        setCares(home.cares ?? caresIn(loaded.internal_memo));
+        const house = houseFor(home);
+        if (house && HOUSES.some((item) => item.key === house)) setHouseKey(house);
+        // A door that's on the estimate, opened again: by its id, or the only one there is.
+        if (toChange && nextCatalog.pipeline && loaded.doors.length) {
+          const all = openDoors(nextCatalog.pipeline, loaded);
+          const one = all.find(({ door }) => door.id === toChange) ?? (all.length === 1 ? all[0] : undefined);
+          if (!one?.choices) { // which of them, or why not this one
+            setDoors(all);
+            setOpened(one ?? null);
+            return;
+          }
+          const kept = readKept(projectId, one.door.id);
+          const same = kept?.was === JSON.stringify(one.door.spec) ? kept : null;
+          setOpened(one);
+          setChoices(same?.choices ?? one.choices);
+          setLocation(same?.location ?? one.door.location);
+          setPhase(same?.phase === "check" ? "check" : "design");
+          setStep(STEPS.some((item) => item.id === same?.step) ? same!.step as StepId : "price");
+          setSeen(STEPS.map((item) => item.id));
+          if (same?.prices === false) setShowPrices(false);
+          setRestored(true);
+          return;
+        }
         // A refresh mid-visit picks up where it was: kept in this browser tab only.
         const kept = readKept(projectId);
         if (kept) {
@@ -359,11 +400,18 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
           if (kept.last) setLast(kept.last);
           if (HOUSES.some((item) => item.key === kept.house)) setHouseKey(kept.house as string);
           if (kept.prices === false) setShowPrices(false);
+        } else if (house) { // the windows' designer asked about the home already
+          setStep("size");
+          setSeen(["house", "size"]);
         }
         setRestored(true);
       })
       .catch((reason) => setLoadError(reason instanceof Error ? reason.message : "Could not load the door catalog or the project."));
-  }, [projectId]);
+  }, [projectId, toChange, setMode]);
+
+  // The home is kept for the windows' designer too. The house is only theirs once its step is done.
+  const homeDone = seen.length > 1 && step !== "house";
+  useEffect(() => { if (restored) keepHome(projectId, { ...(homeDone ? { house: houseKey, wall: wallFor(houseKey) } : {}), cares }); }, [restored, projectId, homeDone, houseKey, cares]);
 
   const pipe = catalog?.pipeline || null;
   // The door as it can be made: a pick that no longer fits falls back, the customer's own pick is kept.
@@ -380,8 +428,8 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
   const doorOptions = useMemo(() => (project?.tiers || []).filter(isDoorOption), [project]);
   const alwaysIds = useMemo(() => {
     const inOptions = new Set(doorOptions.flatMap((tier) => tier.door_ids || []));
-    return (project?.doors || []).map((door) => door.id).filter((id) => !inOptions.has(id));
-  }, [project, doorOptions]);
+    return (project?.doors || []).map((door) => door.id).filter((id) => !inOptions.has(id) && id !== changing?.door.id);
+  }, [project, doorOptions, changing]);
   const designs = phase === "check" ? saved.length : saved.length + (saved.some((option) => option.id === editing) ? 0 : 1);
   const asOptions = designs > 1 || doorOptions.length > 0;
 
@@ -400,12 +448,13 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
       keys[id] = key;
       if (!now.has(key)) to.set(key, spec);
     };
-    if (phase === "design") add("now", choices, now);
+    if (phase === "design" || changing) add("now", choices, now);
+    if (changing?.choices) add("was", changing.choices, now);
     saved.forEach((option) => add(`saved:${option.id}`, option.choices, now));
     if (phase === "design" && showPrices) Object.entries(changes).forEach(([id, patch]) => add(id, { ...choices, ...patch }, beside));
     return { now, beside, keys };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, choices, saved, pipe, location, asOptions, changes, showPrices]);
+  }, [phase, choices, saved, pipe, location, asOptions, changes, showPrices, changing]);
 
   useEffect(() => {
     if (!project || !restored) return undefined;
@@ -423,6 +472,7 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
           commercial: { ...project.commercial, presentation_mode: "internal" },
           project_id: projectId,
           with_door_ids: firstKey.startsWith("option:") ? alwaysIds : null,
+          without_door_id: changing?.door.id ?? null,
         })
           .then(({ options, ...own }) => {
             setPriceError(null);
@@ -435,7 +485,7 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
       }
     }, 250);
     return () => clearTimeout(timer);
-  }, [wanted, project, projectId, restored, alwaysIds, tries]);
+  }, [wanted, project, projectId, restored, alwaysIds, tries, changing]);
 
   const priceOf = (id: string): DoorPrice | null => prices[wanted.keys[id]] || null;
   const price = priceOf("now");
@@ -478,6 +528,7 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
     setSeen((list) => (list.includes(id) ? list : [...list, id]));
   }
 
+  if (doors.length && pipe && !changing) return <PickDoor projectId={projectId} catalog={pipe} doors={doors} builder={opened} tiers={doorOptions} />;
   if (loadError) return <p className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-700">{loadError}</p>;
   if (!catalog || !pipe || !project || !selection || !built || !shown || !offered) return <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">Loading the door catalog…</p>;
 
@@ -530,6 +581,33 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
     setChoices((current) => ({ ...current, rep: { ...current.rep, ...patch } }));
   }
 
+  /** The opened door saved back in its place. Doors and options that weren't touched stay exactly as they are. */
+  async function saveChange() {
+    if (!project || !catalog || !changing || !shown || locked) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const spec = specFor(shown);
+      if (!spec) throw new Error("This door isn't complete: go back and finish its choices.");
+      const current = await fetchCustomerEstimate(projectId);
+      const there = current.doors.find((door) => door.id === changing.door.id);
+      if (!there || !sameDoor(there.spec as DoorOpeningSpec, changing.door.spec as DoorOpeningSpec)) throw new Error("This door was changed somewhere else since it was opened here. Go back to the estimate and open it again.");
+      const next = changedDoor(current, catalog, { door: there, choices: changing.choices }, { spec, location, choices: shown });
+      const saving = await updateCustomerEstimate(current.id, estimateToDraft(current, { doors: next.doors, tiers: next.tiers, internal_memo: memoWith(current.internal_memo, cares) }));
+      try {
+        window.sessionStorage.removeItem(keptKey(projectId, changing.door.id));
+        await priceCustomerEstimate(saving.id);
+        window.location.href = `/projects/${saving.id}`;
+      } catch (reason) {
+        setError(`The door is changed on the estimate, but pricing it needs attention: ${reason instanceof Error ? reason.message : "open the project to price it"}.`);
+        setBusy(false);
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not save the door.");
+      setBusy(false);
+    }
+  }
+
   async function makeEstimate() {
     if (!project || !pipe || locked || !saved.length) return;
     setBusy(true);
@@ -554,7 +632,10 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
           doors.map((door, index) => ({ id: door.id, name: names[index], description: optionLine(pipe, saved[index].choices) })),
           () => newEstimateLineId("tier"),
         );
-        estimate = await updateCustomerEstimate(assigned.id, estimateToDraft(assigned, { tiers: [...(assigned.tiers || []), ...tiers] }));
+        estimate = await updateCustomerEstimate(assigned.id, estimateToDraft(assigned, { tiers: [...(assigned.tiers || []), ...tiers], internal_memo: memoWith(assigned.internal_memo, cares) }));
+      } else if (memoWith(assigned.internal_memo, cares) !== (assigned.internal_memo || "")) {
+        // What the customer said matters goes with the estimate, for the office and the CRM.
+        estimate = await updateCustomerEstimate(assigned.id, estimateToDraft(assigned, { internal_memo: memoWith(assigned.internal_memo, cares) }));
       }
       try {
         window.sessionStorage.removeItem(keptKey(projectId));
@@ -570,24 +651,36 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
     }
   }
 
-  if (phase === "check" && saved.length) {
+  const same = Boolean(changing?.choices) && JSON.stringify(shown) === JSON.stringify(settleChoices(pipe, changing!.choices!));
+  const agreed = project.commercial.agreed_customer_total;
+  if (phase === "check" && (saved.length || changing)) {
+    const checking = changing ? [{ id: changing.door.id, choices: shown }] : saved;
+    const reread = changing ? changedDoor(project, catalog, changing, { spec: specFor(shown) ?? (changing.door.spec as DoorOpeningSpec), location, choices: shown }).reread : null;
     return (
       <section className="pb-8 text-[#08243a] xl:-mx-12">
         <div aria-hidden="true" className="fixed inset-0 -z-10 bg-[#eaf2f9]" />
         <div className="mb-6 px-1 lg:mb-8">
-          <h2 className="text-[2rem] font-bold leading-[1.08] tracking-[-0.02em] text-[#08243a] [text-wrap:balance] sm:text-[2.6rem]">Check it, then make the estimate</h2>
-          <p className="mt-2 max-w-[64ch] text-[1.02rem] leading-relaxed text-[#4d6577]">For the rep: what the walkthrough decided for the parts the customer doesn&apos;t choose. These go on every option.</p>
+          <h2 className="text-[2rem] font-bold leading-[1.08] tracking-[-0.02em] text-[#08243a] [text-wrap:balance] sm:text-[2.6rem]">{changing ? "Check it, then save the change" : "Check it, then make the estimate"}</h2>
+          <p className="mt-2 max-w-[64ch] text-[1.02rem] leading-relaxed text-[#4d6577]">{changing ? "For the rep: the parts the customer doesn’t choose, as they are on this door. Everything else on the estimate stays as it is." : "For the rep: what the walkthrough decided for the parts the customer doesn’t choose. These go on every option."}</p>
         </div>
         <CheckStep
           catalog={pipe}
-          saved={saved}
-          priceOf={(option) => priceOf(`saved:${option.id}`)}
+          saved={checking}
+          priceOf={(option) => priceOf(changing ? "now" : `saved:${option.id}`)}
           location={location}
           onLocation={setLocation}
           onRep={setRep}
-          onOpen={openOption}
+          onOpen={changing ? () => setPhase("design") : openOption}
           onBack={() => setPhase("design")}
-          onMake={makeEstimate}
+          onMake={changing ? saveChange : makeEstimate}
+          change={changing ? {
+            nothing: same && location === changing.door.location,
+            notes: [
+              reread ? `Its description on the estimate was written by hand and stays: “${reread}”. Read it again after saving.` : "",
+              agreed != null ? `This project has an agreed total of ${money(agreed)}. Changing the door doesn’t change it: set a new total on the project page afterwards.` : "",
+            ].filter(Boolean),
+            was: priceOf("was")?.total ?? null,
+          } : undefined}
           busy={busy}
           locked={locked}
           error={error || priceError}
@@ -716,16 +809,28 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
   };
 
   const total = price?.total != null ? price.total : null;
+  const spare = changing ? null : restSaving(project, price);
+  const before = changing ? priceOf("was") : null;
+  const windowsIn = windowColours(project);
+  const steelCheaper = (() => {
+    const of = (key: DoorMaterial) => (key === material ? price : priceOf(`material:${key}`))?.total;
+    const [steel, fiberglass] = [of("steel"), of("fiberglass")];
+    return steel == null || fiberglass == null || steel < fiberglass;
+  })();
+  const answers = doorAnswers(steelCheaper ? cares : cares.filter((key) => key !== "price"), {
+    material, both: offered.materials.length > 1, line: `${style?.name ?? MATERIALS[material].name}, ${colourText.toLowerCase()}`,
+  });
   const whole = price?.project_total != null && total != null && Math.abs(price.project_total - total) >= 0.01 ? price.project_total : null;
   const saveWords = savedAs >= 0 ? `Saved as ${optionName(savedAs)}` : `Save as ${nextLabel}`;
   const tabs: Array<[View, string, IconName]> = [["home", "On a house", "home"], ["plain", "Drawing", "ruler"], ["inside", "Inside", "door"]];
 
   const body: Record<StepId, { title: string; line?: ReactNode; content: ReactNode }> = {
     house: {
-      title: project.customer_name ? `Which house looks most like ${project.customer_name}'s?` : "Which house looks most like yours?",
-      line: "So the door is seen against a similar wall. The door stays the same.",
+      title: project.customer_name ? `First, ${project.customer_name}’s home` : "First, your home",
+      line: "So every picture looks like your house, and we talk about what matters to you.",
       content: (
         <>
+          <Part title="Which house looks most like yours?" now="Only the picture changes">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {HOUSES.map((item) => {
               const on = house?.key === item.key;
@@ -738,6 +843,9 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
               );
             })}
           </div>
+          </Part>
+          <CaresPicker cares={cares} onChange={setCares} />
+          {cares.length ? <Note>The choices that help are marked as you go, and the last step shows what the door does about each.</Note> : null}
           <GoodToKnow tips={GOOD_TO_KNOW.house} />
         </>
       ),
@@ -833,7 +941,7 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
                 <ChoiceCard key={key} on={on} onClick={() => { pick(`material:${key}`); seeOutside(); }} title={MATERIALS[key].name} points={MATERIALS[key].points}
                   art={key === "steel" ? <DoorCutaway material="steel" colour={painted || finishHex("painted", "Black")} />
                     : <DoorCutaway material="fiberglass" colour={painted || finishHex("stained", stain)} texture={painted ? undefined : stainSwatchUrl(stainKey("stained", stain)) || undefined} />}
-                  note={twin ? `Shown: ${twin.name}` : undefined}
+                  note={<>{twin ? `Shown: ${twin.name}` : null}{key === "fiberglass" || steelCheaper ? <Helps cares={cares} id={`material:${key}`} inline /> : null}</>}
                   price={showPrices ? (own?.total != null ? `$${Math.round(own.total).toLocaleString("en-CA")}` : own?.error ? "Not priced" : "…") : undefined} />
               );
             })}
@@ -893,7 +1001,7 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
           {type === "painted" ? <Note>{PAINT_COLOUR_NOTE}</Note> : type === "stained" ? <Note>Colours on screen are approximate: show the customer Palma&apos;s stain samples.</Note> : null}
           <Part title="Frame">
             <div className="flex flex-wrap gap-2">
-              {([["match", "Same as the door"], ["black", "Black"], ["white", "White"]] as const).map(([key, text]) => <Pill key={key} on={shown.frame === key} onClick={() => { pick(`frame:${key}`); seeOutside(); }}>{text} {tag(`frame:${key}`, shown.frame === key, true)}</Pill>)}
+              {([["match", "Same as the door"], ["black", "Black"], ["white", "White"]] as const).map(([key, text]) => <Pill key={key} on={shown.frame === key} onClick={() => { pick(`frame:${key}`); seeOutside(); }}>{text} {tag(`frame:${key}`, shown.frame === key, true)}{key !== "match" && windowsIn.includes(key) ? <Matches text="Like the windows" onDark={shown.frame === key} /> : null}</Pill>)}
             </div>
           </Part>
           <Part title="Inside of the door">
@@ -1060,8 +1168,8 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
       ),
     },
     price: {
-      title: editing && savedAs >= 0 ? `${optionName(savedAs)}, installed` : "Your door, installed",
-      line: "Save each door the customer likes, then make the estimate with them side by side.",
+      title: changing ? (same ? "The door on the estimate" : "Your changed door, installed") : editing && savedAs >= 0 ? `${optionName(savedAs)}, installed` : "Your door, installed",
+      line: changing ? (same ? "Pick what to change below, or tap a step above. The price moves with it." : "Save it to put this door in place of the one on the estimate.") : "Save each door the customer likes, then make the estimate with them side by side.",
       content: (
         <>
           <div className="rounded-xl bg-[#08243a] p-5 text-white lg:p-6">
@@ -1069,15 +1177,20 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
             {price?.error || priceError ? <p className="mt-2 text-sm text-[#ffd5a8]">{price?.error || priceError}{price?.error ? " Open the full door builder to price it." : ""}</p> : null}
             {total != null ? <p className="mt-2 text-[0.9rem] text-[#b9d3e6]">{money(price?.subtotal)} + {money(price?.hst)} tax. The door, its frame and hardware, and professional installation.</p> : null}
             {whole != null ? <p className="mt-1 text-[0.9rem] text-[#b9d3e6]">With everything else on this estimate: <b className="text-white">{money(whole)}</b></p> : null}
-            <div className="mt-4 flex flex-wrap gap-2.5">
+            {spare ? <p className="mt-1 text-[0.9rem] text-[#b9d3e6]">Done as one job, the rest of the estimate costs <b className="text-white">{money(spare)}</b> less than on its own.</p> : null}
+            {changing && !same && before?.total != null && total != null ? <p className="mt-1 text-[0.9rem] text-[#b9d3e6]">It was {money(before.total)}. {Math.abs((before.project_total != null && price?.project_total != null ? price.project_total - before.project_total : total - before.total)) < 0.5 ? "The estimate stays the same." : <>This changes the estimate by <b className="text-white">{difference(before.project_total != null && price?.project_total != null ? price.project_total - before.project_total : total - before.total)}</b>.</>}</p> : null}
+            {changing ? (same ? null : (
+              <div className="mt-4"><button type="button" onClick={() => setChoices(changing.choices!)} className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-5 text-[0.92rem] font-bold text-white hover:bg-white/10">Put it back as it was</button></div>
+            )) : <div className="mt-4 flex flex-wrap gap-2.5">
               <button type="button" onClick={saveOption} disabled={!ready || savedAs >= 0}
                 className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-6 text-[0.92rem] font-bold text-[#08243a] hover:bg-[#e8f0f6] disabled:bg-white/15 disabled:text-white">
                 <Icon name={savedAs >= 0 ? "check" : "plus"} size={17} />{saveWords}
               </button>
               {editingIndex >= 0 && savedAs < 0 ? <button type="button" onClick={updateOption} className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-5 text-[0.92rem] font-bold text-white hover:bg-white/10">Update {optionName(editingIndex)}</button> : null}
               {savedAs >= 0 ? <button type="button" onClick={() => goTo("material")} className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-5 text-[0.92rem] font-bold text-white hover:bg-white/10">Try another door</button> : null}
-            </div>
+            </div>}
           </div>
+          <Answers answers={answers} cost={showPrices ? (key) => added(key) || null : undefined} onAct={(key) => { pick(key); seeOutside(); }} />
           {saved.length ? (
             <Part title={saved.length > 1 ? "Saved, side by side" : "Saved"}>
               <div className={`grid items-stretch gap-3 ${saved.length > 2 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2"}`}>
@@ -1122,10 +1235,12 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
         label="Design a door" steps={STEPS} step={step} seen={seen} onStep={goTo} exit={`/projects/${projectId}`}
         title={body[step].title} line={body[step].line}
         menu={[
-          ...(saved.length ? [{ text: "Check and make the estimate", onClick: () => setPhase("check") }] : []),
+          ...(changing ? [{ text: "Check and save the change", onClick: () => setPhase("check") }, ...(same ? [] : [{ text: "Put it back as it was", onClick: () => setChoices(changing.choices!) }])]
+            : saved.length ? [{ text: "Check and make the estimate", onClick: () => setPhase("check") }] : []),
           { text: showPrices ? "Hide prices beside the choices" : "Show prices beside the choices", onClick: () => setShowPrices(!showPrices) },
           { text: "Design the windows", href: `/windows/walkthrough?projectId=${projectId}` },
-          { text: "Start over", onClick: () => { if (window.confirm("Start over? The designs here are cleared (nothing is on the estimate yet).")) startOver(); } },
+          changing ? { text: "Design another door", href: `/doors/walkthrough?projectId=${projectId}` }
+            : { text: "Start over", onClick: () => { if (window.confirm("Start over? The designs here are cleared (nothing is on the estimate yet).")) startOver(); } },
         ]}
         picture={(
           <>
@@ -1153,7 +1268,7 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
         priceNote={priceError ? <button type="button" className="font-semibold text-[#b42318] underline" onClick={() => setTries((n) => n + 1)}>{priceError} Try again</button>
           : price?.error ? price.error
             : `${MATERIALS[material].name} door, installed, tax included`}
-        action={step !== "price" ? undefined : savedAs < 0 && saved.length ? { text: saveWords, onClick: saveOption, disabled: !ready }
+        action={step !== "price" ? undefined : changing ? { text: "Save the change", onClick: () => setPhase("check"), disabled: !ready || same } : savedAs < 0 && saved.length ? { text: saveWords, onClick: saveOption, disabled: !ready }
           : { text: "Make the estimate", onClick: () => { if (!saved.length) saveOption(); setPhase("check"); }, disabled: !ready }}
       >
         {built.notes.length ? <div className="rounded-lg bg-[#fff6e5] px-3 py-2.5 text-sm text-[#7a4a00]">{built.notes.map((note) => <p key={note}>{note}</p>)}</div> : null}
@@ -1179,6 +1294,41 @@ export default function DoorWalkthrough({ projectId }: { projectId: string }) {
   );
 }
 
+/** Which door to change, when there are several; or why this one opens in the full builder. */
+function PickDoor({ projectId, catalog, doors, builder, tiers }: { projectId: string; catalog: PipelineCatalog; doors: OpenedDoor[]; builder: OpenedDoor | null; tiers: EstimateTier[] }) {
+  const shown = builder ? [builder] : doors;
+  return (
+    <section className="pb-8 text-[#08243a] xl:-mx-12">
+      <div aria-hidden="true" className="fixed inset-0 -z-10 bg-[#eaf2f9]" />
+      <div className="mb-6 px-1">
+        <h2 className="text-[2rem] font-bold leading-[1.08] tracking-[-0.02em] text-[#08243a] [text-wrap:balance] sm:text-[2.6rem]">{builder ? "This door opens in the door builder" : "Which door do you want to change?"}</h2>
+        <p className="mt-2 max-w-[64ch] text-[1.02rem] leading-relaxed text-[#4d6577]">{builder ? "It has something this designer doesn’t ask about, like a keypad, a cut-down size or an older style. The door builder keeps every part of it." : "It opens as it is on the estimate. The other doors stay the same."}</p>
+      </div>
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {shown.map(({ door, choices }) => {
+          const spec = door.spec as DoorOpeningSpec;
+          const names = tiers.filter((tier) => (tier.door_ids || []).includes(door.id)).map((tier) => tier.name);
+          return (
+            <li key={door.id}>
+              <a href={choices ? `/doors/walkthrough?projectId=${projectId}&change=${encodeURIComponent(door.id)}` : `/doors?projectId=${projectId}&editDoors=1&editDoorId=${encodeURIComponent(door.id)}`}
+                className="flex h-full flex-col rounded-2xl bg-white p-4 shadow-[0_10px_30px_rgba(8,36,58,0.08)] ring-1 ring-[#dfe9f1] hover:ring-2 hover:ring-[#248fd0]">
+                <span className="flex h-44 items-center justify-center rounded-xl bg-[#e3edf5] p-3 [&>svg]:h-full [&>svg]:w-auto">{spec.pipeline ? <DoorDrawing {...selectionDrawingProps(catalog, spec.pipeline as PipelineSelection, "outside")} size={160} showDimensions={false} /> : <Icon name="door" size={40} />}</span>
+                <span className="mt-3 font-bold">{door.location || "Door"}{names.length ? <span className="font-normal text-[#4d6577]"> · {names.join(", ")}</span> : null}</span>
+                <span className="mt-0.5 text-[0.85rem] leading-snug text-[#4d6577]">{choices ? optionLine(catalog, choices) : door.description}</span>
+                <span className="mt-auto pt-3 text-[0.88rem] font-bold text-[#0a5f96]">{choices ? "Change this door" : "Open it in the door builder"}</span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[0.9rem] font-semibold text-[#0a5f96]">
+        <a href={`/doors/walkthrough?projectId=${projectId}`} className="hover:underline">Design another door instead</a>
+        <a href={`/projects/${projectId}`} className="hover:underline">Back to the estimate</a>
+      </p>
+    </section>
+  );
+}
+
 /** The opening width box: typed freely, kept as a number once it is one. */
 function OpeningInput({ value, onChange }: { value?: number; onChange: (value: number | undefined) => void }) {
   const [text, setText] = useState(value ? String(value) : "");
@@ -1191,11 +1341,14 @@ function OpeningInput({ value, onChange }: { value?: number; onChange: (value: n
 
 // ---------------------------------------------------------------- the rep's check
 
-function CheckStep({ catalog, saved, priceOf, location, onLocation, onRep, onOpen, onBack, onMake, busy, locked, error, existingOptions, estimateNames }: {
+function CheckStep({ catalog, saved, priceOf, location, onLocation, onRep, onOpen, onBack, onMake, busy, locked, error, existingOptions, estimateNames, change }: {
   catalog: PipelineCatalog; saved: SavedOption[]; priceOf: (option: SavedOption) => DoorPrice | null; location: string; onLocation: (value: string) => void;
   onRep: (patch: NonNullable<WalkChoices["rep"]>) => void; onOpen: (option: SavedOption) => void; onBack: () => void; onMake: () => void; busy: boolean; locked: boolean;
   error: string | null; existingOptions: number; estimateNames: string[];
+  /** A door on the estimate that was opened again: nothing new is added. */
+  change?: { nothing: boolean; notes: string[]; was: number | null };
 }) {
+  const one = saved.length === 1 && !existingOptions;
   const first = buildSelection(catalog, settleChoices(catalog, saved[0].choices)).selection;
   const rep = saved[0].choices.rep || {};
   const depths = frameDepths(catalog, first);
@@ -1215,7 +1368,7 @@ function CheckStep({ catalog, saved, priceOf, location, onLocation, onRep, onOpe
               <input className="min-h-11 w-full rounded-lg bg-transparent px-3 text-base text-[#08243a] focus:outline-none" value={location} onChange={(event) => onLocation(event.target.value)} aria-label="Where is it" />
             </label>
           </Step>
-          <Step id="check-frame" n={2} title="Frame and trim" now="On every option">
+          <Step id="check-frame" n={2} title="Frame and trim" now={saved.length > 1 ? "On every option" : undefined}>
             {group("Frame depth", depths.map((depth) => [depth.key, depth.label]), first.frame_depth || "", (frame_depth) => onRep({ frame_depth }))}
             {catalog.brickmoulds?.length ? group("Brickmould", catalog.brickmoulds.map((item) => [item.key, item.label]), rep.brickmould || first.standard.brickmould || "", (brickmould) => onRep({ brickmould: brickmould as PipelineSelection["standard"]["brickmould"] })) : null}
             {group("Sill", sillChoices.map((item) => [item.key, item.label]), first.standard.sill || "", (sill) => onRep({ sill }))}
@@ -1233,14 +1386,14 @@ function CheckStep({ catalog, saved, priceOf, location, onLocation, onRep, onOpe
                   <div className="shrink-0 rounded-lg bg-[#e3edf5] p-2"><ChoiceDrawing catalog={catalog} choices={settled} size={120} /></div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <p className="font-bold text-[#08243a]">{optionName(index)} <span className="font-normal text-[#4d6577]">· {optionLine(catalog, settled)}</span></p>
+                      {change || one ? <p className="font-bold text-[#08243a]">{optionLine(catalog, settled)}</p> : <p className="font-bold text-[#08243a]">{optionName(index)} <span className="font-normal text-[#4d6577]">· {optionLine(catalog, settled)}</span></p>}
                       <p className="text-lg font-bold text-[#08243a]">{own?.total != null ? money(own.total) : own?.error ? <span className="text-sm text-[#b42318]">Not priced</span> : "…"}</p>
                     </div>
                     <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[0.8rem] leading-snug text-[#4d6577]">
                       {walkAssumptions(catalog, settled, built.selection).map((line) => <li key={line}>{line}</li>)}
                       {built.notes.map((line) => <li key={line} className="text-[#7a4a00]">{line}</li>)}
                     </ul>
-                    <button type="button" className="mt-2 text-[0.85rem] font-semibold text-[#0a5f96] hover:underline" onClick={() => onOpen(option)}>Change this option</button>
+                    <button type="button" className="mt-2 text-[0.85rem] font-semibold text-[#0a5f96] hover:underline" onClick={() => onOpen(option)}>{change || one ? "Change this door" : "Change this option"}</button>
                   </div>
                 </div>
               );
@@ -1248,15 +1401,19 @@ function CheckStep({ catalog, saved, priceOf, location, onLocation, onRep, onOpe
           </div>
         </Step>
       </div>
-      <div className="flex flex-wrap items-center gap-4 rounded-b-2xl border-t border-[#dfe9f1] bg-[#f6fafd] px-5 py-4 lg:px-8">
-        <button type="button" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#1b74ae] px-6 text-sm font-bold text-white hover:bg-[#0a5f96] disabled:opacity-60" onClick={onMake} disabled={busy || locked}>
-          {busy ? "Making the estimate…" : saved.length > 1 ? `Make estimate with ${saved.length} door options` : "Make estimate"}<Icon name="arrow" size={16} />
+      <div className="space-y-3 px-5 pb-6 lg:px-8">
+        <p className="text-[0.8rem] leading-snug text-[#4d6577]">
+          {change ? (change.nothing ? "Nothing is different from the estimate yet." : change.was != null ? `It was ${money(change.was)} on the estimate, at today’s prices.` : "") : saved.length > 1 || existingOptions ? `${saved.length > 1 ? "Each design becomes a door option" : "The door becomes another door option"} the customer chooses between${existingOptions || estimateNames[0] !== optionName(0) ? `, on the estimate as ${estimateNames.join(" and ")} (it has ${existingOptions} door option${existingOptions === 1 ? "" : "s"} already)` : ""}.` : "The door is added to the estimate."} Open any door in the full builder afterwards for extras.
+        </p>
+        {locked ? <p className="w-full rounded-lg bg-[#fff6e5] px-3 py-2.5 text-sm text-[#7a4a00]">This estimate is finalized: make a revision on the project page to {change ? "change" : "add"} doors.</p> : null}
+        {change?.notes.map((note) => <p key={note} className="w-full rounded-lg bg-[#fff6e5] px-3 py-2.5 text-sm text-[#7a4a00]">{note}</p>)}
+      </div>
+      <div className={CHECK_BAR}>
+        <CheckPrice totals={saved.map((option) => priceOf(option)?.total ?? null)} />
+        <button type="button" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#1b74ae] px-6 text-sm font-bold text-white hover:bg-[#0a5f96] disabled:opacity-60" onClick={onMake} disabled={busy || locked || change?.nothing}>
+          {change ? (busy ? "Saving the change…" : "Save the change") : busy ? "Making the estimate…" : saved.length > 1 ? `Make estimate with ${saved.length} door options` : "Make estimate"}<Icon name="arrow" size={16} />
         </button>
         <button type="button" className="text-[0.85rem] font-semibold text-[#0a5f96] hover:underline" onClick={onBack}>Back to designing</button>
-        <p className="min-w-0 flex-1 basis-64 text-[0.8rem] leading-snug text-[#4d6577]">
-          {saved.length > 1 || existingOptions ? `${saved.length > 1 ? "Each design becomes a door option" : "The door becomes another door option"} the customer chooses between${existingOptions || estimateNames[0] !== optionName(0) ? `, on the estimate as ${estimateNames.join(" and ")} (it has ${existingOptions} door option${existingOptions === 1 ? "" : "s"} already)` : ""}.` : "The door is added to the estimate."} Open any door in the full builder afterwards for extras.
-        </p>
-        {locked ? <p className="w-full rounded-lg bg-[#fff6e5] px-3 py-2.5 text-sm text-[#7a4a00]">This estimate is finalized: make a revision on the project page to add doors.</p> : null}
         {error ? <p className="w-full text-sm font-bold text-[#b42318]" role="alert">{error}</p> : null}
       </div>
     </div>

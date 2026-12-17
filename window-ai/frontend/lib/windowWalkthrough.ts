@@ -67,6 +67,19 @@ export function newWindow(id: string, type: VinylType = "three", location = "Liv
   return { id, location, type, w, h, side: "left", qty: 1, safe: "std", frosted: false, plain: false };
 }
 
+/** What a room's window usually is, to start from: one tap changes it. */
+const USUAL: Array<[RegExp, VinylType]> = [
+  [/living|family|dining/i, "three"], [/bath|ensuite|powder|laundry/i, "awning"], [/basement|kitchen/i, "slider"], [/stair|landing|hall/i, "picture"], [/primary|master/i, "twin"],
+];
+export const usualType = (room: string): VinylType => USUAL.find(([name]) => name.test(room))?.[1] ?? "casement";
+
+/** The window that stands for the house in the picture: the biggest one the 3D has a model of. */
+export function mainWindow(windows: WalkWindow[]): WalkWindow {
+  const size = (win: WalkWindow) => win.w * win.h;
+  const modelled = windows.filter((win) => !win.shape);
+  return (modelled.length ? modelled : windows).reduce((best, win) => (size(win) > size(best) ? win : best));
+}
+
 /** A look with these choices picked for every window. */
 export function withLook(look: Look, patch: Partial<LookValues>): Look {
   const { keep, ...rest } = look;

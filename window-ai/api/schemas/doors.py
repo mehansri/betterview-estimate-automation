@@ -248,6 +248,8 @@ class CompareDoorsRequest(BaseModel):
     project_id: Optional[str] = None
     # Designs that will be door options: the saved doors every option keeps. Left out, the door is bought with the rest.
     with_door_ids: Optional[list[str]] = Field(default=None, max_length=60)
+    # A door already on the project, opened again: the door designed here takes its place.
+    without_door_id: Optional[str] = None
 
 
 class DoorPrice(BaseModel):

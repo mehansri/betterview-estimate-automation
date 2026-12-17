@@ -49,8 +49,15 @@ export default function DesignerShell({ label, steps, step, seen, onStep, exit, 
   useEffect(() => {
     if (panel.current) panel.current.scrollTop = 0;
     const row = chips.current;
-    const chip = row?.querySelector<HTMLElement>("[aria-current]");
-    if (row && chip) row.scrollTo({ left: chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2, behavior: "smooth" });
+    if (!row) return undefined;
+    const centre = () => {
+      const chip = row.querySelector<HTMLElement>("[aria-current]");
+      if (chip) row.scrollTo({ left: chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2, behavior: "smooth" });
+    };
+    centre();
+    const turned = new ResizeObserver(centre); // a tablet turned round
+    turned.observe(row);
+    return () => turned.disconnect();
   }, [step]);
 
   const button = action === undefined ? (next ? { text: `Next: ${next.name}`, onClick: () => onStep(next.id), disabled: false } : null) : action;
@@ -61,15 +68,16 @@ export default function DesignerShell({ label, steps, step, seen, onStep, exit, 
         <a href={exit} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[0.85rem] font-semibold text-[#4d6577] hover:bg-[#eef5fb] hover:text-[#08243a]">
           <Icon name="back" size={17} /><span className="max-lg:sr-only">Estimate</span>
         </a>
-        <ol ref={chips} className="relative flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] lg:justify-center lg:gap-0 [&::-webkit-scrollbar]:hidden">
+        <ol ref={chips} className="relative flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] lg:gap-0 [&::-webkit-scrollbar]:hidden">
+          {/* Centred by its ends' margins: where the steps don't all fit, the row scrolls from the first one. */}
           {steps.map((item, at) => {
             const on = item.id === step;
             const done = !on && seen.includes(item.id);
             return (
-              <li key={item.id} className={`flex shrink-0 items-center ${at ? "lg:shrink" : ""}`}>
-                {at ? <span aria-hidden="true" className={`mx-1.5 hidden h-0.5 w-7 min-w-1.5 shrink rounded-full lg:block xl:mx-2 ${done || on ? "bg-[#9cc4de]" : "bg-[#dfe9f1]"}`} /> : null}
+              <li key={item.id} className={`flex shrink-0 items-center first:ml-auto last:mr-auto ${at ? "lg:shrink" : ""}`}>
+                {at ? <span aria-hidden="true" className={`mx-1 hidden h-0.5 w-7 min-w-1.5 shrink rounded-full lg:block xl:mx-2 ${done || on ? "bg-[#9cc4de]" : "bg-[#dfe9f1]"}`} /> : null}
                 <button type="button" aria-current={on ? "step" : undefined} onClick={() => onStep(item.id)}
-                  className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[0.88rem] font-semibold transition-colors xl:px-3.5 ${
+                  className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[0.88rem] font-semibold transition-colors lg:px-2.5 lg:text-[0.85rem] xl:px-3.5 xl:text-[0.88rem] ${
                     on ? "bg-[#1b74ae] text-white" : done ? "bg-[#e8f0f6] text-[#08243a] hover:bg-[#dbe8f2]" : "border border-[#dfe9f1] text-[#4d6577] hover:border-[#9cc4de]"}`}>
                   {done ? <Icon name="check" size={15} /> : <span>{at + 1}.</span>}{item.name}
                 </button>

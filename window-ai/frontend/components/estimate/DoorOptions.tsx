@@ -22,6 +22,14 @@ export function doorOptionKicker(opening: DoorOptionOpening, index: number): str
   return [opening.options.map((option) => option.name).join(" / "), place].filter(Boolean).join(" · ");
 }
 
+/** "$1,340.38 more than Option A": what an option adds or saves beside the first one (option_difference() in the PDF). */
+export function optionDifference(tier: { total?: number | null }, first: { name: string; total?: number | null } | undefined, money: (value: number) => string): string | null {
+  if (!first || tier === first || tier.total == null || first.total == null) return null;
+  const more = tier.total - first.total;
+  if (Math.abs(more) < 0.5) return null;
+  return `${money(Math.abs(more))} ${more > 0 ? "more" : "less"} than ${first.name === "As quoted" ? "as quoted" : first.name}`;
+}
+
 /** What sets an option apart from the others, as a short list. */
 export function OptionDifferences({ lines }: { lines?: string[] }) {
   if (!lines?.length) return null;
@@ -36,10 +44,12 @@ export function OptionDifferences({ lines }: { lines?: string[] }) {
  * The options to choose from, each a card with its price, as option_card() in the PDF and the cards on the
  * customer's page: options about the windows and options about the door under their own headings when there are both.
  */
-export function OptionCards({ doorOptions, tiers, quotedId, taxLabel, money }: {
+export function OptionCards({ doorOptions, tiers, reasons, quotedId, taxLabel, money }: {
   /** Doors offered as options: their cards show the door. */
   doorOptions?: DoorOptions | null;
   tiers: OptionTier[];
+  /** What each option's windows do that the others' don't, by option. */
+  reasons?: Record<string, string[]>;
   /** The option the prices further down are for. */
   quotedId?: string | null;
   taxLabel: string;
@@ -58,6 +68,7 @@ export function OptionCards({ doorOptions, tiers, quotedId, taxLabel, money }: {
           <div className={`estimate-cards ${cardColumns(group.tiers.length)}`}>
             {group.tiers.map((tier) => {
               const door = doorOf.get(tier.id);
+              const more = optionDifference(tier, group.tiers[0], money);
               const heading = door ? doorCardHeading(door, 1) : null;
               // What the layout is comes from the drawing itself, so the caption can't disagree with it.
               const facts = [door?.drawing?.layout_caption, heading?.sub.replace(/^To supply and install · /, "")].filter(Boolean).join(" · ");
@@ -68,10 +79,11 @@ export function OptionCards({ doorOptions, tiers, quotedId, taxLabel, money }: {
                     <h4 className="estimate-option-name">{tier.name}{!doorOptions && quotedId === tier.id ? <small> · detailed below</small> : null}</h4>
                     {tier.description || heading ? <p>{tier.description || heading?.title}</p> : null}
                     {facts ? <p className="estimate-card-fact">{facts}</p> : null}
+                    <OptionDifferences lines={reasons?.[tier.id]} />
                     {tier.customer_note ? <p className="estimate-option-note">{tier.customer_note}</p> : null}
                     <OptionDifferences lines={doorOptions?.differences?.[tier.id]} />
                   </div>
-                  <div className="estimate-card-price"><p><strong>{money(tier.total)}</strong><small>Tax included ({money(tier.subtotal)} + {money(tier.hst)} {taxLabel})</small></p></div>
+                  <div className="estimate-card-price"><p><strong>{money(tier.total)}</strong>{more ? <span className="estimate-option-more">{more}</span> : null}<small>Tax included ({money(tier.subtotal)} + {money(tier.hst)} {taxLabel})</small></p></div>
                 </div>
               );
             })}

@@ -14,6 +14,7 @@ from api.schemas.customer_estimates import AcceptEstimateRequest
 from db.models import CustomerEstimate, EstimateEvent, EstimatePhoto
 from db.session import get_session
 from services import business_settings
+from services.customer_estimates import bought_option, price_customer_estimate
 from services.estimate_documents import HOUSE_PHOTO_CAPTION, customer_view, render_pdf
 
 router = APIRouter(prefix="/api/public/estimates", tags=["customer-portal"])
@@ -118,19 +119,30 @@ def accept_estimate(token: str, body: AcceptEstimateRequest, request: Request) -
             row.selected_tier = tier["id"]
             if tier.get("scope"):
                 # The signed document must show the option actually bought, at
-                # the price shown when the estimate was sent.
+                # the price shown when the estimate was sent. So must the saved
+                # lines: the measure sheet and the CRM read those.
+                bought = bought_option(
+                    windows=row.windows or [], doors=row.doors or [], tiers=row.tiers or [], summary=tier,
+                    reprice=lambda: price_customer_estimate(
+                        windows=row.windows or [], doors=row.doors or [], commercial=row.commercial or {},
+                        adders=row.adders or [], province=row.province, tiers=row.tiers or [],
+                        selected_tier=pricing.get("selected_tier"), allow_manager_override=True,
+                    ),
+                )
                 snapshot = dict(pricing)
-                snapshot.update(tier["scope"])
+                snapshot.update(bought["scope"])
                 snapshot["selected_tier"] = tier["id"]
                 snapshot["quoted_tier"] = tier["id"]
                 # Bought: the other door options are no longer on offer, and the estimate keeps only
                 # the doors bought, in step with the option's priced doors (an option about the windows
                 # has the main price's door).
                 snapshot["door_options"] = None
-                if pricing.get("door_options"):
+                if "windows" in bought:
+                    row.windows, row.doors, row.tiers = bought["windows"], bought["doors"], bought["tiers"]
+                elif pricing.get("door_options"):
                     openings = ((tier["scope"].get("sections") or {}).get("doors") or {}).get("openings") or []
-                    bought = {str(opening.get("id")) for opening in openings}
-                    row.doors = [door for door in row.doors or [] if str(door.get("id")) in bought]
+                    kept = {str(opening.get("id")) for opening in openings}
+                    row.doors = [door for door in row.doors or [] if str(door.get("id")) in kept]
                 snapshot["tiers"] = [{**item, "selected": item.get("id") == tier["id"]} for item in pricing.get("tiers") or []]
                 snapshot["financing"] = tier.get("financing")
                 snapshot["deposit"] = tier.get("deposit")
