@@ -174,7 +174,24 @@ export type DeterministicQuoteLine = {
   unit?: UnitDetails | null;
   /** Single windows: certified rating when the glass package is on file. */
   energy?: EnergyRating | null;
+  /** A size Window City makes only on request: held until their price is on the line. */
+  custom_quote?: CustomQuoteInfo | null;
 };
+
+/** What the engine says about a line Window City prices on request (services/windowcity/quote.py:_custom_price). */
+export type CustomQuoteInfo = {
+  needed: boolean;
+  /** Which window the price is for: echo it back with the price. */
+  key: string;
+  book_dealer_each?: number | null;
+  priced?: boolean;
+  stale?: boolean;
+  dealer_each?: number | null;
+  ref?: string;
+};
+
+/** Window City's price for a custom size, kept on the line's spec as custom_quote. */
+export type CustomQuoteEntry = { dealer: number; ref: string; key: string };
 
 export type EnergyRating = {
   style: string;
@@ -889,6 +906,8 @@ export type WindowSectionLine = {
   energy?: string;
   /** Section geometry for the elevation drawing (absent on older snapshots). */
   drawing?: WindowDrawingGeometry | null;
+  /** A custom size the factory prices on request: the price is an estimate until they do. */
+  price_note?: string | null;
   qty: number;
   unit_price: number;
   line_total: number;

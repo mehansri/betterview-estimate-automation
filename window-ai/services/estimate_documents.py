@@ -2128,6 +2128,8 @@ def render_pdf(view: dict[str, Any], *, signature_data_url: str | None = None) -
                 out.append(p(rest.replace(" - ", " · "), cell))
             if line.get("energy"):
                 out.append(p(line["energy"], small))
+            if line.get("price_note"):  # a custom size the factory prices on request
+                out.append(p(line["price_note"], small))
             return out
 
         def quantity(line: dict[str, Any]) -> str:

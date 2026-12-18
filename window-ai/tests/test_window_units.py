@@ -579,17 +579,18 @@ def test_size_reasons_name_no_maker() -> None:
     assert said[1].endswith("is over 35 sq ft of triple glass and needs the factory's OK")
     assert said[2].endswith("at 41\" × 60\" is past the factory's recommended size and has no warranty")
     assert said[3].endswith("at 60\" × 42\" is over the factory's usual limit of 54\" × 48\" and needs the factory's OK")
-    # WC-175 past 72" x 72": Cantor refuses the single frame when entered, yet Window City made 80x60, 96x60 and
-    # 96x70 ones in 2026. A note for whoever enters the order; past the printed 84" x 90" it is still a review.
+    # WC-175 past 72" x 72": a custom quote up to the largest single frame Window City has made (96x70), past it
+    # divide the opening; the printed 84" x 90" range doesn't apply inside a custom quote.
     unit80 = {"type": "unit", "series": "classic", "width": 80, "height": 60, "colour_ext": "white",
               "glazing": {"loe180": True, "gas": "argon"}, "layout": {"op": "fixed"}}
-    notes = price_quote({"lines": [unit80]})["warnings"]
-    assert [m["severity"] for m in notes] == ["warning"]  # an advisory: shown, not held for review
-    assert "BVS0518, BVS0516, 125401163" in notes[0]["message"] and "ask them to enter it" in notes[0]["message"]
-    wide = price_quote({"lines": [{**unit80, "width": 96, "height": 70}]})["warnings"]
-    assert sorted(m["severity"] for m in wide) == ["review", "warning"]
-    past = next(m["message"] for m in wide if m["severity"] == "review")
-    assert friendly_reason(past).endswith("at 96\" × 70\" is past the sizes the factory lists and needs the factory's OK")
+    held = price_quote({"lines": [{**unit80, "width": 96, "height": 70}]})["warnings"]
+    assert [(m["severity"], m["code"]) for m in held] == [("review", "custom_quote")]
+    assert friendly_reason(held[0]["message"]).endswith(
+        "at 96\" × 70\" is a custom size: the factory prices it on request, so the price shown is an estimate and the "
+        "final price follows")
+    past = price_quote({"lines": [{**unit80, "width": 100, "height": 60}]})["warnings"]
+    assert friendly_reason(past[0]["message"]).endswith("isn't made 100\" × 60\" in one frame (up to 96\" × 70\"); "
+                                                         "divide the opening")
     assert price_quote({"lines": [{**unit80, "width": 72, "height": 72}]})["warnings"] == []
     hung = friendly_reason("WC-201 44x60: over Cantor's maximum of 42\" wide. Cantor asks before accepting it; "
                            "Window City gives no warranty on a single hung past its recommended size")
@@ -609,3 +610,67 @@ def test_a_clear_laminated_pane_costs_more_than_a_laminated_i89_one() -> None:
     assert laminated({**DOUBLE, "laminated": True}) == [92.4]               # 12 sqft x 10.00 x 0.77
     assert laminated({**DOUBLE, "laminated": True, "i89": True}) == [42.0]  # 12 sqft x 3.50
     assert laminated(DOUBLE) == []
+
+
+WC175 = {"type": "unit", "series": "classic", "width": 96, "height": 70, "colour_ext": "white",
+         "glazing": {"loe180": True, "gas": "argon"}, "layout": {"op": "fixed"}}
+
+
+@pytest.mark.parametrize(("width", "height", "held"), [
+    (72, 72, None),            # Cantor takes it
+    (80, 60, "custom_quote"),  # BVS0518
+    (96, 60, "custom_quote"),  # BVS0516
+    (96, 70, "custom_quote"),  # 125401163, the largest made
+    (96, 72, "catalog_warning"), (100, 60, "catalog_warning"), (60, 80, "catalog_warning"),  # never made: divide
+])
+def test_a_big_wc175_is_a_custom_quote_up_to_the_largest_window_city_has_made(width, height, held) -> None:
+    result = price_quote({"lines": [{**WC175, "width": width, "height": height}]})
+    assert [m["code"] for m in result["warnings"]] == ([held] if held else [])
+    assert result["review_required"] is bool(held)
+    assert bool(result["lines"][0].get("custom_quote")) is (held == "custom_quote")
+    if held == "catalog_warning":
+        assert result["warnings"][0]["message"].endswith('divide the opening: the largest Window City has made is 96" x 70"')
+
+
+def test_window_citys_price_settles_a_custom_quote_for_that_window_only() -> None:
+    asked = price_quote({"lines": [WC175]})["lines"][0]["custom_quote"]
+    assert asked["needed"] and not asked.get("priced") and asked["book_dealer_each"] > 0
+    entry = {"dealer": 1457.82, "ref": "63999", "key": asked["key"]}
+
+    # Quantity and room don't change which window it is.
+    priced = price_quote({"lines": [{**WC175, "qty": 2, "location": "Den", "custom_quote": entry}]})
+    line = priced["lines"][0]
+    assert priced["review_required"] is False
+    assert [m["severity"] for m in priced["warnings"]] == ["warning"]
+    assert "priced from Window City's custom quote 63999: 1,457.82 dealer each" in priced["warnings"][0]["message"]
+    assert (line["dealer_each"], line["dealer_total"]) == (1457.82, 2915.64)
+    assert line["custom_quote"]["priced"] and line["custom_quote"]["dealer_each"] == 1457.82
+
+    # Another colour is another window: held again, and the rep is told to ask again.
+    black = price_quote({"lines": [{**WC175, "colour_ext": "black", "custom_quote": entry}]})
+    assert black["review_required"] is True and black["lines"][0]["custom_quote"]["stale"]
+    assert black["warnings"][0]["message"].endswith("so ask again")
+
+    # A size Cantor prices itself ignores a price put on it.
+    plain = price_quote({"lines": [{**WC175, "width": 70, "custom_quote": {**entry, "dealer": 1.0}}]})
+    assert "custom_quote" not in plain["lines"][0] and plain["lines"][0]["dealer_each"] > 1.0
+
+
+def test_the_estimate_says_a_custom_sizes_price_follows_until_window_city_prices_it() -> None:
+    from services.customer_estimates import CUSTOM_SIZE_NOTE, price_customer_estimate
+    from services.windowcity.insights import line_insights
+
+    def estimate(spec):
+        return price_customer_estimate(windows=[{"id": "w1", "location": "Living room", "spec": spec}], doors=[],
+                                       commercial={"preset_id": "standard", "negotiated_discount_percent": 0})
+
+    held = estimate({**WC175, "qty": 1})
+    assert held["review_required"] is True  # can't be finalized on the book price
+    assert held["sections"]["windows"]["lines"][0]["price_note"] == CUSTOM_SIZE_NOTE
+    key = held["window_quote"]["lines"][0]["custom_quote"]["key"]
+    priced = estimate({**WC175, "qty": 1, "custom_quote": {"dealer": 1457.82, "ref": "63999", "key": key}})
+    assert priced["review_required"] is False
+    assert "price_note" not in priced["sections"]["windows"]["lines"][0]
+    # The rep's price check compares every glass at the book price, not against Window City's price.
+    checked = line_insights({**WC175, "custom_quote": {"dealer": 1457.82, "ref": "63999", "key": key}})
+    assert checked["dealer_each"] == held["window_quote"]["lines"][0]["custom_quote"]["book_dealer_each"]

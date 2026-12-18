@@ -141,6 +141,7 @@ def _customer_window_lines(
         qty = int(quote_line.get("qty") or 1)
         discounted = float(quote_line.get("merchandise_discount_each") or 0) > 0
         unit_price = _money(quote_line.get("base_sell_each" if discounted else "sell_each"))
+        custom = quote_line.get("custom_quote") or {}
         lines.append(
             {
                 "id": project_line.get("id"),
@@ -148,6 +149,8 @@ def _customer_window_lines(
                 "description": description,
                 "energy": line_energy(project_line.get("spec") or {}),
                 "drawing": window_drawing(project_line.get("spec") or {}),
+                # Held until the factory prices it (quote.py:_custom_price); the estimate can't be finalized till then.
+                **({"price_note": CUSTOM_SIZE_NOTE} if custom.get("needed") and not custom.get("priced") else {}),
                 "qty": qty,
                 "unit_price": unit_price,
                 "line_total": _money(unit_price * qty),
@@ -394,6 +397,9 @@ def _style_label(code: str) -> str:
     return f"{row['code']} {row['name'].title()}"
 
 
+CUSTOM_SIZE_NOTE = "Custom size: the factory prices it on request, so this price is an estimate and the final price follows"
+
+
 def friendly_reason(reason: str) -> str:
     """Plain wording for a price-book rejection (no page refs or raw rows).
 
@@ -433,12 +439,14 @@ def friendly_reason(reason: str) -> str:
     if match := _LARGEST_FRAME.search(reason):
         code, width, height, limit, advice = match.groups()
         size = limit.replace("\" wide and ", "\" × ").replace("\" tall", "\"").replace(" wide", "").replace(" tall", "")
-        if advice.strip() == "divide the opening":
-            return (f"The {_style_label(code)} isn't made {width}\" × {height}\" in one frame (up to {size}); "
-                    "divide the opening")
-        # Made bigger before, on request: it needs the factory's OK, or two frames.
-        return (f"The {_style_label(code)} at {width}\" × {height}\" is over the factory's usual single frame of "
-                f"{size} and needs the factory's OK, or two frames")
+        if advice.startswith("custom quote"):
+            # Made on request up to the largest the factory has built: priced by them, later.
+            return (f"The {_style_label(code)} at {width}\" × {height}\" is a custom size: the factory prices it on "
+                    "request, so the price shown is an estimate and the final price follows")
+        if made := re.search(r"the largest Window City has made is ([\d.]+)\" x ([\d.]+)\"", advice):
+            size = f"{made.group(1)}\" × {made.group(2)}\""
+        return (f"The {_style_label(code)} isn't made {width}\" × {height}\" in one frame (up to {size}); "
+                "divide the opening")
     if match := _TRIPLE_GLASS_LIMIT.search(reason):
         code, width, height, limit = match.groups()
         return (f"The {_style_label(code)} at {width}\" × {height}\" is over {float(limit):g} sq ft of triple "

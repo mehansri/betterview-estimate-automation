@@ -16,6 +16,7 @@ import {
   CustomerWindowLine,
   QuoteCatalog,
   QuoteLineInput,
+  CustomQuoteEntry,
   QuoteLineType,
   priceCustomerEstimate,
   SalesPreset,
@@ -45,6 +46,7 @@ import HousePackages from "@/components/estimate/HousePackages";
 import { applyPackageToSpec, draftMatchesPackage, packageDraftPatch } from "@/lib/housePackages";
 import { InternalOnly, overrideReasonFor, useViewMode } from "@/lib/viewMode";
 import PriceCheckPanel from "@/components/estimate/PriceCheckPanel";
+import CustomQuotePanel from "@/components/estimate/CustomQuotePanel";
 import DealPanel from "@/components/estimate/DealPanel";
 import FavouritesBar from "@/components/estimate/FavouritesBar";
 import QuoteProjectBar from "@/components/estimate/QuoteProjectBar";
@@ -146,6 +148,8 @@ type Draft = {
   unit_series: string;
   layout: LayoutNode;
   preset: string;
+  /** Window City's price for a size they make only on request (see CustomQuotePanel). */
+  custom_quote: CustomQuoteEntry | null;
 };
 
 type QuoteLineDraft = {
@@ -226,6 +230,7 @@ function emptyDraft(style = "WC-100", type: QuoteLineType = "unit"): Draft {
     bay_trim: "head_seat",
     bay_assembled: true,
     bay_steel: false,
+    custom_quote: null,
     cable_support: false,
     bay_style: "bay",
     lite_count: 3,
@@ -370,6 +375,7 @@ function draftFromSpec(spec: QuoteLineInput, catalog: QuoteCatalog): Draft {
 
   return {
     ...defaultDraft,
+    custom_quote: customQuoteOf(raw.custom_quote),
     width: finiteNumber(legacyBay ? legacyBay.width : source.width ?? raw.width, defaultDraft.width as number),
     height: finiteNumber(legacyBay ? legacyBay.height : source.height ?? raw.height, defaultDraft.height as number),
     qty: finiteNumber(raw.qty, defaultDraft.qty as number),
@@ -551,7 +557,21 @@ function doorAccessories(draft: Draft, catalog: QuoteCatalog | null): Array<Reco
   return accessories;
 }
 
+function customQuoteOf(value: unknown): CustomQuoteEntry | null {
+  const entry = recordValue(value);
+  const dealer = Number(entry.dealer);
+  return Number.isFinite(dealer) && dealer > 0 && typeof entry.key === "string"
+    ? { dealer, ref: String(entry.ref || ""), key: entry.key }
+    : null;
+}
+
 function toQuoteLine(draft: Draft, catalog: QuoteCatalog | null): QuoteLineInput {
+  const line = productLine(draft, catalog);
+  // Window City's price for a custom size rides on the line; the engine uses it only while the line is unchanged.
+  return draft.custom_quote ? { ...line, custom_quote: draft.custom_quote } : line;
+}
+
+function productLine(draft: Draft, catalog: QuoteCatalog | null): QuoteLineInput {
   if (draft.type === "unit") {
     // Layout-first unit: one frame, divisions, a product per section. Colour,
     // glazing and brickmould / jamb apply to the whole unit.
@@ -1664,6 +1684,13 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
             editingLabel={editingLabel}
           />
         ) : configuratorLoading
+      ) : null}
+
+      {currentResultLine?.custom_quote?.needed ? (
+        <InternalOnly>
+          <CustomQuotePanel info={currentResultLine.custom_quote} value={draft.custom_quote}
+                            onChange={(custom_quote) => patchDraft({ custom_quote })} />
+        </InternalOnly>
       ) : null}
 
       {draft.type !== "combination" ? (

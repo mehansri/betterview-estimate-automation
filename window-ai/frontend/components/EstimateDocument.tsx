@@ -180,7 +180,7 @@ export default function EstimateDocument({
     <div className="estimate-table-frame"><table className="estimate-table"><thead><tr><th>#</th><th>Description</th>{placed ? <th>Location</th> : null}<th className="text-right">Qty</th><th className="text-right">Unit</th><th className="text-right">Amount</th></tr></thead><tbody>
       {indexes.map((index) => {
         const line = windowLineList[index];
-        return <tr key={line.id}><td data-label="#">{index + 1}</td><td data-label="Description"><WindowLineText text={windowSpecs.own[index] ?? line.description} energy={line.energy} sketch={<WindowLineSketch line={line} estimate={estimate} />} /></td>{placed ? <td data-label="Location">{line.location || "—"}</td> : null}<td data-label="Qty" className="text-right">{line.qty}</td><td data-label="Unit" className="text-right">{money(line.unit_price)}</td><td data-label="Amount" className="text-right font-semibold">{money(line.line_total)}</td></tr>;
+        return <tr key={line.id}><td data-label="#">{index + 1}</td><td data-label="Description"><WindowLineText text={windowSpecs.own[index] ?? line.description} energy={line.energy} sketch={<WindowLineSketch line={line} estimate={estimate} />} />{line.price_note ? <span className="estimate-small block">{line.price_note}</span> : null}</td>{placed ? <td data-label="Location">{line.location || "—"}</td> : null}<td data-label="Qty" className="text-right">{line.qty}</td><td data-label="Unit" className="text-right">{money(line.unit_price)}</td><td data-label="Amount" className="text-right font-semibold">{money(line.line_total)}</td></tr>;
       })}
     </tbody></table></div>
   );
@@ -324,6 +324,7 @@ export default function EstimateDocument({
                           {line.location ? <p className="window-line-type">{type}</p> : null}
                           {detail ? <p>{detail}</p> : null}
                           {line.energy ? <p className="estimate-card-fact">{line.energy}</p> : null}
+                          {line.price_note ? <p className="estimate-card-fact">{line.price_note}</p> : null}
                         </div>
                         <div className="estimate-card-price"><p><strong>{money(line.line_total)}</strong></p><small>{line.qty > 1 ? `${line.qty} × ${money(line.unit_price)}` : "Qty 1"}</small></div>
                       </div>

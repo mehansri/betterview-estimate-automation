@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from . import catalog, layout
-from .quote import BAY_ANGLES, SLIDING_OPERATIONS, Advisory, CatalogError, load_config, price_quote as _price_quote
+from .quote import BAY_ANGLES, SLIDING_OPERATIONS, Advisory, CatalogError, CustomQuote, load_config, price_quote as _price_quote
 from .sales import apply_sales_pricing, list_presets, sales_config_version
 
 BOOK_VERSION = "Window City v18 (2023)"
@@ -169,6 +169,8 @@ def _walk_unsupported(value: Any, path: str = "line") -> list[str]:
 
 def _warning(message: str, code: str = "catalog_warning") -> dict[str, Any]:
     severity = "warning" if isinstance(message, Advisory) else "review"
+    if isinstance(message, CustomQuote):
+        code = "custom_quote"  # held until Window City's price is on the line
     return {"code": code, "severity": severity, "message": str(message)}
 
 
