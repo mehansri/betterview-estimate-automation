@@ -11,12 +11,12 @@
     "i89": 0.757576,
     "neat": 0.5,
     "neat_triple": 0.5,
-    "laminated": 1.0,
-    "laminated_i89": 0.454545,
+    "laminated": 0.454545,
+    "laminated_i89": 0.44955,
     "tempered": 0.641234,
     "undiscounted": 1.298701
   },
-  "_item_discounts": "Per-item multipliers on top of 'discount'. Calibrated from Cantor order 125401159 (triple test, 2026-08-04): the full triple package (both LoE panes billed + triple upcharge x 0.6162 + free 90/5 gas) nets to exactly $7.35/sqft-tier. 0.6162 = ~38.4% off the triple upcharge column. argon_krypton_5050 = 0.0: 90/5 mix free (confirmed). argon_triple = 0.0: argon on a triple free too. December 2026 (Cantor price reports, net per sqft = list x 0.77 x this): i89 3.00 -> 1.75; LoE 180 Neat 4.00 -> 1.54 (same as plain LoE 180), on double and triple glass alike (neat_triple). Cantor prices an order by the rules of its date: orders entered before about 20 May 2025 netted Neat on a triple at 1.99 (neat_triple 0.646104; NEAT/LoE triple 7.80/sqft-tier, price reports of 125400811 and 125400816), orders since at 1.54 (7.35, like LoE/LoE; price report of 125400991, June 2025); laminated 10.00 -> 3.50 on a laminated i89 pane (laminated_i89; Window City's L89) but the plain 7.70 on a clear laminated pane (L30), as Window City billed them: BVS0454 (2025-06-30, L89) is within 0.3% of its 12,258.40 this way (2.5% over at 7.70); quote 53652 (2024-12-19, L30, 6,466.40) is within 1.4% and BVS0499 (2026-05-15, L30, 14,915.78) within 0.8% at 7.70, but 4.7% and 6.3% under at 3.50. Decided 2026-12-18 on that evidence; the December 2026 price report gave 3.50 without naming the pane, so it is asked in docs/window-city-questions-to-send.md; tempered 8.00 per pane -> 3.95. 'undiscounted' undoes the 0.77 on charges Window City bills at full list (the thickness charge on glue chip, delta and sandblasted glass).",
+  "_item_discounts": "Per-item multipliers on top of 'discount'. Calibrated from Cantor order 125401159 (triple test, 2026-08-04): the full triple package (both LoE panes billed + triple upcharge x 0.6162 + free 90/5 gas) nets to exactly $7.35/sqft-tier. 0.6162 = ~38.4% off the triple upcharge column. argon_krypton_5050 = 0.0: 90/5 mix free (confirmed). argon_triple = 0.0: argon on a triple free too. December 2026 (Cantor price reports, net per sqft = list x 0.77 x this): i89 3.00 -> 1.75; LoE 180 Neat 4.00 -> 1.54 (same as plain LoE 180), on double and triple glass alike (neat_triple). Cantor prices an order by the rules of its date: orders entered before about 20 May 2025 netted Neat on a triple at 1.99 (neat_triple 0.646104; NEAT/LoE triple 7.80/sqft-tier, price reports of 125400811 and 125400816), orders since at 1.54 (7.35, like LoE/LoE; price report of 125400991, June 2025); laminated, read 2026-12-18 on a WC-175 48x48 in Cantor's test order, where the price report names the pane: clear laminated 6 mm (L30, 'Laminated Clear Glass') 10.00 list -> 3.50 net (laminated); laminated i89 6 mm (L89, 'Laminated I89 Glass') is ONE line at 13.00 list (engine.glass.laminated_i89_sqft), the i89 included, -> 4.50 net (laminated_i89). Cantor's reports of orders 125401073 and 125401117 net L30 at 3.50 too. Earlier (2026-12-18 morning) L30 was kept at 7.70 because Window City's bills add up that way (quote 53652, 2024-12-19, 6,466.40, within 1.4% at 7.70 and 4.7% under at 3.50; BVS0499, 2026-05-15, 14,915.78, within 0.8% and 6.3% under), and L89 at 3.50 plus the i89 (BVS0454, 2025-06-30, within 0.3%); still asked in docs/window-city-questions-to-send.md; tempered 8.00 per pane -> 3.95. 'undiscounted' undoes the 0.77 on charges Window City bills at full list (the thickness charge on glue chip, delta and sandblasted glass).",
   "markup": 0.3,
   "_markup": "Sell = (dealer cost + install) x (1 + markup).",
   "hst": 0.13,
@@ -155,6 +155,15 @@
           "i89_per_panel_over_96": 192.0,
           "triple_upcharge_per_panel": 234.0,
           "laminated_per_panel": 231.0
+        },
+        "over_16ft": {
+          "base_white": [
+            5400,
+            6600,
+            7800,
+            9600
+          ],
+          "loe180_per_panel": 180.0
         }
       },
       "lites": {
@@ -175,7 +184,8 @@
         "8": 650.0
       },
       "_handles_list": "List price per handle set. Classic-10 with no key lock is standard (its dummy set on a 4-panel door is free, 125401186); with a key lock Cantor bills 40 per set, the dummy set included (125401099: OXXO 2 x 40, OX 40). Roto Modern 13in with a key lock is a 380 hardware upcharge (125401025, read 2026-12-17); without a key lock it has not been read.",
-      "_custom_over_96": "A 2-panel door wider than 96in gets a 'continue anyway?' prompt in Cantor, not a refusal; a 101in door (125401173) was built and billed at the over_8ft rates, except i89 at 192 a panel; the same door set to 96in bills i89 at 163 (read 2026-12-17). Up to priced_max_width_2_panel_in it is priced that way with a warning; wider is refused."
+      "_custom_over_96": "A 2-panel door wider than 96in gets a 'continue anyway?' prompt in Cantor, not a refusal; a 101in door (125401173) was built and billed at the over_8ft rates, except i89 at 192 a panel; the same door set to 96in bills i89 at 163 (read 2026-12-17). Up to priced_max_width_2_panel_in it is priced that way with a warning; wider is refused.",
+      "_custom_over_16ft": "A 4-panel door wider than the standard 16' frame (190 3/8in), up to Cantor's 192in maximum, has its own tier: read 2026-12-18 in Cantor's test order at 79 1/2in tall, white, LoE 180, the base is 5400 (16' custom: 4060) and LoE 180 a panel (16': 105) at 190 1/2, 191 and 192in; 189in is still 16' (4060 + 105 x 4). Only the first height band was read: the other three take the 16' step-ups (+1200, +2400, +4200). Colour, i89, triple and laminated past 16' were not read and use the 16' rates, with a warning."
     },
     "custom_paint": {
       "step_sqft": 6.0,
@@ -203,10 +213,11 @@
       ]
     },
     "_custom_paint": "Window City custom paint (any WCP colour), Cantor class 897, normal discount. Exterior (custcolex) and the per-step interior (custcolin) = rate x steps, steps = frame sqft (W x H / 144, before rounding) / 6 rounded up, at least 2 and at most 4 - the book's 0-12 / 12-18 / over-18 sqft bands (p.17). Read in Cantor 2026-12-17 on unsaved TEST rows: casement 60, awning 60 ext / 90 int, fixed 50, single slider and single hung 125, double slider and double hung 150 ext; interior flat 500 on single sliders/hungs and 600 on doubles at every size read. Fixed interior is the book's (100/150/200). Lift-outs (not_read_in_cantor) take the tilt model's rates. A mulled unit is painted section by section (the orders list a paint line per section). Painted brickmould or vinyl jamb (custcolbm): 100 a unit ('per box' in the book, 'per piece' in Cantor). patio_door_exterior: the book's door table (exterior only), at the door's factor; Cantor refused custcolex/custcolbm on WC-500 doors in Dec 2026, so door paint is a book price to confirm.",
-    "_mulled_assembly": "Cantor's '-mulled elements assembled' charge on a large mulled window unit: rate_sqft_list x the unit's frame area (W x H / 144) at FULL list (undiscounted), when that area is over over_sqft. Read in Cantor price reports 2026-12-18: 125401117 item 1 (6 panel 136x120, 113.3 sqft) 340; 125401072 item 7 (6 panel 120x108, 90 sqft) 270. Not charged on 125401117 item 6 (102x120, 85.0 sqft), 125401072 item 10 (140x82, 79.7 sqft, crossed steel) or 125401117 item 5 (102x96, 68 sqft), although every one lists the option. The cut-off lies over 85 and up to 90 sqft; 85 errs on the high side. Bays and bows have their own assembly charge (bay_bow).",
+    "_mulled_assembly": "Cantor's '-mulled elements assembled' charge on a large mulled window unit: rate_sqft_list x the unit's frame area (W x H / 144) at FULL list (undiscounted), when that area is over over_sqft, rounded up to the next round_up_to dollars. Read in Cantor price reports 2026-12-18: 125401117 item 1 (6 panel 136x120, 113.3 sqft) 340; 125401072 item 7 (6 panel 120x108, 90 sqft) 270. Not charged on 125401117 item 6 (102x120, 85.0 sqft), 125401072 item 10 (140x82, 79.7 sqft, crossed steel) or 125401117 item 5 (102x96, 68 sqft), although every one lists the option. Pinned down the same afternoon on a 6-panel f06-01 in Cantor's test order (assembled = Yes): not charged at 120x103 (85.83 sqft), 120x106 (88.33), 140x88 (85.56) or 140x91 1/2 (88.96); charged 270 at 120x107 1/2 (89.58 sqft, 268.75 at 3.00) and 275 at 120x109 (90.83, 272.50). So the cut-off is by area (140x88 has the same W + H as 120x108), between 88.96 and 89.58 sqft, and the charge rounds up to $5 (rounding to the nearest $5 fits these readings too). Bays and bows have their own assembly charge (bay_bow).",
     "mulled_assembly": {
       "rate_sqft_list": 3.0,
-      "over_sqft": 85.0
+      "over_sqft": 89.0,
+      "round_up_to": 5.0
     },
     "large_unit": {
       "threshold_sqft": 35,
@@ -226,6 +237,7 @@
       "neat_sqft": 4.0,
       "loe366_sqft": 6.0,
       "laminated_sqft": 10.0,
+      "laminated_i89_sqft": 13.0,
       "tempered_sqft": 8.0,
       "tempered_laminated_sqft": 16.0,
       "thickness_sqft": 1.5,

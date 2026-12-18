@@ -464,8 +464,29 @@ def test_custom_sliding_doors_past_window_city_limits_are_refused(width, height,
         price_quote({"lines": [_door(width, height, operation=operation)]})
 
 
+@pytest.mark.parametrize(("width", "net"), [
+    (189, 3628.80),      # still a custom 16': 4060 + LoE 105 x 4, at 0.81
+    (190.375, 2332.80),  # the standard 16' door
+    (190.5, 4957.20),    # 1/8" past the standard frame: the over-16' tier, 5400 + LoE 180 x 4
+    (191, 4957.20),
+    (192, 4957.20),
+])
+def test_a_four_panel_door_past_the_16ft_frame_bills_the_over_16ft_tier(width, net) -> None:
+    """Read 2026-12-18 in Cantor's test order: OXXO 79 1/2" tall, white, LoE 180, not assembled."""
+    assert _dealer(_door(width, 79.5, operation="OXXO")) == pytest.approx(net, abs=0.01)
+
+
 def test_a_four_panel_door_past_the_16ft_frame_is_flagged() -> None:
-    """Cantor accepts a 4-panel door up to 192" wide; past 190 3/8 no price has been read."""
+    """Cantor accepts a 4-panel door up to 192" wide; past 190 3/8 only the first height band,
+    white and LoE 180 have been read, so anything else is called out."""
+    def warnings(w, h=79.5, **extra):
+        return [x for x in price_quote({"lines": [_door(w, h, operation="OXXO", **extra)]})["warnings"]
+                if "wider than the standard 16' frame" in x]
+
+    assert warnings(190) == [] and len(warnings(192)) == 1
+    assert "Not yet read" not in warnings(192)[0]
+    assert "over 84\" tall, the colour, i89" in warnings(192, 100, ext="black",
+                                                         glazing={**LOE, "i89": True})[0]
     flagged = lambda w: any("wider than the standard 16' frame" in x  # noqa: E731
                             for x in price_quote({"lines": [_door(w, 100, operation="OXXO")]})["warnings"])
     assert flagged(192) and not flagged(190)
@@ -837,6 +858,13 @@ def _six_panel(width, height) -> dict:
     (102, 120, None),    # 125401117 item 6, 85.0 sqft: listed, not charged
     (140, 82, None),     # 125401072 item 10, 79.7 sqft
     (102, 96, None),     # 125401117 item 5, 68 sqft
+    # Cantor's test order, 2026-12-18, a 6-panel f06-01 assembled:
+    (120, 103, None),    # 85.83 sqft
+    (120, 106, None),    # 88.33 sqft
+    (140, 88, None),     # 85.56 sqft: same W + H as 120x108, so the cut-off is by area
+    (140, 91.5, None),   # 88.96 sqft
+    (120, 107.5, 270.0),  # 89.58 sqft: 268.75 rounded up to the next $5
+    (120, 109, 275.0),   # 90.83 sqft: 272.50 rounded up
 ])
 def test_mulled_elements_assembled_is_charged_on_large_units(width, height, charge) -> None:
     comps = price_quote({"lines": [_six_panel(width, height)]})["lines"][0]["components"]
@@ -853,7 +881,7 @@ def test_mulled_elements_assembled_is_not_charged_on_a_single_frame_or_a_bay() -
     labels = [c["label"] for c in price_quote({"lines": [single]})["lines"][0]["components"]]
     assert not any("Mulled elements assembled" in label for label in labels)
     cfg = load_config()
-    assert cfg["engine"]["mulled_assembly"] == {"rate_sqft_list": 3.0, "over_sqft": 85.0}
+    assert cfg["engine"]["mulled_assembly"] == {"rate_sqft_list": 3.0, "over_sqft": 89.0, "round_up_to": 5.0}
 
 
 TRANSOM_GLASS = {"loe180": True, "i89": True, "gas": "argon"}
@@ -876,3 +904,13 @@ def test_transoms_mulled_over_a_door_match_cantor() -> None:
     charges = {c["label"]: c["list"] for c in quote["lines"][0]["components"]}
     assert charges["Steel mullion between door and transoms 12.33 lf"] == 370.0
     assert charges['4.5" primed wood jamb 33.00 lf @ 5.00'] == 165.0
+
+
+@pytest.mark.parametrize(("glazing", "net"), [
+    (LOE, 284.59),                                        # no laminated pane: list 369.60
+    ({**LOE, "laminated": True}, 340.59),                 # 6L30 "Laminated Clear Glass": 160 list, 56.00 net
+    ({**LOE, "laminated": True, "i89": True}, 356.60),    # 6L89 "Laminated I89 Glass": one line, 208 list, 72.01 net
+])
+def test_laminated_inside_panes_match_cantor(glazing, net) -> None:
+    """A WC-175 48x48 in white, LoE 180 and argon, read 2026-12-18 in Cantor's test order."""
+    assert _dealer(_unit("fixed", 48, 48, glazing=glazing)) == pytest.approx(net, abs=0.015)
