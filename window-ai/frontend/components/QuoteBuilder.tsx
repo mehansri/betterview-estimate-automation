@@ -9,6 +9,7 @@ import {
   fetchTemplates,
   HousePackage,
   MAX_PRICE_INCREASE_PERCENT,
+  NrcanListing,
   SavedTemplate,
   CustomerEstimate,
   CustomerEstimateDraft,
@@ -900,6 +901,20 @@ function starLabel(star: string | null | undefined) {
   return star === "most_efficient" ? " · ENERGY STAR Most Efficient" : star === "qualified" ? " · ENERGY STAR" : "";
 }
 
+/** " · NRCan ✓" linking the listing that certifies a rating, or a warning when NRCan lists none. */
+function NrcanLink({ listing }: { listing?: NrcanListing | null }) {
+  if (!listing) return <span className="text-amber-700"> · not on NRCan&apos;s ENERGY STAR list</span>;
+  const until = listing.status === "listed" ? "" : listing.status === "expiring" ? ` (listing ends ${listing.listed_until})` : ` (listing ended ${listing.listed_until})`;
+  return (
+    <>
+      {" · "}
+      <a href={listing.url} target="_blank" rel="noreferrer" className={listing.status === "listed" ? "text-emerald-700 underline" : "text-amber-700 underline"}
+        title={`${listing.model} · ${listing.ref} · listed until ${listing.listed_until}`}>NRCan {listing.status === "delisted" ? "✗" : "✓"}</a>
+      {until}
+    </>
+  );
+}
+
 function LineEnergy({ line }: { line: DeterministicQuoteResponse["lines"][number] }) {
   const rows = line.unit
     ? line.unit.sections.map((section) => ({ key: String(section.index), label: `S${section.index} ${section.label} ${section.style}`, energy: section.energy }))
@@ -913,7 +928,10 @@ function LineEnergy({ line }: { line: DeterministicQuoteResponse["lines"][number
       {rows.map((row) => (
         <div key={row.key} className="flex justify-between gap-3">
           <span>{row.label}</span>
-          <span>{row.energy ? `ER ${row.energy.er} · U ${row.energy.u_ip} (${row.energy.u_si} W/m²K)${starLabel(row.energy.energy_star)}` : "Rating not on file"}</span>
+          <span>
+            {row.energy ? `ER ${row.energy.er} · U ${row.energy.u_ip} (${row.energy.u_si} W/m²K)${starLabel(row.energy.energy_star)}` : "Rating not on file"}
+            {row.energy ? <NrcanLink listing={row.energy.nrcan} /> : null}
+          </span>
         </div>
       ))}
     </div>

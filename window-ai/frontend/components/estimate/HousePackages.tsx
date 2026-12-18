@@ -5,6 +5,28 @@ import type { HousePackage } from "@/lib/api";
 import { packageEnergyLine } from "@/lib/housePackages";
 import { InternalOnly } from "@/lib/viewMode";
 
+/** The Natural Resources Canada listing behind each style's rating, linked, for the rep. */
+function PackageNrcan({ pkg }: { pkg: HousePackage }) {
+  const rows = Object.entries(pkg.energy).filter(([, rating]) => rating);
+  if (!rows.length) return null;
+  return (
+    <p className="mt-1 text-[11px] text-slate-500" data-testid="package-nrcan">
+      NRCan:{" "}
+      {rows.map(([op, rating], index) => (
+        <span key={op}>
+          {index ? " · " : ""}
+          {op}{" "}
+          {rating?.nrcan ? (
+            <a href={rating.nrcan.url} target="_blank" rel="noreferrer" className="underline" title={`${rating.nrcan.model} · listed until ${rating.nrcan.listed_until}`}>{rating.nrcan.ref}</a>
+          ) : (
+            <span className="text-amber-700">not listed</span>
+          )}
+        </span>
+      ))}
+    </p>
+  );
+}
+
 /**
  * Better View's house packages: Heritage Maximum triple, Classic triple and
  * Classic double + i89, each with its ENERGY STAR ratings and the reasons it is
@@ -64,6 +86,9 @@ export default function HousePackages({
                       <p className="mt-2 text-[11px] text-slate-500">{pkg.cost_note}</p>
                     </InternalOnly>
                   ) : null}
+                  <InternalOnly>
+                    <PackageNrcan pkg={pkg} />
+                  </InternalOnly>
                   <div className="mt-auto flex flex-wrap gap-2 pt-3">
                     <button type="button" className="min-h-[2.25rem] rounded-lg bg-brand-600 px-3 text-xs font-semibold text-white hover:bg-brand-700" onClick={() => onUse(pkg)}>
                       Use on this line

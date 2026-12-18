@@ -179,7 +179,39 @@ def energy(line: dict) -> dict | None:
     stars = {r.get("energy_star") for r in ratings}
     star = "most_efficient" if stars == {"most_efficient"} else "qualified" if None not in stars else None
     return {"energy_star": star, "er_min": min(r["er"] for r in ratings), "er_max": max(r["er"] for r in ratings),
-            "u_ip_max": max(r["u_ip"] for r in ratings), "summary": energy_summary(ratings)}
+            "u_ip_max": max(r["u_ip"] for r in ratings), "summary": energy_summary(ratings),
+            "nrcan": nrcan_check(ratings)}
+
+
+def nrcan_check(ratings: list[dict]) -> dict:
+    """Whether Natural Resources Canada lists every part of a line, for the rep.
+
+    One listing per distinct model; "listed_until" is the earliest end date,
+    and "note" says what to tell or check before promising ENERGY STAR.
+    """
+    found = [r["nrcan"] for r in ratings if r.get("nrcan")]
+    listings = list({c["ref"]: c for c in found}.values())
+    statuses = {c["status"] for c in found}
+    confirmed = len(found) == len(ratings) and "delisted" not in statuses
+    until = min((c["listed_until"] for c in found), default=None)
+    if not found:
+        note = ("Not on Natural Resources Canada's ENERGY STAR list for Window City: "
+                "don't promise ENERGY STAR for this glass.")
+    elif not confirmed and "delisted" in statuses:
+        note = f"Natural Resources Canada's listing ended {until}: don't promise ENERGY STAR until it is renewed."
+    elif not confirmed:
+        note = ("Only part of this window is on Natural Resources Canada's ENERGY STAR list: "
+                "don't promise ENERGY STAR for the whole window.")
+    elif "expiring" in statuses:
+        note = (f"Confirmed on Natural Resources Canada's ENERGY STAR list, but the listing ends {until}: "
+                "check it has been renewed before the install.")
+    else:
+        note = f"Confirmed on Natural Resources Canada's ENERGY STAR list, listed until {until}."
+    return {"confirmed": confirmed, "status": "delisted" if "delisted" in statuses
+            else "expiring" if "expiring" in statuses else "listed" if confirmed else "not_listed",
+            "listed_until": until, "checked": found[0]["checked"] if found else None,
+            "listings": [{"ref": c["ref"], "model": c["model"], "url": c["url"]} for c in listings],
+            "note": note}
 
 
 def _sections_fit(line: dict) -> dict:
@@ -284,4 +316,4 @@ def line_insights(line: dict, cfg: dict | None = None) -> dict[str, Any]:
     }
 
 
-__all__ = ["line_insights", "price_breaks", "glass_options", "colour_options", "energy", "layout"]
+__all__ = ["line_insights", "price_breaks", "glass_options", "colour_options", "energy", "nrcan_check", "layout"]

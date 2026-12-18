@@ -1,10 +1,16 @@
 {
-  "source": "Keystone certification lines printed per item on Window City orders: 'Common Configs' 125401186 (2026-09-28) for the first rows, then every Better View order PDF on file (mined 2026-12-17; 'items'/'orders' count the evidence). Neat (LoE 180+) rates the same as LoE 180. 'with_grilles' is the rating Window City prints when the window has grilles; er null there means it prints no rating at all.",
+  "source": "Keystone certification lines printed per item on Window City orders: 'Common Configs' 125401186 (2026-09-28) for the first rows, then every Better View order PDF on file (mined 2026-12-17; 'items'/'orders' count the evidence). Neat (LoE 180+) rates the same as LoE 180. 'with_grilles' is the rating Window City prints when the window has grilles; er null there means it prints no rating at all. Natural Resources Canada's listings (energy_nrcan.json) are the official certification: catalog.energy_rating takes the ER, U-factor and ENERGY STAR level from them, and tests/test_energy_nrcan.py keeps these rows equal to them. Where Window City prints a different figure, 'window_city_prints' keeps it.",
   "packages": {
     "double_loe180_argon": "Double pane, LoE 180 exterior pane, 92% argon, 4SG black spacer",
     "double_loe180_i89_argon": "Double pane, LoE 180 exterior pane + i89 interior coating, 92% argon",
     "triple_2loe180_argon": "Triple pane, LoE 180 interior + exterior panes, 92% argon",
-    "triple_2loe180_90_5": "Triple pane, LoE 180 interior + exterior panes, 90% argon / 5% krypton"
+    "triple_2loe180_90_5": "Triple pane, LoE 180 interior + exterior panes, 90% argon / 5% krypton",
+    "double_loe180_i89_90_5": "Double pane, LoE 180 exterior pane + i89 interior coating, 90% argon / 5% krypton",
+    "double_loe180_lami_i89_90_5": "Double pane, LoE 180 exterior pane, laminated interior pane with i89, 90% argon / 5% krypton",
+    "double_loe272_lami_i89_90_5": "Double pane, LoE 272 exterior pane, laminated interior pane with i89, 90% argon / 5% krypton",
+    "triple_2loe272_90_5": "Triple pane, LoE 272 interior + exterior panes, 90% argon / 5% krypton",
+    "triple_2loe366_90_5": "Triple pane, LoE 366 interior + exterior panes, 90% argon / 5% krypton",
+    "triple_loe180_clear_i89_argon": "Triple pane, LoE 180 exterior pane, clear centre pane, i89 interior coating, argon"
   },
   "ratings": [
     {"style": "HC-101", "package": "double_loe180_argon", "er": 32, "u_si": 1.49, "u_ip": 0.26, "energy_star": null, "source": "Cantor Summary kysmsg, unsaved TEST row 30x60, 2026-12-17"},
@@ -20,9 +26,9 @@
     {"style": "HC-451", "package": "double_loe180_argon", "er": 41, "u_si": 1.51, "u_ip": 0.27, "energy_star": "most_efficient", "items": 14, "orders": 6},
     {"style": "HC-451", "package": "double_loe180_i89_argon", "er": 46, "u_si": 1.23, "u_ip": 0.22, "energy_star": "most_efficient", "with_grilles": {"er": 42, "u_si": 1.23, "u_ip": 0.22, "energy_star": "most_efficient"}, "items": 7, "orders": 4},
     {"style": "HC-451", "package": "triple_2loe180_argon", "er": 46, "u_si": 1.08, "u_ip": 0.19, "energy_star": "most_efficient", "with_grilles": {"er": 42, "u_si": 1.12, "u_ip": 0.2, "energy_star": "most_efficient"}, "items": 116, "orders": 30},
-    {"style": "HC-476", "package": "double_loe180_argon", "er": 40, "u_si": 1.47, "u_ip": 0.26, "energy_star": "most_efficient", "items": 68, "orders": 10},
+    {"style": "HC-476", "package": "double_loe180_argon", "er": 39, "u_si": 1.47, "u_ip": 0.26, "energy_star": "qualified", "window_city_prints": {"er": 40, "energy_star": "most_efficient"}, "items": 68, "orders": 10},
     {"style": "HC-476", "package": "double_loe180_i89_argon", "er": 44, "u_si": 1.21, "u_ip": 0.21, "energy_star": "most_efficient", "with_grilles": {"er": 41, "u_si": 1.21, "u_ip": 0.21, "energy_star": "most_efficient"}, "items": 136, "orders": 21},
-    {"style": "HC-476", "package": "triple_2loe180_argon", "er": 44, "u_si": 1.07, "u_ip": 0.19, "energy_star": "most_efficient", "with_grilles": {"er": 41, "u_si": 1.11, "u_ip": 0.2, "energy_star": "most_efficient"}, "items": 32, "orders": 6},
+    {"style": "HC-476", "package": "triple_2loe180_argon", "er": 44, "u_si": 1.07, "u_ip": 0.19, "energy_star": "most_efficient", "with_grilles": {"er": 40, "u_si": 1.11, "u_ip": 0.2, "energy_star": "most_efficient", "window_city_prints": {"er": 41}}, "items": 32, "orders": 6},
     {"style": "HC-476", "package": "triple_2loe180_90_5", "er": 48, "u_si": 0.84, "u_ip": 0.15, "energy_star": "most_efficient", "with_grilles": {"er": 46, "u_si": 0.84, "u_ip": 0.15, "energy_star": "most_efficient"}, "items": 1033, "orders": 83},
     {"style": "WC-100", "package": "double_loe180_argon", "er": 33, "u_si": 1.46, "u_ip": 0.26, "energy_star": null, "pg_class": "R-PG65", "size_tested": "30\" x 72\"", "with_grilles": {"er": 33, "u_si": 1.46, "u_ip": 0.26, "energy_star": null}},
     {"style": "WC-100", "package": "double_loe180_i89_argon", "er": 36, "u_si": 1.27, "u_ip": 0.22, "energy_star": "qualified", "with_grilles": {"er": null, "u_si": 1.27, "u_ip": 0.22, "energy_star": null}, "items": 608, "orders": 80},

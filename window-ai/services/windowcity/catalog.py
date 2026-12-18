@@ -351,48 +351,72 @@ def inches(s: str) -> float:
 
 
 # ------------------------------------------------------------------- energy
+_ENERGY_COATINGS = {"loe180": "loe180", "neat": "loe180", "loe272": "loe272", "loe366": "loe366"}
+_ENERGY_GASES = {"argon": "argon", "90/5": "90_5", "50/50": "90_5", "argon_krypton_5050": "90_5"}
+
+
 def energy_package(glazing: dict | None) -> str | None:
-    """The rated glass package a glazing selection matches, if any."""
+    """The glass package a glazing selection is rated as (data/energy.json, NRCan's listings), if any.
+
+    Named like the packages: "double_loe180_i89_argon", "triple_2loe180_90_5".
+    Neat (LoE 180+) rates the same as LoE 180. Cantor bills a triple with an
+    i89 inside pane with LoE on the outside pane only, so it is the clear-centre
+    triple NRCan lists for the Heritage fixed windows. A clear laminated pane
+    (L30), a triple with a laminated pane, tints and blinds have no listing.
+    """
     gl = glazing or {}
-    if (not gl.get("loe180") or gl.get("tri_pane_lami") or gl.get("frost_tint")
-            or gl.get("laminated") or gl.get("blinds")):
-        return None  # laminated and blinds are not among the rated packages
-    # Neat (LoE 180+) prints the same Keystone rating as plain LoE 180.
-    if str(gl.get("coating") or "loe180").lower() not in ("loe180", "neat"):
+    if not gl.get("loe180") or gl.get("tri_pane_lami") or gl.get("frost_tint") or gl.get("blinds"):
         return None
-    gas = str(gl.get("gas") or "").lower()
+    coat = _ENERGY_COATINGS.get(str(gl.get("coating") or "loe180").lower())
+    gas = _ENERGY_GASES.get(str(gl.get("gas") or "").lower())
+    if coat is None or gas is None:
+        return None
+    i89, laminated = bool(gl.get("i89")), bool(gl.get("laminated"))
     if gl.get("triple"):
-        if gl.get("i89"):
-            return None  # a triple with i89 is not among the rated packages
-        if gas == "argon":
-            return "triple_2loe180_argon"
-        if gas in ("90/5", "50/50", "argon_krypton_5050"):
-            return "triple_2loe180_90_5"
-        return None
-    if gas != "argon":
-        return None
-    return "double_loe180_i89_argon" if gl.get("i89") else "double_loe180_argon"
+        if laminated:
+            return None
+        return f"triple_{coat}_clear_i89_{gas}" if i89 else f"triple_2{coat}_{gas}"
+    if laminated:
+        return f"double_{coat}_lami_i89_{gas}" if i89 else None
+    return f"double_{coat}_i89_{gas}" if i89 else f"double_{coat}_{gas}"
 
 
 def energy_rating(style_code: str, glazing: dict | None, grilles: object = None) -> dict | None:
     """Certified ER / U-factor for a style + glass package, or None if not on file.
 
-    Grilles lower the rating 2-4 ER points; where the orders show what Window
-    City prints with grilles, that rating is used. A Classic casement or awning
-    in double + i89 with grilles prints no rating at all, so it has none here.
+    The figures are Natural Resources Canada's listing for that model
+    (data/energy_nrcan.json), and only a listing still current makes it
+    ENERGY STAR; "nrcan" carries the reference and link for the rep. Without
+    a listing, the Keystone line Window City prints on its orders
+    (data/energy.json) still gives the ER and U-factor, but not ENERGY STAR.
+    Grilles take 2-4 ER points off and are listed separately: a window with
+    grilles uses the grilles listing, and has no rating when there is none.
     """
+    from services.windowcity import nrcan
+
     package = energy_package(glazing)
     if package is None:
         return None
     energy = load("energy")
-    for row in energy["ratings"]:
-        if row["style"] == style_code and row["package"] == package:
-            rating = {k: v for k, v in row.items()
-                      if k not in ("with_grilles", "items", "orders", "source")}
-            with_grilles = row.get("with_grilles")
-            if grilles and with_grilles:
-                if with_grilles.get("er") is None:
-                    return None
-                rating.update(with_grilles, grilles=True)
-            return {**rating, "package_label": energy["packages"][package]}
-    return None
+    labels = energy["packages"]
+    row = next((r for r in energy["ratings"] if r["style"] == style_code and r["package"] == package), None)
+    listed = nrcan.listing(style_code, package, bool(grilles))
+    if listed is not None:
+        confirmed = nrcan.confirmation(listed)
+        rating = {"style": style_code, "package": package, "er": listed["er"], "u_si": listed["u_si"],
+                  "u_ip": nrcan.u_ip(listed["u_si"]),
+                  "energy_star": None if confirmed["status"] == "delisted" else confirmed["energy_star"],
+                  **{k: row[k] for k in ("pg_class", "size_tested") if row and k in row},
+                  **({"grilles": True} if grilles else {}), "nrcan": confirmed}
+        return {**rating, "package_label": labels.get(package, package)}
+    if row is None:
+        return None
+    rating = {k: v for k, v in row.items()
+              if k not in ("with_grilles", "items", "orders", "source", "window_city_prints")}
+    if grilles:
+        with_grilles = row.get("with_grilles")
+        if not with_grilles or with_grilles.get("er") is None:
+            return None
+        rating.update({k: v for k, v in with_grilles.items() if k != "window_city_prints"}, grilles=True)
+    rating.update(energy_star=None, nrcan=None)
+    return {**rating, "package_label": labels.get(package, package)}
