@@ -40,6 +40,9 @@ Spec shape (JSON):
     # "mulled_frame": {"width": 110, "height": 95.5} on a door mulled beside a
     # patio_lite sidelite line: steel mullion, and trim round the whole frame
     {"type": "patio_lite", "kind": "sidelite", "width": 42, "height": 79.5, ...},
+    # "mulled_frame": {"width": 147.5, "height": 48.5, "steel": true} on the first
+    # of several transoms mulled together over a door: the unit's steel mullion
+    # and the trim round the whole frame, once
     {"type": "patio_swing", "kind": "single", "width": 34, "height": 82, ...},
     {"type": "bay_bow", "style": "bay", "series": "classic", "width": 94, "height": 60,
      "layout": {...},                            # one section per lite, side by side
@@ -293,7 +296,8 @@ def price_window(line: dict, cfg: dict, warnings: list[str],
     # accessory footage to the BM outer loop. A section of a mulled unit is
     # billed at its share of the assembly's outer size (``billed_outer``, see
     # _section_outer) while the trim wraps the assembly once.
-    own_bm = _brickmould_width(line.get("accessories") or [])
+    own_bm = _brickmould_width(line.get("accessories") or [],
+                               single=not in_combination and billed_outer is None)
     # Older saved combinations kept the brickmould on each lite; those lites
     # still grow, and footage stays per lite as before.
     bm_width = 0.0 if in_combination else own_bm
@@ -509,18 +513,27 @@ def _shaped_trim(line: dict) -> list[Component]:
 
 
 # The 1" profiles measure a little under an inch, which decides the even inch
-# a size rounds up to when the order gives a whole-inch outer size.
+# a size rounds up to when the order gives a whole-inch outer size. The classic
+# EP326 adds 0.9988" a side round a mulled assembly but 0.9563" round a single
+# frame: the orders print "Total outer dimension 60 x 40" over a 58.0874 x
+# 38.0874 single frame and "61 x 40" over a 59.0024 x 38.0024 mulled one (511
+# single and 525 mulled frames in 2023-2026 orders; Cantor 125401122 item 5 is
+# billed on 60 x 40). The heritage EP328 is 0.9421" on both.
 BRICKMOULD_WIDTHS = {'1" brickmould (classic)': 0.9988, '1" brickmould (heritage)': 0.9421}
+SINGLE_FRAME_BRICKMOULD_WIDTHS = {'1" brickmould (classic)': 0.9563, '1" brickmould (heritage)': 0.9421}
 
 
-def _brickmould_width(accessories: list[dict]) -> float:
+def _brickmould_width(accessories: list[dict], single: bool = False) -> float:
+    """How far the brickmould grows the frame on each side; ``single`` for a
+    window in its own frame (not a section or the whole of a mulled unit)."""
     for acc in accessories:
         if acc["kind"] == "brickmould":
             if acc.get("width_in") is not None:  # EP326-0 sits inside the frame size
                 return float(acc["width_in"])
             name = catalog.accessory_row(acc)["name"]
-            if name.lower() in BRICKMOULD_WIDTHS:
-                return BRICKMOULD_WIDTHS[name.lower()]
+            widths = SINGLE_FRAME_BRICKMOULD_WIDTHS if single else BRICKMOULD_WIDTHS
+            if name.lower() in widths:
+                return widths[name.lower()]
             m = re.match(r"([\d/ .]+)\"", name)
             return catalog.inches(m.group(1) + '"') if m else 1.0
     return 0.0
@@ -767,6 +780,20 @@ def _mullion_components(steel: list, cross: bool, heritage: bool, cfg: dict,
     return comps
 
 
+def _mulled_assembly(w: float, h: float, cfg: dict) -> list[Component]:
+    """Cantor's 'mulled elements assembled' on a large mulled window unit: a
+    per-sqft charge at full list over a size (config engine.mulled_assembly)."""
+    mcfg = cfg["engine"].get("mulled_assembly")
+    if not mcfg:
+        return []
+    area = w * h / 144.0
+    if area <= mcfg["over_sqft"] + 1e-9:
+        return []
+    rate = mcfg["rate_sqft_list"]
+    return [Component(f"Mulled elements assembled, large unit {area:.1f} sqft @ {rate:.2f} (full list)",
+                      rate * area, "undiscounted")]
+
+
 def _assembly_accessories(line: dict, fallback_colour: str, w: float, h: float,
                           cfg: dict) -> list[Component]:
     accessories = line.get("accessories") or []
@@ -841,6 +868,7 @@ def price_combination(line: dict, cfg: dict, warnings: list[str]) -> list[Compon
     heritage = any(_is_heritage_frame(_merged(line.get("defaults", {}), l).get("style")) for l in line["lites"])
     comps += _mullion_components(steel, cross, heritage, cfg, warnings)
     first_colour = line["lites"][0].get("colour_ext") if line["lites"] else ""
+    comps += _mulled_assembly(total_w, total_h, cfg)
     comps += _assembly_accessories(line, first_colour, total_w, total_h, cfg)
     comps += _painted_brickmould(line, f"Combination {total_w:g}x{total_h:g}", cfg, warnings)
     comps.insert(0, Component(
@@ -944,6 +972,7 @@ def price_unit(line: dict, cfg: dict, warnings: list[str]) -> list[Component]:
         warnings.extend(_prefixed(f"Section {section.index} ({name}): ", m) for m in sec_warnings)
     heritage = any(_is_heritage_frame(l["style"]) for l in section_lines)
     comps += _mullion_components(steel, cross, heritage, cfg, warnings)
+    comps += _mulled_assembly(resolved.width, resolved.height, cfg)
     comps += _assembly_accessories(line, "", resolved.width, resolved.height, cfg)
     comps += _shaped_trim(line)
     comps += _painted_brickmould(line, f"Unit {resolved.width:g}x{resolved.height:g}", cfg, warnings)
@@ -1170,8 +1199,22 @@ def price_patio_lite(line: dict, cfg: dict, warnings: list[str]) -> list[Compone
     ccfg = cfg["engine"]["colour"]
     pct = ccfg["in_out_pct"] if black_in_out else ccfg["exterior_pct"] if colour else 0
     bm = _door_brickmould_width(line.get("accessories") or [])
-    return (_patio_lite_components(kind, w, h, bm, line.get("glazing") or {}, pct, cfg, warnings)
-            + _patio_accessories(line, w, h, bool(colour), cfg, all_round=True))
+    comps = _patio_lite_components(kind, w, h, bm, line.get("glazing") or {}, pct, cfg, warnings)
+    mulled = line.get("mulled_frame")
+    if mulled:
+        # Lites mulled side by side beside or over a door ordered as its own line
+        # (Cantor "2 Panel" of WC-551s, 125401117 item 19): this line carries the
+        # unit's charges once - the steel mullion between the door and the frame,
+        # rounded up to an even inch (147.5" wide -> 148 -> 370 list), and the trim
+        # round the whole frame (4 1/2" jamb 33 lf on 147.5 x 48.5). Sidelites take
+        # the mullion on the height, as a door's mulled sidelite does (unchecked).
+        mw, mh = float(mulled["width"]), float(mulled["height"])
+        if mulled.get("steel", True):
+            lf = billed_inches(mw if kind == "transom" else mh, cfg) / 12.0
+            comps.append(Component(f"Steel mullion between door and {kind}s {lf:.2f} lf",
+                                   lf * cfg["engine"]["patio"]["transom_mullion_lf"]))
+        return comps + _patio_accessories(line, mw, mh, bool(colour), cfg, all_round=True)
+    return comps + _patio_accessories(line, w, h, bool(colour), cfg, all_round=True)
 
 
 def _patio_glass(gl: dict, r: dict, custom: bool, pcfg: dict, warnings: list[str],

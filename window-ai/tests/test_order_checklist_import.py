@@ -467,3 +467,175 @@ def test_a_door_mulled_to_a_sidelite_prices_like_cantor() -> None:
         ("patio_lite", 37.8588, 6)
     priced = price_quote({"lines": [door["spec"], lite["spec"]]})
     assert priced["totals"]["dealer_cost"] == pytest.approx(3645.52, abs=0.05)
+
+
+# Eight-order pass, 2026-12-18: orders 125401117 and 125401030, checked in Cantor.
+
+TRIPLE_GLASS = """1 3/16" Low E180 3 mm / Low E 180 3 mm
+-Low E 180 Glass exterior pane, LOE
+-Glazing Option : Triple pane
+-Low E 180 Glass interior pane LOE
+-4SG Black Spacer spacer
+-Gas Option - 90% Argon / 5% Krypton Gas filled GAS3
+"""
+
+
+def _grid_section(number: str, width: str, height: str, op: str) -> str:
+    config, code, hinge = {
+        "fixed": ("F1 - Fixed SINGLE FRAME p", "WC-175", "fixed fixed"),
+        "right": ("C1-Casement (right) SINGLE FRAME cr", "WC-100", "right hinge cmr"),
+        "left": ("C1- Casement (left) SINGLE FRAME cl", "WC-100", "left hinge cml"),
+    }[op]
+    return (f"{number} 1 W7\n{config}\n3.25\" Frame - Classic Collection {code}\n"
+            f"Frame Size W: {width} x H: {height} inch\nColor: outside: Jet Black / inside: White jw\n"
+            f"{hinge}\n{TRIPLE_GLASS}")
+
+
+# Cantor numbers a 3x3 down its division tree: the top row, then column by column.
+NINE_PANEL = """7 1 W7
+9 Panel 3x3 f09-01
+mulled units 3 1/4" frame
+Frame Size W: 102.0000 x H: 96.0000 inch
+Div.horizont.34.0000:34.0000:34.0000 inch;
+Div.vertical24.0000:48.0000:24.0000 inch
+Color: outside: Jet Black / inside: White jw
+-wood jamb 5.50'' , color: PrimedWood, 33.00 ft. _wjamb
+> wood jamb extension , 5.5000'' wjamb4
+-mulled elements assembled assembled
+""" + "".join(_grid_section(f"7.{n}", w, h, op) for n, w, h, op in (
+    (1, "33.9750", "23.9750", "fixed"), (2, "33.9500", "23.9750", "fixed"), (3, "33.9750", "23.9750", "fixed"),
+    (4, "33.9750", "47.9500", "right"), (5, "33.9750", "23.9750", "fixed"),
+    (6, "33.9500", "47.9500", "fixed"), (7, "33.9500", "23.9750", "fixed"),
+    (8, "33.9750", "47.9500", "left"), (9, "33.9750", "23.9750", "fixed")))
+
+
+def test_a_three_by_three_places_its_sections_by_size() -> None:
+    """125401117 item 5: 7.4 is the middle-left casement and 7.5 the bottom-left
+    fixed. Read row by row, a casement landed in a 24in cell (+31.00).
+    Cantor 2,294.15: 185.78 x3 / 360.93, 305.15, 360.93 / 185.78 x3 + jamb 152.46."""
+    result = lines_from_text(SYNTHETIC_HEAD + NINE_PANEL)
+    assert result["warnings"] == []
+    tree = _by_tag(result, "7")["spec"]["layout"]
+    assert tree["sizes"] == [24, 48, "*"]
+    ops = [[(leaf["op"], leaf.get("hinge")) for leaf in row["children"]] for row in tree["children"]]
+    assert ops == [[("fixed", None)] * 3,
+                   [("casement", "right"), ("fixed", None), ("casement", "left")],
+                   [("fixed", None)] * 3]
+    spec = _by_tag(result, "7")["spec"]
+    assert price_quote({"lines": [spec]})["totals"]["dealer_cost"] == pytest.approx(2294.15, abs=0.01)
+
+
+def _transom_section(number: str) -> str:
+    return f"""{number} 1 Patio
+Fixed Transom (WC-551) O5T
+5.75" Frame - WC-551
+Frame Size W: 73.7250 x H: 48.5000 inch
+Color: outside: Jet Black / inside: White jw
+1" Low E 180 3 mm / I89 3 mm
+fixed fixed
+-color upcharge syscol
+-Low E 180 Glass exterior pane, LOE
+-Glazing Option : Double Pane
+-I89 Glass interior pane I89
+-Gas Option - 92% Argon Gas filled GAS
+"""
+
+
+MULLED_TRANSOMS = """8 2 Patio
+2 Panel MULLED f02-01
+mulled units 5 3/4" frame
+Frame Size W: 147.5000 x H: 48.5000 inch
+Division 73.7500:73.7500 inch
+Color: outside: Jet Black / inside: White jw
+Horizontal PVC Mullion with Steel Reinforcement , 1'' , Hreinf1
+EP555, 1 piece(s)
+-wood jamb 4.50'' , color: PrimedWood, 20.67 ft. _wjamb
+> wood jamb extension , 4.5000'' wjamb4
+-mulled elements assembled mac
+""" + _transom_section("8.1") + _transom_section("8.2")
+
+
+def test_transoms_mulled_together_are_patio_lites_with_the_units_charges() -> None:
+    """125401117 item 19 (x2) over a door ordered as its own item: was a classic
+    fixed unit at 1,250.31; Cantor 2 x 726.61 + 370 mullion + 165 jamb at 0.77."""
+    result = lines_from_text(SYNTHETIC_HEAD + MULLED_TRANSOMS)
+    assert result["warnings"] == []
+    first, second = result["windows"]
+    assert [line["details"]["tag"] for line in result["windows"]] == ["8.1", "8.2"]
+    assert all(line["spec"]["type"] == "patio_lite" and line["spec"]["kind"] == "transom"
+               and line["spec"]["qty"] == 2 for line in result["windows"])
+    assert first["spec"]["mulled_frame"] == {"width": 147.5, "height": 48.5, "steel": True}
+    assert [a["kind"] for a in first["spec"]["accessories"]] == ["wood_jamb"]
+    assert "mulled_frame" not in second["spec"] and second["spec"]["accessories"] == []
+    priced = price_quote({"lines": [first["spec"], second["spec"]]})
+    assert priced["totals"]["dealer_cost"] == pytest.approx(2 * 1865.17, abs=0.02)
+
+
+def _door_under_transom(head: str, frame_h: str, division: str, transom_h: str) -> str:
+    return f"""9 1 Back
+Fix over Patio Door 5ft (OX) F/OX5
+mulled units 5 3/4" frame
+Frame Size W: 59.6250 x H: {frame_h} inch
+Division {division} inch
+Color: outside: White / inside: White ww
+{head}-wood jamb 4.50'' , color: PrimedWood, 20.33 ft. _wjamb
+> wood jamb extension , 4.5000'' wjamb4
+-mulled elements assembled mac
+9.1 1 Back
+Fixed Transom (WC-551) O5T
+5.75" Frame - WC-551
+Frame Size W: 59.6250 x H: {transom_h} inch
+Color: outside: White / inside: White ww
+1" Clear 3 mm / Low E 180 3 mm
+fixed fixed
+-Low E 180 Glass interior pane LOE
+-Gas Option - 92% Argon Gas filled GAS
+9.2 1 Back
+Patio Door 5 ft OX5
+5.75" Frame - Sliding Collection WC-500
+Frame Size W: 59.6250 x H: 79.5000 inch
+Division 29.8125:29.8125 inch
+Color: outside: White / inside: White ww
+13/16" Clear 3 mm / Low E 180 3 mm
+Field 1: Padio fix pfix
+Field 2: Slide left side pr1
+-patio hardware upcharge phardware
+Twin Point CLASSIC-10" with No Key Lock white
+-kick lock - white klock
+-assembled --1 ac
+- GAS Option - 92% Argon Gas filled GAS
+-Clear glass -, Tempered exterior pane, CLR
+-Glazing Option : Double Pane
+-Low E 180 glass -, Tempered interior pane LOE
+"""
+
+
+NO_STEEL = "RESTRICTION 250916 Warning!\nRe-inforcement is required , 2\n"
+STEEL = "Horizontal PVC Mullion with Steel Reinforcement , 1'' , Hreinf1\nEP555, 1 piece(s)\n"
+
+
+@pytest.mark.parametrize(("head", "frame_h", "division", "transom_h", "transom", "net"), [
+    # 125401030 item 23: no steel on the order (Cantor warns it is required), a
+    # coupler joint, Division 12.475:79.525. Read as is the door came out 79.0
+    # custom (+486). Cantor 1,243.30 + the steel mullion the estimator keeps.
+    (NO_STEEL, "92.0000", "12.4750:79.5250", "12.4500", 11.9838, 1243.30 + 115.50),
+    # 125401186 item 25 / 125401090 item 2 style: steel, Division x:80.0162.
+    (STEEL, "98.0000", "17.9838:80.0162", "17.4675", 17.9838, None),
+], ids=["coupler-030", "steel"])
+def test_a_door_under_a_transom_keeps_its_own_frame_height(head, frame_h, division, transom_h, transom,
+                                                           net) -> None:
+    result = lines_from_text(SYNTHETIC_HEAD + _door_under_transom(head, frame_h, division, transom_h))
+    spec = _by_tag(result, "9")["spec"]
+    assert spec["transom_height"] == transom
+    comps = price_quote({"lines": [spec]})["lines"][0]["components"]
+    assert comps[0]["label"].startswith("WC-500 sliding 5' OX (59 5/8\" x 79 1/2\")")  # the standard door
+    assert any(c["label"].startswith("Steel mullion between door and transom") for c in comps)
+    if net is not None:
+        assert price_quote({"lines": [spec]})["totals"]["dealer_cost"] == pytest.approx(net, abs=0.01)
+
+
+def test_the_importers_transom_joint_is_the_engines() -> None:
+    from services.windowcity.order_checklist import TRANSOM_JOINT_HALF_IN
+    from services.windowcity.quote import load_config
+
+    assert TRANSOM_JOINT_HALF_IN == pytest.approx(load_config()["engine"]["patio"]["transom_joint_in"] / 2)

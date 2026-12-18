@@ -42,6 +42,9 @@ ITEM_HEADER = re.compile(r"^(\d+(?:\.\d+)?)\s+(\d+)\s+(\S.*?)\s*$")
 CONFIG_LINE = re.compile(r"^(?:[A-Z]{1,3}\d+(?:\s*(?:or|/)\s*[A-Z]{1,5}\d+)?\s*-|Patio Door\b|\d Panel\b|Fix over Patio Door\b|Fixed (?:Sidelite|Transom)\b)")
 FRAME_SIZE = re.compile(r"Frame Size W:\s*([\d.]+)\s*x\s*H:\s*([\d.]+)")
 DIVISION = re.compile(r"^Division\s+([\d.:\s]+?)\s*inch", re.M)
+# Half the steel joint between a sliding door and the transom above it
+# (config engine.patio.transom_joint_in / 2; the tests hold the two together).
+TRANSOM_JOINT_HALF_IN = 0.5162
 STYLE_CODE = re.compile(r"\b((?:WC|HC)-\d{3})\b")
 COLOUR = re.compile(r"Color:\s*outside:\s*(.+?)\s*/\s*inside:\s*(.+?)\s*(?:\b[a-z]{1,3})?\s*$", re.M)
 HINGE = re.compile(r"^(left|right|top)\s+hinge\b", re.M)
@@ -446,6 +449,37 @@ def _ops_from_config(config: str) -> list[dict[str, Any]]:
     return leaves
 
 
+def _grid_by_size(sizes: list[tuple[float, float]], divisions: dict[str, list[float]],
+                  n_rows: int, n_cols: int) -> list[list[int]] | None:
+    """The sections of a rows x cols grid, placed by their frame sizes.
+
+    Cantor numbers sections down its division tree, not row by row: a 3x3 is
+    the top row first, then column by column (125401117 item 5: 5.4 is the
+    middle-left casement, 5.5 the bottom-left fixed, 5.6 the middle centre).
+    Each section takes the first free cell, row by row, that its frame fits:
+    the frame is the cell's nominal size less up to two joints. Returns None
+    when the divisions are not both printed or a section fits no cell."""
+    widths, heights = divisions.get("horizont", []), divisions.get("vertical", [])
+    if len(widths) != n_cols or len(heights) != n_rows or len(sizes) != n_rows * n_cols:
+        return None
+
+    def fits(nominal: float, frame: float) -> bool:
+        # A plain coupler takes 0.025" a side, a 1" steel mullion 0.5162".
+        return -0.05 <= nominal - frame <= 1.1
+
+    for row_heights in (heights, heights[::-1]):
+        grid: list[list[int | None]] = [[None] * n_cols for _ in range(n_rows)]
+        for i, (w, h) in enumerate(sizes):
+            cell = next(((r, c) for r in range(n_rows) for c in range(n_cols)
+                         if grid[r][c] is None and fits(widths[c], w) and fits(row_heights[r], h)), None)
+            if cell is None:
+                break
+            grid[cell[0]][cell[1]] = i
+        else:
+            return [[i for i in row if i is not None] for row in grid]
+    return None
+
+
 def _panel_tree(item: Item, sections: list[Item], leaves: list[dict[str, Any]]) -> dict[str, Any] | None:
     """The layout of a unit in rows: a "4 Panel [1/3]" names how many sections each
     row has; a "Fixed over Awning (2)" with both divisions printed is read from
@@ -495,6 +529,8 @@ def _panel_tree(item: Item, sections: list[Item], leaves: list[dict[str, Any]]) 
         rows.reverse()
     divisions = {kind: [float(n) for n in values.strip(":").split(":")]
                  for kind, values in PANEL_DIVISION.findall(item.text)}
+    if len(set(per_row)) == 1 and len(per_row) > 1:
+        rows = _grid_by_size(sizes, divisions, len(per_row), per_row[0]) or rows
     # A unit one section wide or one high prints a plain "Division 53:106:53".
     # Those are nominal sizes; the frames printed per section are already less
     # each joint (52.48/104.97/52.48 with steel between, 125401072 item 18).
@@ -696,6 +732,43 @@ def _lite_line(item: Item, warnings: list[str]) -> dict[str, Any]:
     return {"location": item.room, "description": "", "spec": spec, "details": _details(item, notes=[])}
 
 
+def _is_mulled_lites(sections: list[Item]) -> bool:
+    """A mulled unit made only of WC-551 transoms or WC-550 sidelites."""
+    return len(sections) > 1 and all(PATIO_LITE.search(s.config) for s in sections)
+
+
+def _mulled_lite_lines(item: Item, sections: list[Item], warnings: list[str]) -> list[dict[str, Any]]:
+    """WC-551 transoms (or WC-550 sidelites) mulled side by side over a door
+    that is ordered as its own line ("2 Panel MULLED" of two O5Ts, 125401117
+    item 19). Each lite is priced on its own frame; the first carries the
+    unit's steel mullion and the trim round the whole frame."""
+    size = FRAME_SIZE.search(item.text)
+    if not size:
+        raise OrderChecklistError(f"Item {item.number}: no frame size")
+    ordered = sorted(sections, key=lambda s: float(s.number))
+    kinds = {PATIO_LITE.search(s.config).group(1).lower() for s in ordered}
+    if len(kinds) > 1:
+        raise OrderChecklistError(f"Item {item.number}: transoms and sidelites mulled together; add them by hand")
+    if kinds == {"sidelite"}:
+        warnings.append(f"Item {item.number}: sidelites mulled together are priced like mulled transoms, "
+                        "the steel mullion on the height; not yet checked against a priced order")
+    lines = []
+    for i, section in enumerate(ordered):
+        line = _lite_line(section, warnings)
+        line["spec"]["qty"] = section.qty * item.qty
+        line["location"] = item.room
+        if i == 0:
+            line["spec"].update(
+                mulled_frame={"width": _number(size.group(1)), "height": _number(size.group(2)),
+                              "steel": bool(STEEL_MULLION.search(item.text))},
+                accessories=_patio_accessories(item.text, warnings, item.number), **_paint(item.text))
+            line["details"] = _details(Item(section.number, section.qty, item.room, [*item.lines, *section.lines]),
+                                       notes=[f"Mulled with {', '.join(s.number for s in ordered[1:])}: "
+                                              "carries the unit's steel mullion and trim"])
+        lines.append(line)
+    return lines
+
+
 def _door_over_line(item: Item, sections: list[Item], warnings: list[str]) -> dict[str, Any]:
     """A sliding door with a fixed transom above it, mulled into one frame."""
     ordered = sorted(sections, key=lambda s: float(s.number))
@@ -707,9 +780,19 @@ def _door_over_line(item: Item, sections: list[Item], warnings: list[str]) -> di
     line = _patio_line(door, warnings)
     spec = line["spec"]
     spec.pop("nominal_ft", None)
+    # The engine takes the door as the frame less the transom and half the
+    # steel joint, so the transom is set to leave the door at its own printed
+    # frame. The Division line is no guide: 125401030 item 23 (92" frame) prints
+    # 12.475:79.525 over a 79.5 door, which read as is left a 79.0 custom door
+    # ($486 over Cantor); with steel (125401186, 125401090) it prints x:80.0162.
+    door_size = FRAME_SIZE.search(door.text)
+    if door_size:
+        transom_height = float(size.group(2)) - float(door_size.group(2)) - TRANSOM_JOINT_HALF_IN
+    else:
+        transom_height = float(division.group(1).split(":")[0].strip())
     # Trim wraps the whole frame, so it is listed on the unit, not the door.
     spec.update(width=_number(size.group(1)), height=_number(size.group(2)), qty=item.qty,
-                transom_height=_number(division.group(1).split(":")[0].strip()),
+                transom_height=_number(str(round(transom_height, 4))),
                 accessories=_patio_accessories(item.text, warnings, item.number), **_paint(item.text))
     glass = _glazing(transom.text)
     if tempered := _tempered(transom.text, warnings, transom.number):
@@ -831,6 +914,8 @@ def lines_from_text(text: str) -> dict[str, Any]:
                 windows.extend(_door_side_lines(item, sections.get(item.number, []), warnings))
             elif PATIO_LITE.search(item.config):
                 windows.append(_lite_line(item, warnings))
+            elif _is_mulled_lites(sections.get(item.number, [])):
+                windows.extend(_mulled_lite_lines(item, sections[item.number], warnings))
             elif item.config.lower().startswith("patio door") or "WC-500" in item.text:
                 windows.append(_patio_line(item, warnings))
             else:

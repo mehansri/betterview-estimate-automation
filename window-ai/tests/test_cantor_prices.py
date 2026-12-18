@@ -605,6 +605,48 @@ def test_order_shape_charge_numbers_price_as_cantor_does(charge_no, frame_charge
     assert catalog.shape_charge(shape["family"], shape["name"])["charges"]["vinyl_frame"] == frame_charge
 
 
+# A bedroom quote rebuilt to a past customer's spec, read 2026-12-18 on unsaved
+# TEST rows: Classic white, Neat outside (3NET_1_316 + 3LOE triple, 3NET_1 +
+# 3I89 double; Neat nets the same as LoE 180), 5 1/2" primed wood jamb, no
+# brickmould. The HC-151 takes 3NET_1 + 3LOE and Cantor bills it as a triple.
+NEAT_TRIPLE_90_5 = {"loe180": True, "triple": True, "gas": "90/5", "coating": "neat"}
+NEAT_I89 = {"loe180": True, "i89": True, "gas": "argon", "coating": "neat"}
+PRIMED_JAMB = {"kind": "wood_jamb", "name": '5 1/2"', "depth_in": 5.5, "finish": "primed"}
+CLASSIC_BM = {"kind": "brickmould", "name": '1" brickmould (classic)'}
+
+
+def _classic(op, width, height, glazing, squares=0):
+    layout = {"op": op, **({"hinge": "left"} if op == "casement" else {})}
+    if squares:
+        layout["grilles"] = {"style": "colonial", "colour": "white", "squares": squares}
+    return {"type": "unit", "series": "classic", "width": width, "height": height, "colour_ext": "white",
+            "colour_int": "white", "glazing": glazing, "accessories": [PRIMED_JAMB], "layout": layout}
+
+
+def _arch(name, height, glazing, accessories=(PRIMED_JAMB,)):
+    return {"type": "window", "style": "HC-151", "width": 29, "height": height,
+            "shape": {"family": "architectural", "name": name}, "colour_ext": "white",
+            "colour_int": "white", "glazing": glazing, "accessories": list(accessories)}
+
+
+@pytest.mark.parametrize(("spec", "net"), [
+    (_classic("fixed", 23.25, 38.25, NEAT_TRIPLE_90_5), 227.78),
+    (_classic("fixed", 23.25, 38.25, NEAT_TRIPLE_90_5, squares=6), 255.50),
+    (_classic("fixed", 23.25, 38.25, NEAT_I89, squares=6), 232.47),
+    (_classic("casement", 31.75, 39, NEAT_TRIPLE_90_5), 341.81),
+    (_classic("casement", 31.75, 39, NEAT_TRIPLE_90_5, squares=9), 383.39),
+    (_classic("casement", 31.75, 39, NEAT_I89, squares=9), 353.78),
+    (_arch("half round", 14.5, NEAT_TRIPLE_90_5), 524.58),
+    (_arch("half round", 14.5, NEAT_I89), 504.84),
+    # 07_H SEGMENTAL with H1 = 0: Cantor bills the frame 400 and the shaped
+    # brickmould 200 (the book prints 350 / 250, the same total with brickmould).
+    (_arch("eyebrow", 13, NEAT_TRIPLE_90_5), 600.04),
+    (_arch("eyebrow", 13, NEAT_TRIPLE_90_5, (CLASSIC_BM, PRIMED_JAMB)), 781.76),
+])
+def test_neat_glass_and_jamb_only_windows_match_cantor(spec, net) -> None:
+    assert price_quote({"lines": [spec]})["lines"][0]["dealer_each"] == pytest.approx(net, abs=0.01)
+
+
 def test_a_plain_heritage_casement_in_double_is_not_energy_star() -> None:
     from services.windowcity import catalog
 
@@ -746,3 +788,91 @@ def test_a_vinyl_jamb_bills_the_book_rate() -> None:
             "accessories": [{"kind": "pvc_jamb", "name": '4 1/2" PVC jamb'}]}
     jamb = [c for c in price_quote({"lines": [spec]})["lines"][0]["components"] if "PVC jamb" in c["label"]]
     assert [c["list"] for c in jamb] == [pytest.approx(106.0, abs=0.01)]
+
+
+# Eight-order pass, 2026-12-18 (verify_2026-12-18.md in the Cantor data folder).
+
+def _jj(op, width, height, **node) -> dict:
+    """125401122: jet black in and out, triple LoE 180, 1" classic BM, 5 1/2" jamb."""
+    return {"type": "unit", "series": "classic", "width": width, "height": height, "colour_ext": "jet black",
+            "colour_int": "jet black", "glazing": TRIPLE, "accessories": [BM, JAMB_55],
+            "layout": {"op": op, **node}}
+
+
+@pytest.mark.parametrize(("spec", "net"), [
+    (_jj("fixed", 17.5874, 58.0874), 364.16),
+    (_jj("awning", 23.5874, 22.0874, hinge="top"), 380.30),
+    (_jj("fixed", 38.0874, 41.0874), 459.47),
+    # Printed 'Total outer dimension 60 x 40': billed on 60 x 40, BM and jamb 16.67 lf.
+    (_jj("awning", 58.0874, 38.0874, hinge="top"), 780.20),
+], ids=["122-2", "122-3", "122-4", "122-5"])
+def test_classic_brickmould_on_a_single_frame_is_0_9563_a_side(spec, net) -> None:
+    # Within a few cents: Cantor rounds some options differently (459.48, 780.23 here).
+    assert _dealer(spec) == pytest.approx(net, abs=0.05)
+    labels = [c["label"] for c in price_quote({"lines": [spec]})["lines"][0]["components"]]
+    if spec["width"] == 58.0874:
+        assert any("(16.7 sqft)" in label for label in labels)
+        assert any("brickmould (classic) 16.67 lf" in label for label in labels)
+
+
+def test_brickmould_width_depends_on_the_frame() -> None:
+    from services.windowcity.quote import _brickmould_width
+
+    heritage = {"kind": "brickmould", "name": '1" brickmould (heritage)'}
+    assert _brickmould_width([BM], single=True) == 0.9563
+    assert _brickmould_width([BM]) == 0.9988             # a mulled assembly
+    assert _brickmould_width([heritage], single=True) == _brickmould_width([heritage]) == 0.9421
+    assert _brickmould_width([{**BM, "width_in": 0.0}], single=True) == 0.0  # EP326-0
+
+
+def _six_panel(width, height) -> dict:
+    return _mulled("classic", width, height, "rows", ["*", "*"],
+                   [{"split": "cols", "sizes": ["*", "*", "*"], "children": [{"op": "fixed"}] * 3}] * 2,
+                   LOE, [])
+
+
+@pytest.mark.parametrize(("width", "height", "charge"), [
+    (136, 120, 340.0),   # 125401117 item 1, 113.3 sqft
+    (120, 108, 270.0),   # 125401072 item 7, 90 sqft
+    (102, 120, None),    # 125401117 item 6, 85.0 sqft: listed, not charged
+    (140, 82, None),     # 125401072 item 10, 79.7 sqft
+    (102, 96, None),     # 125401117 item 5, 68 sqft
+])
+def test_mulled_elements_assembled_is_charged_on_large_units(width, height, charge) -> None:
+    comps = price_quote({"lines": [_six_panel(width, height)]})["lines"][0]["components"]
+    found = [c for c in comps if c["label"].startswith("Mulled elements assembled")]
+    if charge is None:
+        assert found == []
+    else:
+        # 3.00 a sqft at full list: the dealer price is the list price.
+        assert [(c["list"], c["dealer"]) for c in found] == [(charge, charge)]
+
+
+def test_mulled_elements_assembled_is_not_charged_on_a_single_frame_or_a_bay() -> None:
+    single = _unit("fixed", 72, 180, accessories=[])
+    labels = [c["label"] for c in price_quote({"lines": [single]})["lines"][0]["components"]]
+    assert not any("Mulled elements assembled" in label for label in labels)
+    cfg = load_config()
+    assert cfg["engine"]["mulled_assembly"] == {"rate_sqft_list": 3.0, "over_sqft": 85.0}
+
+
+TRANSOM_GLASS = {"loe180": True, "i89": True, "gas": "argon"}
+
+
+def _transom(**extra) -> dict:
+    return {"type": "patio_lite", "kind": "transom", "width": 73.725, "height": 48.5, "colour_ext": "jet black",
+            "colour_int": "white", "glazing": TRANSOM_GLASS, **extra}
+
+
+def test_transoms_mulled_over_a_door_match_cantor() -> None:
+    """125401117 item 19: two WC-551s mulled side by side, 147.5 x 48.5, over a
+    door ordered on its own. Each transom 726.61; the unit's steel mullion
+    (148in -> 370 list) and 4 1/2" jamb round the frame (33 lf, 165 list),
+    both at 0.77: 1,865.17 a unit (Cantor 1,865.19)."""
+    first = _transom(mulled_frame={"width": 147.5, "height": 48.5, "steel": True}, accessories=[DOOR_JAMB_45])
+    quote = price_quote({"lines": [first, _transom()]})
+    assert [line["dealer_each"] for line in quote["lines"]] == [pytest.approx(1138.56), pytest.approx(726.61)]
+    assert quote["totals"]["dealer_cost"] == pytest.approx(1865.19, abs=0.05)
+    charges = {c["label"]: c["list"] for c in quote["lines"][0]["components"]}
+    assert charges["Steel mullion between door and transoms 12.33 lf"] == 370.0
+    assert charges['4.5" primed wood jamb 33.00 lf @ 5.00'] == 165.0
