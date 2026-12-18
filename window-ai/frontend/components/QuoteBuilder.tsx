@@ -7,6 +7,7 @@ import {
   createTemplate,
   deleteTemplate,
   fetchTemplates,
+  HousePackage,
   MAX_PRICE_INCREASE_PERCENT,
   SavedTemplate,
   CustomerEstimate,
@@ -39,12 +40,16 @@ import WindowConfigurator, { ConfiguratorValue } from "@/components/WindowConfig
 import PatioDoorConfigurator, { PatioDoorValue } from "@/components/PatioDoorConfigurator";
 import BayConfigurator, { BayValue } from "@/components/BayConfigurator";
 import WindowUnitDrawing from "@/components/WindowUnitDrawing";
-import { LayoutNode, layoutFromLegacySpec, STYLE_OPERATIONS, tryResolveLayout, WindowOperation } from "@/lib/windowLayout";
-import { overrideReasonFor, useViewMode } from "@/lib/viewMode";
+import { LayoutNode, layoutFromLegacySpec, seriesOfStyle, STYLE_OPERATIONS, tryResolveLayout, WindowOperation } from "@/lib/windowLayout";
+import HousePackages from "@/components/estimate/HousePackages";
+import { applyPackageToSpec, draftMatchesPackage, packageDraftPatch } from "@/lib/housePackages";
+import { InternalOnly, overrideReasonFor, useViewMode } from "@/lib/viewMode";
+import PriceCheckPanel from "@/components/estimate/PriceCheckPanel";
 import DealPanel from "@/components/estimate/DealPanel";
 import FavouritesBar from "@/components/estimate/FavouritesBar";
 import QuoteProjectBar from "@/components/estimate/QuoteProjectBar";
 import {
+  brickmouldFor,
   CUSTOM_JAMB,
   DEFAULT_JAMB_DEPTH,
   DEFAULT_PATIO_JAMB_DEPTH,
@@ -53,6 +58,7 @@ import {
   fmtJambLimit,
   GLASS_TINTS,
   glassRecord,
+  isTwoSashWindow,
   grilleFields,
   grillesSpec,
   INTERIOR_COLOURS,
@@ -68,8 +74,8 @@ import {
   temperedSides,
   withColourRules,
 } from "@/lib/productOptions";
-import { bayProblem, DEFAULT_BAY, headSeatFor } from "@/lib/bayLayout";
-import { slidingPanels, swingPanels } from "@/lib/patioLayout";
+import { bayProblem, BayTrim, bayTrimOf, DEFAULT_BAY, headSeatFor } from "@/lib/bayLayout";
+import { patioDrawing, slidingPanels } from "@/lib/patioLayout";
 import {
   defaultHardware,
   defaultScreen,
@@ -100,6 +106,9 @@ type Draft = {
   frost_tint: boolean;
   coating: string;
   tint: string;
+  tint_one_sash: boolean;
+  laminated: boolean;
+  blinds: boolean;
   tempered: number;
   brickmould: boolean;
   wood_jamb: boolean;
@@ -111,13 +120,22 @@ type Draft = {
   grille_across: number;
   grille_down: number;
   sliding_ft: number;
+  sliding_custom: boolean;
   operation: string;
+  transom: boolean;
+  transom_height: NumericInputValue;
+  lite_kind: string;
   swing_kind: string;
   swing_hinge: string;
   kick_lock: boolean;
+  security_bar: boolean;
+  handle: string;
+  door_grilles: boolean;
   head_seat: string;
   insulated: boolean;
-  welded_bm: boolean;
+  bay_trim: BayTrim;
+  bay_assembled: boolean;
+  bay_steel: boolean;
   cable_support: boolean;
   bay_style: string;
   lite_count: NumericInputValue;
@@ -168,6 +186,9 @@ function emptyDraft(style = "WC-100", type: QuoteLineType = "unit"): Draft {
     frost_tint: false,
     coating: "",
     tint: "",
+    tint_one_sash: false,
+    laminated: false,
+    blinds: false,
     tempered: 0,
     brickmould: false,
     // Every new line item starts with a primed wood jamb, 5 1/2" on windows and
@@ -182,13 +203,22 @@ function emptyDraft(style = "WC-100", type: QuoteLineType = "unit"): Draft {
     grille_across: 2,
     grille_down: 2,
     sliding_ft: 6,
+    sliding_custom: false,
     operation: "XO",
+    transom: false,
+    transom_height: 14,
+    lite_kind: "sidelite",
     swing_kind: "single",
     swing_hinge: "left",
     kick_lock: true,
+    security_bar: false,
+    handle: "",
+    door_grilles: false,
     head_seat: "up to 8ft wide",
     insulated: false,
-    welded_bm: false,
+    bay_trim: "head_seat",
+    bay_assembled: true,
+    bay_steel: false,
     cable_support: false,
     bay_style: "bay",
     lite_count: 3,
@@ -346,18 +376,30 @@ function draftFromSpec(spec: QuoteLineInput, catalog: QuoteCatalog): Draft {
     frost_tint: Boolean(glazing.frost_tint),
     coating: String(glazing.coating || ""),
     tint: String(glazing.tint || ""),
+    tint_one_sash: Boolean(glazing.tint_one_sash),
+    laminated: Boolean(glazing.laminated),
+    blinds: Boolean(glazing.blinds),
     tempered: temperedSides(glazing.tempered),
     brickmould: accessories.some((item) => String(item.kind || "") === "brickmould"),
     ...jamb,
     ...grilleFields(raw.grilles ?? source.grilles),
     sliding_ft: finiteNumber(raw.nominal_ft, defaultDraft.sliding_ft),
+    sliding_custom: type === "patio_sliding" && raw.nominal_ft == null && finiteNumber(raw.width, 0) > 0,
     operation: String(raw.operation || (finiteNumber(raw.nominal_ft, 6) >= 10 ? "OXXO" : "XO")),
-    swing_kind: String(raw.kind || defaultDraft.swing_kind),
+    transom: finiteNumber(raw.transom_height, 0) > 0,
+    transom_height: finiteNumber(raw.transom_height, 0) > 0 ? finiteNumber(raw.transom_height, 14) : defaultDraft.transom_height,
+    lite_kind: type === "patio_lite" && raw.kind === "transom" ? "transom" : "sidelite",
+    swing_kind: type === "patio_swing" ? String(raw.kind || defaultDraft.swing_kind) : defaultDraft.swing_kind,
     swing_hinge: String(raw.hinge || defaultDraft.swing_hinge),
     kick_lock: type === "patio_sliding" ? Boolean(raw.kick_lock) : defaultDraft.kick_lock,
-    head_seat: String(raw.head_seat || (raw.welded_brickmould_lites ? "" : defaultDraft.head_seat)),
+    security_bar: Boolean(raw.security_bar),
+    handle: String(raw.handle || "") === "classic-10" ? "" : String(raw.handle || ""),
+    door_grilles: String(recordValue(raw.grilles).style || "").toLowerCase() === "prairie",
+    head_seat: String(raw.head_seat || (type === "bay_bow" && bayTrimOf(raw) !== "head_seat" ? "" : defaultDraft.head_seat)),
     insulated: Boolean(raw.insulated),
-    welded_bm: Boolean(raw.welded_brickmould_lites),
+    bay_trim: type === "bay_bow" ? bayTrimOf(raw) : defaultDraft.bay_trim,
+    bay_assembled: type === "bay_bow" && bayTrimOf(raw) === "jamb" ? Boolean(raw.assembled) : defaultDraft.bay_assembled,
+    bay_steel: type === "bay_bow" && raw.steel === true,
     cable_support: Boolean(raw.cable_support),
     bay_style: String(raw.style === "bow" ? "bow" : "bay"),
     lite_count: nestedLites.length || defaultDraft.lite_count,
@@ -397,7 +439,8 @@ function glazingOf(draft: Draft) {
     triple: draft.triple,
     tri_pane_lami: draft.tri_pane_lami,
     frost_tint: draft.frost_tint,
-    ...glassRecord(draft),
+    // One frosted sash applies to a single hung window or slider only.
+    ...glassRecord({ ...draft, tint_one_sash: draft.tint_one_sash && isTwoSashWindow(draft.layout) }),
     ...(draft.tempered ? { tempered: draft.tempered } : {}),
   };
 }
@@ -427,16 +470,54 @@ function windowLine(draft: Draft, qty: NumericInputValue = 1): QuoteLineInput {
   };
 }
 
-/** The catalog brickmould / wood-jamb rows selected on the draft. */
-function draftAccessories(draft: Draft, catalog: QuoteCatalog | null): Array<Record<string, unknown>> {
+/** The series the draft's frame is in: units and bays pick it, single windows go by their style. */
+function draftSeries(draft: Draft): string {
+  return draft.type === "unit" || draft.type === "bay_bow" ? draft.unit_series : seriesOfStyle(draft.style);
+}
+
+/** The series a saved line's frame is in. */
+function specSeries(spec: QuoteLineInput): string {
+  const raw = recordValue(spec);
+  if (spec.type === "unit" || spec.type === "bay_bow") return String(raw.series || "classic");
+  if (spec.type === "combination") return seriesOfStyle(recordValue(Array.isArray(raw.lites) ? raw.lites[0] : null).style);
+  return seriesOfStyle(raw.style);
+}
+
+/**
+ * The catalog brickmould / wood-jamb rows selected on the draft. The 1"
+ * brickmould follows the frame: heritage profile on Heritage series.
+ */
+function draftAccessories(draft: Draft, catalog: QuoteCatalog | null, series = draftSeries(draft)): Array<Record<string, unknown>> {
   const accessories: Array<Record<string, unknown>> = [];
   if (draft.brickmould) {
-    const name = catalog?.accessories.brickmould?.[0]?.name;
+    const name = brickmouldFor(catalog, series);
     if (name) accessories.push({ kind: "brickmould", name });
   }
   const jamb = jambAccessory(draft, catalog);
   if (jamb) accessories.push(jamb);
   return accessories;
+}
+
+/** A sliding door's glass: blinds between the glass are made for sliding doors only. */
+function slidingGlazing(draft: Draft) {
+  return {
+    loe180: draft.loe180,
+    i89: draft.i89,
+    gas: draft.gas,
+    triple: draft.triple,
+    frost_tint: draft.frost_tint,
+    ...glassRecord(draft),
+    ...(draft.blinds && !draft.triple ? { blinds: true } : {}),
+  };
+}
+
+/** A sliding door's hardware and grilles, left out where nothing was picked. */
+function doorExtras(draft: Draft): Record<string, unknown> {
+  return {
+    ...(draft.security_bar ? { security_bar: true } : {}),
+    ...(draft.handle ? { handle: draft.handle } : {}),
+    ...(draft.door_grilles ? { grilles: { style: "prairie" } } : {}),
+  };
 }
 
 /** Patio doors: Window City's installed EP326 brickmould and the wood jamb. */
@@ -485,22 +566,32 @@ function toQuoteLine(draft: Draft, catalog: QuoteCatalog | null): QuoteLineInput
   }
 
   if (draft.type === "patio_sliding") {
+    const transom = draft.transom && Number(draft.transom_height) > 0 ? Number(draft.transom_height) : 0;
     return {
       type: "patio_sliding",
       qty: draft.qty,
-      nominal_ft: draft.sliding_ft,
+      // A custom door's width and height are the whole frame, transom included.
+      ...(draft.sliding_custom ? { width: draft.width, height: draft.height } : { nominal_ft: draft.sliding_ft }),
       operation: draft.operation,
+      ...(transom ? { transom_height: transom } : {}),
       ...colourOf(draft),
-      glazing: {
-        loe180: draft.loe180,
-        i89: draft.i89,
-        gas: draft.gas,
-        triple: draft.triple,
-        frost_tint: draft.frost_tint,
-        ...glassRecord(draft),
-      },
+      glazing: slidingGlazing(draft),
       assembled: true,
       kick_lock: draft.kick_lock,
+      ...doorExtras(draft),
+      accessories: doorAccessories(draft, catalog),
+    };
+  }
+
+  if (draft.type === "patio_lite") {
+    return {
+      type: "patio_lite",
+      qty: draft.qty,
+      kind: draft.lite_kind === "transom" ? "transom" : "sidelite",
+      width: draft.width,
+      height: draft.height,
+      ...colourOf(draft),
+      glazing: glazingOf({ ...draft, tempered: 0 }),
       accessories: doorAccessories(draft, catalog),
     };
   }
@@ -539,11 +630,15 @@ function toQuoteLine(draft: Draft, catalog: QuoteCatalog | null): QuoteLineInput
     ...grillesOf(draft),
     layout: draft.layout,
     ...(draft.preset ? { preset: draft.preset } : {}),
-    ...(draft.welded_bm
+    ...(draft.bay_trim === "brickmould"
       ? { welded_brickmould_lites: lites || 3 }
-      : { head_seat: draft.head_seat || headSeatFor(Number(draft.width) || 0, catalog?.baybow.head_seat_sizes || []), ...(draft.insulated ? { insulated: true } : {}) }),
+      : draft.bay_trim === "jamb"
+        ? (draft.bay_assembled ? { assembled: true } : {})
+        : { head_seat: draft.head_seat || headSeatFor(Number(draft.width) || 0, catalog?.baybow.head_seat_sizes || []), ...(draft.insulated ? { insulated: true } : {}) }),
+    ...(draft.bay_steel ? { steel: true } : {}),
     ...(draft.cable_support ? { cable_support: true } : {}),
-    accessories: (() => { const jamb = jambAccessory(draft, catalog); return jamb ? [jamb] : []; })(),
+    // A plywood head & seat has its own 5 7/8" jamb; Window City bills no wood jamb with it.
+    accessories: (() => { const jamb = draft.bay_trim === "head_seat" ? null : jambAccessory(draft, catalog); return jamb ? [jamb] : []; })(),
   };
 }
 
@@ -555,7 +650,11 @@ function lineLabel(line: QuoteLineInput) {
     return `${line.width}×${line.height} ${sections === 1 ? "window" : `${sections}-section unit`}${line.preset ? ` (${line.preset})` : ""}`;
   }
   if (line.type === "window") return `${line.style} ${line.width}×${line.height}`;
-  if (line.type === "patio_sliding") return `WC-500 ${line.nominal_ft}' sliding patio door${line.operation ? ` ${line.operation}` : ""}`;
+  if (line.type === "patio_sliding") {
+    const size = line.nominal_ft != null ? `${line.nominal_ft}'` : `${line.width}×${line.height}`;
+    return `WC-500 ${size} sliding patio door${line.operation ? ` ${line.operation}` : ""}${line.transom_height ? " + transom" : ""}`;
+  }
+  if (line.type === "patio_lite") return `${line.kind === "transom" ? "Transom" : "Sidelite"} ${line.width}×${line.height}`;
   if (line.type === "patio_swing") return `${line.kind} swing patio door ${line.width}×${line.height}`;
   if (line.type === "combination") return `2×1 combination (${lites} lites)`;
   if (line.layout) {
@@ -580,7 +679,8 @@ function applyDraftOptions(spec: QuoteLineInput, draft: Draft, catalog: QuoteCat
     return { ...glazingOf({ ...draft, tempered }) };
   };
   const colours = { colour_ext: draft.colour_ext, colour_int: draft.colour_int || "white" };
-  const accessories = draftAccessories(draft, catalog);
+  // Each line keeps its own series, so its brickmould is the one that fits its frame.
+  const accessories = draftAccessories(draft, catalog, specSeries(spec));
   const withoutDraftAccessories = (items: unknown) =>
     (Array.isArray(items) ? items : []).filter((item) => !DRAFT_ACCESSORY_KINDS.has(String(recordValue(item).kind || "")));
   const applyToWindow = (value: unknown, withAccessories: boolean) => {
@@ -619,7 +719,14 @@ function applyDraftOptions(spec: QuoteLineInput, draft: Draft, catalog: QuoteCat
       return {
         ...spec,
         ...colours,
-        glazing: { loe180: draft.loe180, i89: draft.i89, gas: draft.gas, triple: draft.triple, frost_tint: draft.frost_tint, ...glassRecord(draft) },
+        glazing: slidingGlazing(draft),
+        accessories: [...withoutDraftAccessories(raw.accessories), ...doorAccessories(draft, catalog)],
+      };
+    case "patio_lite":
+      return {
+        ...spec,
+        ...colours,
+        glazing: glazingOf({ ...draft, tempered: 0 }),
         accessories: [...withoutDraftAccessories(raw.accessories), ...doorAccessories(draft, catalog)],
       };
     case "patio_swing":
@@ -637,7 +744,7 @@ function applyDraftOptions(spec: QuoteLineInput, draft: Draft, catalog: QuoteCat
 /** A saved favourite: every draft option except the measured size and quantity. */
 type FavouriteOptions = Omit<Draft, "width" | "height" | "qty">;
 
-const LINE_TYPES: QuoteLineType[] = ["unit", "window", "combination", "patio_sliding", "patio_swing", "bay_bow"];
+const LINE_TYPES: QuoteLineType[] = ["unit", "window", "combination", "patio_sliding", "patio_swing", "patio_lite", "bay_bow"];
 
 function favouriteFromDraft(draft: Draft): FavouriteOptions {
   const { width: _width, height: _height, qty: _qty, ...options } = draft;
@@ -675,7 +782,7 @@ function switchProduct(current: Draft, type: QuoteLineType, catalog: QuoteCatalo
   if (type === current.type) return current;
   const next: Draft = { ...current, type, preset: "" };
   const wasBay = current.type === "bay_bow";
-  const wasDoor = current.type === "patio_sliding" || current.type === "patio_swing";
+  const wasDoor = isPatio(current.type);
   // Patio doors and windows each start from their own standard jamb depth.
   if (isPatio(type) && !wasDoor && current.jamb_depth === defaultJamb(catalog, "window")) next.jamb_depth = defaultJamb(catalog, "patio");
   if (!isPatio(type) && wasDoor && current.jamb_depth === defaultJamb(catalog, "patio")) next.jamb_depth = defaultJamb(catalog, "window");
@@ -686,7 +793,7 @@ function switchProduct(current: Draft, type: QuoteLineType, catalog: QuoteCatalo
   } else if (type === "patio_swing") {
     Object.assign(next, { width: current.swing_kind === "double" ? 60 : 34, height: 80, gas: "argon" });
   } else if (type === "patio_sliding") {
-    Object.assign(next, { operation: current.sliding_ft >= 10 ? "OXXO" : current.operation === "OX" ? "OX" : "XO", gas: current.triple ? current.gas : "argon" });
+    Object.assign(next, { sliding_custom: false, operation: current.sliding_ft >= 10 ? "OXXO" : current.operation === "OX" ? "OX" : "XO", gas: current.triple ? current.gas : "argon" });
   } else if ((type === "window" || type === "combination") && (wasBay || wasDoor)) {
     Object.assign(next, { width: 30, height: 60 });
   }
@@ -694,7 +801,7 @@ function switchProduct(current: Draft, type: QuoteLineType, catalog: QuoteCatalo
 }
 
 function isPatio(type: QuoteLineType) {
-  return type === "patio_sliding" || type === "patio_swing";
+  return type === "patio_sliding" || type === "patio_swing" || type === "patio_lite";
 }
 
 const PRODUCT_TABS: Array<{ type: QuoteLineType; label: string; detail: string; drawing: { layout: LayoutNode; width: number; height: number }; matches: (type: QuoteLineType) => boolean }> = [
@@ -739,8 +846,7 @@ function LineThumbnail({ spec }: { spec: QuoteLineInput }) {
       ? { layout: raw.layout as LayoutNode, width: finiteNumber(raw.width, 96), height: finiteNumber(raw.height, 60), grilles: raw.grilles }
       : bay && { ...bay, grilles: lites[0].grilles };
   }
-  if (!drawable && spec.type === "patio_sliding") drawable = { layout: slidingPanels(String(raw.operation || (finiteNumber(raw.nominal_ft, 6) >= 10 ? "OXXO" : "XO"))), width: 72, height: 80 };
-  if (!drawable && spec.type === "patio_swing") drawable = { layout: swingPanels(String(raw.kind || "single"), String(raw.hinge || "left")), width: finiteNumber(raw.width, 34), height: finiteNumber(raw.height, 80) };
+  if (!drawable && isPatio(spec.type)) drawable = patioDrawing(raw);
   if (!drawable) return null;
   return <div className="shrink-0"><WindowUnitDrawing layout={drawable.layout} width={drawable.width} height={drawable.height} grilles={drawable.grilles} colour={specExteriorColour(raw)} size={52} showDimensions={false} showIndexes={false} /></div>;
 }
@@ -804,6 +910,7 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
   const [favouritesBusy, setFavouritesBusy] = useState(false);
   const [favouritesError, setFavouritesError] = useState<string | null>(null);
   const [favouritesNotice, setFavouritesNotice] = useState<string | null>(null);
+  const [packageNotice, setPackageNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const { mode: presentationMode, managerTokenRequired } = useViewMode();
   const internal = presentationMode === "internal";
   const [loading, setLoading] = useState(true);
@@ -979,7 +1086,8 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
     (draft.type !== "unit" || Boolean(drawnLayout?.resolved)) &&
     (draft.type !== "bay_bow" || (Boolean(drawnLayout?.resolved) && !bayIssue)) &&
     (!draft.wood_jamb || draft.jamb_depth !== CUSTOM_JAMB || isAtLeast(draft.jamb_custom, 0.5)) &&
-    (draft.type === "patio_sliding" || (isAtLeast(draft.width, 1) && isAtLeast(draft.height, 1)));
+    ((draft.type === "patio_sliding" && !draft.sliding_custom) || (isAtLeast(draft.width, 1) && isAtLeast(draft.height, 1))) &&
+    (draft.type !== "patio_sliding" || !draft.transom || isAtLeast(draft.transom_height, 1));
 
   // The sliding margin and profit floor are set on the whole project, so the
   // live price includes the project's other products: its saved windows and
@@ -1031,6 +1139,7 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
       draft.i89 ? "i89" : "",
       draft.triple ? "triple pane" : "",
       draft.tri_pane_lami ? "tri-pane laminated" : "",
+      draft.laminated ? "laminated inside pane" : "",
       draft.frost_tint ? (GLASS_TINTS[draft.tint] || "frost / tint").toLowerCase() : "",
       `${draft.gas} gas`,
     ].filter(Boolean).join(", ");
@@ -1050,6 +1159,47 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
       return { ...line, spec: nextSpec, description: descriptionForUpdatedSpec(line, nextSpec, line.details, catalog) };
     }));
     setResult(null);
+  }
+
+  /** Put the line being built on a house package: series, glass and trim; size, colour and grilles stay. */
+  function applyPackageToDraft(pkg: HousePackage) {
+    const result = packageDraftPatch(draft, pkg, catalog);
+    if (result.problem !== undefined) {
+      setPackageNotice({ tone: "error", text: result.problem });
+      return;
+    }
+    patchDraft(result.patch);
+    setPackageNotice({ tone: "ok", text: `${pkg.name} on this ${isPatio(draft.type) ? "door" : "line"}. Size, colour, grilles and safety / privacy glass unchanged.` });
+  }
+
+  /** Move every saved line to a house package; lines its series can't make stay as they are. */
+  function applyPackageToAllLines(pkg: HousePackage) {
+    if (!lines.length) return;
+    const confirmed = window.confirm(
+      `Put all ${lines.length} line${lines.length === 1 ? "" : "s"} on ${pkg.name}?\n\n` +
+        `Windows move to ${pkg.series_label || pkg.series} with its glass, the 1" brickmould that fits the frame and a primed jamb (measured depths stay). ` +
+        "Patio doors take the package's door glass, EP326 brickmould and kick lock. Colour, size, grilles and safety / privacy glass stay as they are.",
+    );
+    if (!confirmed) return;
+    const skipped: string[] = [];
+    const next = lines.map((line) => {
+      // The line open in the editor is the form itself: the form takes the package and saves with it.
+      if (editMode && line.id === selectedEditLineId) return line;
+      const moved = applyPackageToSpec(line.spec, pkg, catalog);
+      if (moved.skipped !== undefined) {
+        skipped.push(`${line.location || lineLabel(line.spec)}: ${moved.skipped}`);
+        return line;
+      }
+      return { ...line, spec: moved.spec, description: descriptionForUpdatedSpec(line, moved.spec, line.details, catalog) };
+    });
+    setLines(next);
+    const form = editMode ? packageDraftPatch(draft, pkg, catalog) : null;
+    if (form?.patch) patchDraft(form.patch);
+    else if (form?.problem && editingLine) skipped.push(`${editingLine.location || lineLabel(editingLine.spec)}: ${form.problem}`);
+    setResult(null);
+    setPackageNotice(skipped.length
+      ? { tone: "error", text: `${pkg.name} applied; left as they were: ${skipped.join("; ")}` }
+      : { tone: "ok", text: `All ${lines.length} line${lines.length === 1 ? "" : "s"} on ${pkg.name}.` });
   }
 
   async function saveFavourite() {
@@ -1432,6 +1582,17 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
 
       <ProductTabs value={draft.type} onChange={changeProduct} colour={draft.colour_ext} />
 
+      {catalog?.house_packages?.length && draft.type !== "patio_swing" ? (
+        <HousePackages
+          packages={catalog.house_packages}
+          activeId={catalog.house_packages.find((pkg) => draftMatchesPackage(draft, pkg))?.id || null}
+          lineCount={lines.length}
+          onUse={applyPackageToDraft}
+          onApplyAll={applyPackageToAllLines}
+          notice={packageNotice}
+        />
+      ) : null}
+
       {draft.type === "unit" ? (
         catalog?.layout ? (
           <WindowConfigurator
@@ -1478,6 +1639,12 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
             editingLabel={editingLabel}
           />
         ) : configuratorLoading
+      ) : null}
+
+      {draft.type !== "combination" ? (
+        <InternalOnly>
+          <PriceCheckPanel line={currentLine} enabled={Boolean(catalog) && draftIsValid} />
+        </InternalOnly>
       ) : null}
 
       <div className="grid gap-8 lg:grid-cols-5">
@@ -1572,7 +1739,7 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
                     : <p className="text-xs text-slate-500">Unfinished: priming is only offered up to {fmtJambLimit(catalog, product)} on {product === "patio" ? "patio doors" : "windows"}.</p>;
                 })() : null}
               </div>
-              <p className="mt-3 text-xs text-slate-500">{accessoriesNote(catalog)}</p>
+              <p className="mt-3 text-xs text-slate-500">{accessoriesNote(catalog, draftSeries(draft))}</p>
               {draft.type === "combination" ? <p className="mt-1 text-xs text-slate-500">On a mulled unit, brickmould and jambs wrap the whole assembly once.</p> : null}
             </div>
           </>
@@ -1746,7 +1913,7 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
   }
 }
 
-function accessoriesNote(catalog: QuoteCatalog | null) {
-  const brickmould = catalog?.accessories.brickmould?.[0]?.name;
+function accessoriesNote(catalog: QuoteCatalog | null, series: string) {
+  const brickmould = brickmouldFor(catalog, series);
   return brickmould ? `Brickmould: ${brickmould}. Wood jamb: primed, 5 1/2″ standard.` : "Catalog accessory rows load with the price book.";
 }

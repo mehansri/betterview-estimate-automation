@@ -133,8 +133,9 @@ def test_sample_quote_totals_remain_stable() -> None:
     )
 
     # 9489.71 before WC-500 doors moved to their calibrated 0.81 dealer factor
-    # (+1860 list x 0.04 x 1.30 markup x 1.13 HST = +109.29).
-    assert result["totals"]["customer_total"] == pytest.approx(9599.00)
+    # (+1860 list x 0.04 x 1.30 markup x 1.13 HST = +109.29), 9599.00 before the
+    # colour, trim, thickness and mullion rates read from Cantor in December 2026.
+    assert result["totals"]["customer_total"] == pytest.approx(9482.52)
     assert result["review_required"] is True
     assert any("outside printed" in warning["message"] for warning in result["warnings"])
 
@@ -206,9 +207,9 @@ def test_cantor_125401135_calibration_values_are_present() -> None:
     assert config["discount"] == pytest.approx(0.77)
     assert config["price_multiplier"] == pytest.approx(1.0)
     assert config["install"]["rate_per_sqft"] == pytest.approx(23.0)
-    assert config["engine"]["brickmould_override"]["rate_white_lf"] == pytest.approx(5.0)
-    assert config["engine"]["brickmould_override"]["rate_colour_lf"] == pytest.approx(5.6)
-    assert config["engine"]["oversize_glass"]["rate_sqft"] == pytest.approx(8.0)
+    assert config["engine"]["brickmould_override"]["rate_white_lf"] == pytest.approx(4.0)
+    assert config["engine"]["brickmould_override"]["rate_colour_lf"] == pytest.approx(4.6)
+    assert config["engine"]["large_unit"]["threshold_sqft"] == 35
 
 
 def test_cantor_125401159_triple_calibration_values_are_present() -> None:

@@ -99,6 +99,8 @@ def collection_key(spec: dict[str, Any]) -> str | None:
     kind = spec.get("type") or "window"
     if kind in ("patio_sliding", "patio_swing"):
         return kind
+    if kind == "patio_lite":
+        return "patio_sliding"  # WC-550 sidelites and WC-551 transoms go with the sliding doors
     if kind in ("unit", "bay_bow") and spec.get("layout"):
         return spec.get("series") or layout.DEFAULT_SERIES
     lite = next((item for item in spec.get("lites") or [] if isinstance(item, dict)), None)

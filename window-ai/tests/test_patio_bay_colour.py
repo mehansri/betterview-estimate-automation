@@ -63,11 +63,13 @@ def test_patio_door_without_trim_and_black_in_out() -> None:
 
 
 def test_patio_footage_follows_window_city() -> None:
-    from services.windowcity.quote import _patio_footage
+    from services.windowcity.quote import DOOR_BRICKMOULD_WIDTH, _patio_footage
 
     cfg = load_config()
-    assert [round(_patio_footage(w, 79.5, 2, cfg), 2) for w in (59.625, 71.625, 95.625)] == [18.83, 19.83, 21.83]
-    assert [round(_patio_footage(w, 79.5, 4, cfg), 2) for w in (118.375, 142.375, 190.375)] == [23.83, 25.83, 29.83]
+    assert [round(_patio_footage(w, 79.5, DOOR_BRICKMOULD_WIDTH, cfg), 2)
+            for w in (59.625, 71.625, 95.625)] == [18.83, 19.83, 21.83]
+    assert [round(_patio_footage(w, 79.5, DOOR_BRICKMOULD_WIDTH, cfg), 2)
+            for w in (118.375, 142.375, 190.375)] == [23.83, 25.83, 29.83]
 
 
 def test_patio_door_rejects_unoffered_colour_pairs_and_handing() -> None:
@@ -82,7 +84,7 @@ def test_patio_door_rejects_unoffered_colour_pairs_and_handing() -> None:
 def test_four_panel_black_in_out_door_asks_for_confirmation() -> None:
     result = price_quote({"lines": [door(10, "jj", "es")]})
     assert result["review_required"] is True
-    assert any("2-panel door only" in w["message"] for w in result["warnings"])
+    assert any("read from 2-panel doors only" in w["message"] for w in result["warnings"])
 
 
 # ------------------------------------------------------------ black interior
@@ -98,9 +100,8 @@ def test_black_interior_is_priced_as_black_in_out() -> None:
     base = white["components"][0]["list"]
     colour = [c for c in both["components"] if c["label"].startswith("Colour")][0]
     assert "black in/out" in colour["label"]
-    # Book 40% for exterior + interior black, billed in full (order 125400662,
-    # Alex Fraser); only exterior-only colour takes the calibrated 3/4.
-    assert colour["list"] == pytest.approx(round(base * 0.40, 2))
+    # Cantor, December 2026: 35% of the base for black both sides, 15% outside only.
+    assert colour["list"] == pytest.approx(base * 0.35, abs=0.01)
     assert both["dealer_each"] > exterior["dealer_each"] > white["dealer_each"]
 
 
@@ -128,7 +129,7 @@ def test_wood_jamb_by_depth_matches_the_printed_row() -> None:
     by_depth = raw_quote({"lines": [_window(accessories=[{"kind": "wood_jamb", "depth_in": 5.5}])]})
     assert by_name["lines"][0]["dealer_each"] == by_depth["lines"][0]["dealer_each"]
     jamb = [c for c in by_depth["lines"][0]["components"] if "wood jamb" in c["label"]][0]
-    assert "@ 5.00" in jamb["label"]
+    assert "@ 6.00" in jamb["label"]
 
 
 def test_custom_wood_jamb_depth_uses_the_custom_row() -> None:
@@ -159,7 +160,8 @@ def _bay(**extra) -> dict:
 
 
 def test_layout_bay_prices_like_its_lites_plus_bay_options() -> None:
-    legacy = {"type": "bay_bow", "head_seat": "up to 8ft wide", "coupler_lineal_ft": 10.0, "lites": [
+    # Couplers: (lites + 1) lengths of the billed height, 4 x 5 ft.
+    legacy = {"type": "bay_bow", "head_seat": "up to 8ft wide", "coupler_lineal_ft": 20.0, "lites": [
         {"style": "WC-100", "width": 24, "height": 60, "glazing": REGULAR},
         {"style": "WC-175", "width": 48, "height": 60, "glazing": REGULAR},
         {"style": "WC-100", "width": 24, "height": 60, "glazing": REGULAR}]}
@@ -167,13 +169,19 @@ def test_layout_bay_prices_like_its_lites_plus_bay_options() -> None:
     b = raw_quote({"lines": [legacy]})["lines"][0]
     assert a["dealer_each"] == b["dealer_each"]
     assert a["install_each"] == b["install_each"]
-    assert any("30° couplers 10 lf" in c["label"] for c in a["components"])
+    assert any("30° couplers 20 lf" in c["label"] for c in a["components"])
     assert [s["label"] for s in a["unit"]["sections"]] == ["Casement (left)", "Fixed", "Casement (right)"]
 
 
 def test_layout_bay_takes_a_wood_jamb_and_black_interior_but_not_brickmould() -> None:
-    jamb = raw_quote({"lines": [_bay(accessories=[{"kind": "wood_jamb", "depth_in": 5.5}])]})["lines"][0]
-    assert any(c["label"].startswith("assembly: 5 1/2") for c in jamb["components"])
+    spec = _bay(assembled=True, accessories=[{"kind": "wood_jamb", "depth_in": 5.5}])
+    spec.pop("head_seat")
+    jamb = raw_quote({"lines": [spec]})["lines"][0]
+    assert any(c["label"].startswith('assembly: 5.5" stock wood jamb') for c in jamb["components"])
+    # A plywood head & seat has its own jamb: Cantor bills no wood jamb with it.
+    head_seat = raw_quote({"lines": [_bay(accessories=[{"kind": "wood_jamb", "depth_in": 5.5}])]})
+    assert not any("wood jamb" in c["label"] for c in head_seat["lines"][0]["components"])
+    assert any("own 5 7/8\" jamb" in w for w in head_seat["warnings"])
     black = raw_quote({"lines": [_bay(colour_ext="black", colour_int="black")]})["lines"][0]
     assert sum("black in/out" in c["label"] for c in black["components"]) == 3
     with pytest.raises(PriceBookReviewRequired, match="welded"):
@@ -200,6 +208,25 @@ def test_bay_and_door_descriptions_and_drawings() -> None:
     assert [s["op"] for s in drawing(_bay())["sections"]] == ["casement", "fixed", "casement"]
     four = drawing({"type": "patio_sliding", "nominal_ft": 12})
     assert [s["hinge"] for s in four["sections"]] == [None, "right", "left", None]
+
+
+def test_bay_descriptions_say_how_the_bay_is_finished() -> None:
+    """frontend/lib/__tests__/products.test.ts asserts the same phrases."""
+    from services.descriptions import window_description
+
+    def trim(**extra) -> str:
+        spec = {**_bay(), **extra}
+        if "head_seat" not in extra:
+            spec.pop("head_seat")
+        return window_description({"spec": spec}).split(" - ")[3]
+
+    assert trim(head_seat="up to 8ft wide", insulated=True) == "Head & seat: up to 8ft wide (insulated)"
+    assert trim(welded_brickmould_lites=3) == "Welded brickmould"
+    assert trim(assembled=True) == "Assembled, no head & seat"
+    assert trim() == "Not assembled"
+    spec = {**_bay(assembled=True, steel=True)}
+    spec.pop("head_seat")
+    assert "Assembled, no head & seat - Steel in the joints" in window_description({"spec": spec})
 
 
 def test_descriptions_match_the_frontend_text() -> None:
@@ -232,8 +259,8 @@ def test_wood_jamb_priming_limits() -> None:
 
 
 def test_patio_door_standard_jamb_prices_on_the_door_row() -> None:
-    """The standard 4 1/2" patio jamb is not a printed window row; it bills at 4.00/lf."""
+    """The standard 4 1/2" patio jamb is not a printed window row; it bills at 5.00/lf."""
     line = door(6, "ww", "es", accessories=[{"kind": "wood_jamb", "name": '4 1/2"', "depth_in": 4.5, "finish": "primed"}])
     comps = raw_quote({"lines": [line]})["lines"][0]["components"]
     jamb = next(c["label"] for c in comps if "wood jamb" in c["label"])
-    assert jamb.startswith('4.5" primed wood jamb') and jamb.endswith("@ 4.00")
+    assert jamb.startswith('4.5" primed wood jamb') and jamb.endswith("@ 5.00")

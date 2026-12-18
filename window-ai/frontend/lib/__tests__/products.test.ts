@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { describeWindowSpec } from "@/lib/productDescriptions";
 import { CUSTOM_JAMB, defaultJamb, jambAccessory, jambDepthOptions, jambFromAccessories, jambLabel, specExteriorColour, withColourRules } from "@/lib/productOptions";
 import { frameColourFor, FRAME_SWATCHES } from "@/components/WindowUnitDrawing";
-import { addLite, bayProblem, BAY_PRESETS, headSeatFor, removeLite } from "@/lib/bayLayout";
+import { addLite, bayProblem, BAY_PRESETS, bayTrimOf, headSeatFor, removeLite } from "@/lib/bayLayout";
 import { slidingPanels } from "@/lib/patioLayout";
 import type { QuoteCatalog } from "@/lib/api";
 
@@ -102,6 +102,21 @@ describe("descriptions match the backend", () => {
     expect(describeWindowSpec(spec)).toBe(
       'Classic 3 1/4" (WC-100 series) bay window, 3 lites - 96 x 60 in - Lites: Casement (left) 24 x 60, Fixed 48 x 60, Casement (right) 24 x 60 - Head & seat: up to 8ft wide - Exterior colour: black - Interior colour: black - LoE 180 - argon gas - 5 1/2" primed wood jamb',
     );
+  });
+  it("says how a bay is finished and held together, like descriptions.py", () => {
+    // tests/test_patio_bay_colour.py asserts the same phrases on the backend.
+    const base = { type: "bay_bow" as const, style: "bay", series: "classic", width: 96, height: 60, glazing: { loe180: true, gas: "argon" }, layout: BAY_PRESETS[0].layout };
+    const trim = (extra: Record<string, unknown>) => describeWindowSpec({ ...base, ...extra }).split(" - ")[3];
+    expect(trim({ head_seat: "up to 8ft wide", insulated: true })).toBe("Head & seat: up to 8ft wide (insulated)");
+    expect(trim({ welded_brickmould_lites: 3 })).toBe("Welded brickmould");
+    expect(trim({ assembled: true })).toBe("Assembled, no head & seat");
+    expect(trim({})).toBe("Not assembled");
+    expect(describeWindowSpec({ ...base, assembled: true, steel: true })).toContain("Assembled, no head & seat - Steel in the joints");
+  });
+  it("reads a saved bay's trim back", () => {
+    expect(bayTrimOf({ head_seat: "up to 8ft wide" })).toBe("head_seat");
+    expect(bayTrimOf({ welded_brickmould_lites: 3 })).toBe("brickmould");
+    expect(bayTrimOf({ assembled: true } as Record<string, unknown>)).toBe("jamb");
   });
   it("describes a sliding door with its handing and kick lock", () => {
     expect(describeWindowSpec({ type: "patio_sliding", nominal_ft: 6, operation: "OX", colour_ext: "white", kick_lock: true, accessories: [{ kind: "wood_jamb", depth_in: 4.75 }] })).toBe(

@@ -1,14 +1,21 @@
 {
   "_comment": "Business pricing knobs. Edit these; never the data/ files. TODO markers must be filled in before quoting real customers.",
   "discount": 0.77,
-  "_discount": "Dealer cost = book list x this. 0.77 = 23% off list — confirmed to the cent against Cantor test order 125401135 (21 windows, 2026-08-04).",
+  "_discount": "Dealer cost = book list x this. 0.77 = 23% off list \u2014 confirmed to the cent against Cantor test order 125401135 (21 windows, 2026-08-04).",
   "price_multiplier": 1.0,
   "_price_multiplier": "Book-year drift knob. Confirmed 1.0 on 2026-08-04: the 2023 v18 book prices still match Cantor exactly.",
   "item_discounts": {
     "triple_pane_upcharge": 0.61616,
-    "argon_krypton_5050": 0.0
+    "argon_krypton_5050": 0.0,
+    "argon_triple": 0.0,
+    "i89": 0.757576,
+    "neat": 0.5,
+    "neat_triple": 0.5,
+    "laminated": 0.454545,
+    "tempered": 0.641234,
+    "undiscounted": 1.298701
   },
-  "_item_discounts": "Per-item multipliers on top of 'discount'. Calibrated from Cantor order 125401159 (triple test, 2026-08-04): the full triple package (both LoE panes billed + triple upcharge x 0.6162 + free 90/5 gas) nets to exactly $7.35/sqft-tier. 0.6162 = ~38.4% off the triple upcharge column. argon_krypton_5050 = 0.0: 90/5 mix free (confirmed).",
+  "_item_discounts": "Per-item multipliers on top of 'discount'. Calibrated from Cantor order 125401159 (triple test, 2026-08-04): the full triple package (both LoE panes billed + triple upcharge x 0.6162 + free 90/5 gas) nets to exactly $7.35/sqft-tier. 0.6162 = ~38.4% off the triple upcharge column. argon_krypton_5050 = 0.0: 90/5 mix free (confirmed). argon_triple = 0.0: argon on a triple free too. December 2026 (Cantor price reports, net per sqft = list x 0.77 x this): i89 3.00 -> 1.75; LoE 180 Neat 4.00 -> 1.54 (same as plain LoE 180), on double and triple glass alike (neat_triple). Cantor prices an order by the rules of its date: orders entered before about 20 May 2025 netted Neat on a triple at 1.99 (neat_triple 0.646104; NEAT/LoE triple 7.80/sqft-tier, price reports of 125400811 and 125400816), orders since at 1.54 (7.35, like LoE/LoE; price report of 125400991, June 2025); laminated 10.00 -> 3.50; tempered 8.00 per pane -> 3.95. 'undiscounted' undoes the 0.77 on charges Window City bills at full list (the thickness charge on glue chip, delta and sandblasted glass).",
   "markup": 0.3,
   "_markup": "Sell = (dealer cost + install) x (1 + markup).",
   "hst": 0.13,
@@ -19,56 +26,235 @@
   },
   "_install": "User rule 2026-08-04: installation = $23 x window sqft (W x H in inches / 144), minimum 10 sqft per window. Applied per lite on combinations/bay-bow; patio doors use their frame area. Install is not discounted (own labour) and is marked up with the windows at 'markup'.",
   "engine": {
-    "sqft_rounding": "none",
+    "sqft_rounding": "even_inch",
     "accessory_footage": "perimeter",
     "accessory_footage_allowance_in": 0,
     "colour": {
       "base": "base_only",
-      "pct_scale": 0.75,
-      "pct_scale_in_out": 1.0
+      "exterior_pct": 15,
+      "in_out_pct": 35,
+      "in_out_also_on": [
+        "HC-151"
+      ]
     },
     "triple_loe_panes": 2,
     "casement_max_height_in": 72,
     "triple_casement_warn_width_in": 36,
     "brickmould_override": {
       "code": "EP326",
-      "rate_white_lf": 5.0,
-      "rate_colour_lf": 5.6
-    },
-    "nailing_flange_override": {
-      "code": "eP-106",
-      "rate_white_lf": 3.0,
-      "rate_colour_lf": 3.0
-    },
-    "oversize_glass": {
-      "threshold_sqft": 35,
-      "rate_sqft": 8.0
+      "rate_white_lf": 4.0,
+      "rate_colour_lf": 4.6
     },
     "mullion": {
       "horizontal_rate_lf": 22.0,
-      "horizontal_label": "1\" horizontal reinforcement mullion (EP-155)"
+      "horizontal_label": "1\" horizontal reinforcement mullion (EP-155)",
+      "vertical_over_in": 66.0,
+      "vertical_loaded_min_in": 62.0,
+      "vertical_load_in": 40.0,
+      "horizontal_min_in": 70.0,
+      "horizontal_min_crossed_in": 108.0,
+      "crossed_vertical_min_width_in": 100.0,
+      "crossed_vertical_min_length_in": 120.0,
+      "heritage_vertical_each": 38.96
     },
     "stock_wood_jamb_rates_lf": {
-      "4.5": 4.0
+      "4.5": 5.0,
+      "5.5": 6.0
     },
     "patio": {
       "dealer_factor": 0.81,
       "brickmould": {
         "code": "EP326",
-        "rate_white_lf": 5.0,
-        "rate_colour_lf": 5.8
+        "rate_white_lf": 4.0,
+        "rate_colour_lf": 4.8,
+        "rate_light_colour_lf": 4.6
       },
-      "wood_jamb_rate_lf_to_4_5": 4.0,
+      "wood_jamb_rate_lf_to_4_5": 5.0,
       "kick_lock_list": 40.0,
-      "black_interior_hardware_list": 158.39,
-      "footage_allowance_in": {
-        "2": 6,
-        "4": 8
+      "black_interior_hardware_list": 140.0,
+      "security_bar_list": 50.0,
+      "handles_list": {
+        "classic-10": 0.0,
+        "classic-10 key lock": 40.0,
+        "classic-14": 140.0,
+        "roto modern-13": null
+      },
+      "laminated_per_panel": {
+        "5": 231.0,
+        "6": 280.0,
+        "8": 371.0
+      },
+      "tint_factor": 1.0,
+      "grille_prairie_per_panel": {
+        "6": 198.0,
+        "8": 240.0
+      },
+      "grille_non_standard_per_panel": 70.0,
+      "custom": {
+        "max_height_in": 108,
+        "max_width_2_panel_in": 96,
+        "height_bands_in": [
+          84,
+          95.625,
+          107.5,
+          108
+        ],
+        "base_white": {
+          "5": [
+            1480,
+            1980,
+            2580,
+            3080
+          ],
+          "6": [
+            1620,
+            2120,
+            2720,
+            3220
+          ],
+          "8": [
+            1880,
+            2480,
+            3080,
+            3980
+          ],
+          "10": [
+            3260,
+            4260,
+            5260,
+            6460
+          ],
+          "12": [
+            3540,
+            4540,
+            5540,
+            6740
+          ],
+          "16": [
+            4060,
+            5260,
+            6460,
+            8260
+          ]
+        },
+        "triple_extra_per_panel": 400.0,
+        "over_8ft": {
+          "base_white": [
+            2770,
+            3770,
+            4770,
+            5970
+          ],
+          "two_tone": 836.0,
+          "black_in_out": 1272.0,
+          "loe180_per_panel": 126.0,
+          "triple_upcharge_per_panel": 234.0,
+          "laminated_per_panel": 231.0
+        }
+      },
+      "lites": {
+        "base_sqft": 26.0,
+        "min_sqft": 10.0,
+        "tempered_sqft": 8.0
+      },
+      "transom_mullion_lf": 30.0,
+      "transom_joint_in": 1.0324,
+      "triple_upcharge_per_panel": {
+        "5": 117.0,
+        "6": 140.0,
+        "8": 186.5
+      },
+      "blinds_per_panel": {
+        "5": 600.0,
+        "6": 650.0,
+        "8": 650.0
+      },
+      "_handles_list": "List price per handle set. Classic-10 with no key lock is standard (its dummy set on a 4-panel door is free, 125401186); with a key lock Cantor bills 40 per set, the dummy set included (125401099: OXXO 2 x 40, OX 40)."
+    },
+    "large_unit": {
+      "threshold_sqft": 35,
+      "base_add_sqft": [
+        [
+          35,
+          5.0
+        ],
+        [
+          45,
+          7.5
+        ]
+      ]
+    },
+    "glass": {
+      "i89_sqft": 3.0,
+      "neat_sqft": 4.0,
+      "loe366_sqft": 6.0,
+      "laminated_sqft": 10.0,
+      "tempered_sqft": 8.0,
+      "tempered_laminated_sqft": 16.0,
+      "thickness_sqft": 1.5,
+      "thickness_free_from_sqft": {
+        "classic": 19.3,
+        "heritage": 18.0
+      },
+      "tints_sqft": {
+        "grey": 4.0,
+        "frosted": 4.0,
+        "glue_chip": 8.0,
+        "sandblasted": 10.0,
+        "delta": 19.0,
+        "bronze": 25.0,
+        "black_painted": 6.0
+      },
+      "dummy_window": 50.0,
+      "thickness_6mm_free_over_sqft": 40
+    },
+    "max_size_in": {
+      "WC-175": [
+        72,
+        72
+      ]
+    },
+    "cantor_prompt_size_in": {
+      "_note": "Cantor 2026-12-17 (unsaved TEST rows): past these sizes it asks 'exceeds maximum ... Continue anyway?' (or 'falls short of the minimum'). It is a prompt, not a refusal: Better View orders include Classic awnings to 67x24 and 38x65 and Heritage to 63x22 and 47x58, all with sash steel. Between the printed range and these sizes Cantor takes the awning without a restriction (44x44 and 54x48 Classic, triple and double + i89; 54x48 Heritage HC-126 triple, read the same day).",
+      "WC-125": {
+        "min": [
+          16,
+          12
+        ],
+        "max": [
+          54,
+          48
+        ]
+      },
+      "HC-426": {
+        "max": [
+          54,
+          48
+        ]
+      },
+      "HC-126": {
+        "max": [
+          54,
+          48
+        ]
       }
-    }
+    },
+    "sdl_heritage_black": 36.0,
+    "baybow": {
+      "_note": "Cantor 2026-12-17 (12 bays and bows on 9 orders): a bay or bow assembled with no head & seat bills 'mulled elements assembled' by lite count (3: 350, book 360; 4: 400; 5: 450), brickmould or not; brickmould and wood jamb by the foot round the frame. Couplers are the book's 3.00/lf on (lites + 1) lengths of the billed height, x1.2 with a black interior. The insulated head & seat add is billed at full list. Lites take an equal share of the brickmould (2 x BM / lites wider, 2 x BM taller).",
+      "assembled_no_head_seat_list": {
+        "3": 350.0,
+        "4": 400.0,
+        "5": 450.0
+      },
+      "coupler_rate_lf": 3.0,
+      "coupler_coloured_interior_factor": 1.2
+    },
+    "_vent_latches_set": "Cantor 'Set of Vent Latches' on double sliders / double hungs, list per window (125401167, Dec 2026)",
+    "vent_latches_set": 2.0
   },
-  "_engine": "Rules the book leaves ambiguous, calibrated to the cent against Cantor orders 125401135 + 125401159 (2026-08-04). Without brickmould: accessory footage = exact perimeter. With brickmould: billed window size = BM outer dims (W+2x width) and footage = 2(W+H)+8x width — handled automatically. colour: capstock % billed on the base column only at 3/4 of the book pct (Jet Black 20% -> 15%; only black verified). brickmould_override: Cantor's installed 1-inch Classic BM is EP326 at 5.00/5.60 per lf, not the book's EP-226 4.00 row. oversize_glass: 6mm at $8.00/sqft list past 35 sqft (double). mullion: order 125401186 (AW5 72x72) billed the horizontal steel mullion as 1\" EP-155 at the 22.00/lf vertical rate, not the book's 2\" EP-156 at 30.00; mulled lites are billed at division + 2x assembly brickmould. nailing_flange_override: Window City order 125401151 (Ranj triplex, 2026-07-17, all Jet Black with 5 1/2-inch wood jamb) billed jamb + flange at $8.00/lf list vs the book's 5.00 + 2.00; the extra $1/lf goes on the flange for white and colour alike (white unverified; erring high because under-quoting costs margin). Argon on triple was not billed on that order but is still charged here (over-quoting accepted).",
-  "_engine_patio": "WC-500 sliding doors, calibrated to the cent on orders 125401186 (Common Configs V2/V3, 24 standard doors, white and Jet Black/White) and 125401100/125401102 (April 2026). Door, glass, assembly, kick lock and colour are billed at 0.81 of list (not 0.77); brickmould and wood jamb at the normal discount. Brickmould EP326 is 5.00/lf white and 5.80/lf coloured on doors (5.60 on windows). A 4 1/2in patio jamb is 4.00/lf; deeper jambs use the window wood-jamb rows. Triple pane bills the LoE 180 add plus the triple package. Footage = W + 2H + 6in (2 panel) or + 8in (4 panel), rounded up to an even inch. Kick lock 40.00 per operating panel pair. Black in/out (order 125401100, one 6ft OX triple) carried 158.39 list on top of the book's black in/out add - black/black hardware and kick lock; confirm on a second black/black door, especially a 4-panel.",
+  "_engine": "Rules the book leaves ambiguous, read off Cantor's own Price Report (the list price and discount of every charge) in December 2026 and checked against the dealer price printed on 2025-2026 orders (tests/test_cantor_prices.py). sqft_rounding even_inch: width and height, each including the brickmould on both sides, round UP to an even inch; that size sets both the billed area and the trim footage. Mulled sections take their share of the outer size: each joint takes 0.025in off the sections beside it, 0.5162in where the joint is a steel mullion. colour: 15% of the base column for every exterior colour, 35% for black in / black out. Trim per lineal ft: brickmould EP326 4.00 (4.60 coloured), 4 1/2in jamb 5.00, 5 1/2in jamb 6.00, nailing flange 2.00. A flush 'Classic BM - 0 inch' brickmould bills at the same rate. large_unit.base_add_sqft: base rate +5.00/sqft above 35 sqft and +7.50 above 45. glass.thickness_sqft: per pane, for 4mm glass the size does not call for (classic sizes from 19.3 sqft and heritage from 18 carry 4mm free) and for 6mm on sizes up to thickness_6mm_free_over_sqft. max_size_in: Cantor refuses a larger single frame [width, height]. cantor_prompt_size_in: past these sizes Cantor asks 'continue anyway?' (awnings, read 2026-12-17); bigger ones have been ordered with sash steel, so the estimator asks for review instead of refusing, and only notes a size between the printed range and these. mullion: steel in a vertical joint longer than 66in, or from 62in when the glass either side adds up to 40in or more; in a horizontal joint from 70in wide, or 108in where it crosses a vertical joint. On those four-panel units the vertical joint takes steel only from 100in wide or 120in long (crossed_vertical_min_*; Window City steeled 3 of 19 since July 2025, decided 2026-12-17); below that a note gives the cost. Horizontal and vertical steel are both billed as 1in EP-155 at 22.00/lf; a heritage 4 1/2in frame adds heritage_vertical_each to every vertical steel mullion. Argon on triple is free (item_discounts.argon_triple 0.0): Window City lists it but discounts all of it (Cantor 125401103 item 8; order 125401151's triple sliders). Decided by the user 2026-12-17 to match Cantor.",
+  "_engine_patio": "WC-500 sliding doors, from Cantor price reports (December 2026). Door, colour, glass, hardware, assembly, kick lock and grilles are billed at 0.81 of list; grey/bronze tint at full list; brickmould, jamb and other trim at the normal discount. Footage = W + 2H on the size rounded up to even inches with brickmould. custom: non-standard sizes price by the next standard width up and a height band; colour and glass use the same width's standard rates, and triple adds 400 a panel. over_8ft: a 2-panel door wider than 95 5/8in (up to 96in) has its own base, two-tone (836), black/black (1272), LoE (126 a pane), triple upcharge (234 a panel, plus the 400 custom charge) and laminated (231 a panel, the 5' rate) - all read in Cantor 2026-12-17. Height bands cut at exactly 84, 95 5/8 and 107 1/2in: 107 5/8in and up (to the 108in maximum) is a fourth band, read in Cantor 2026-12-17 for every width (5ft +500, 6ft +500, 8ft +900, over-8ft +1200, 10ft and 12ft +1200, 16ft +1800 over the third band). LoE 272 is not made for sliding doors. Wider than 96in (2 panel) or taller than 108in is refused. Brickmould or a wood jamb makes the door assembled (and charged for it); a nailing flange alone does not. blinds_per_panel: blinds between the glass, double pane only. black_interior_hardware_list: black/black handle set, per operating panel; the kick lock is separate. lites: WC-550 sidelites and WC-551 transoms at 26.00/sqft on the frame rounded to even inches (no brickmould), 0.81 of list like the door, glass at the normal discount on the size with brickmould. transom_mullion_lf: steel mullion between a door and the transom above it.",
   "defaults": {
     "wood_jamb": "5 1/2\"",
     "patio_wood_jamb": "4 1/2\"",
@@ -78,5 +264,93 @@
       "patio": 4.5
     }
   },
-  "_defaults": "New window lines start with a 5 1/2in primed wood jamb and new patio doors with a 4 1/2in primed wood jamb (user rules 2026-09-28). Reps can pick another depth or a custom depth and can leave a jamb unfinished. Primed white is only offered up to 6 1/4in on windows and 4 1/2in on patio doors; a deeper jamb is always unfinished."
+  "_defaults": "New window lines start with a 5 1/2in primed wood jamb and new patio doors with a 4 1/2in primed wood jamb (user rules 2026-09-28). Reps can pick another depth or a custom depth and can leave a jamb unfinished. Primed white is only offered up to 6 1/4in on windows and 4 1/2in on patio doors; a deeper jamb is always unfinished.",
+  "house_packages": {
+    "includes": [
+      "1\" brickmould to match the frame (EP326 installed on patio doors)",
+      "5 1/2\" primed wood jamb on windows, 4 1/2\" primed on patio doors",
+      "Full screens, white frame, black mesh",
+      "Fold-away handles",
+      "4SG black spacer",
+      "Patio doors assembled, with kick lock"
+    ],
+    "packages": [
+      {
+        "id": "heritage_triple",
+        "name": "Heritage Maximum triple",
+        "role": "House standard",
+        "series": "heritage_maximum",
+        "glazing": {
+          "loe180": true,
+          "i89": false,
+          "triple": true,
+          "gas": "90/5"
+        },
+        "door_glazing": {
+          "loe180": true,
+          "i89": false,
+          "triple": true,
+          "gas": "argon"
+        },
+        "why": [
+          "4 1/2\" Heritage Maximum frame with a 1 3/8\" triple-pane unit: LoE 180 on both outer panes, 90% argon / 5% krypton.",
+          "ENERGY STAR Most Efficient on every style, the best ratings Window City makes; grilles take off 2-3 ER points and it stays Most Efficient.",
+          "What Better View orders on most Heritage jobs since July 2025.",
+          "A Heritage triple must be the 1 3/8\" unit; Cantor refuses a thinner one in this frame (minimum 1.380\")."
+        ],
+        "cost_note": "The dearest of the three. On a 30-window job priced in Cantor (Dec 2026), Classic triple supply cost 11% less and Classic double + i89 19% less."
+      },
+      {
+        "id": "classic_triple",
+        "name": "Classic triple",
+        "role": "Best-value triple",
+        "series": "classic",
+        "glazing": {
+          "loe180": true,
+          "i89": false,
+          "triple": true,
+          "gas": "90/5"
+        },
+        "door_glazing": {
+          "loe180": true,
+          "i89": false,
+          "triple": true,
+          "gas": "argon"
+        },
+        "why": [
+          "3 1/4\" Classic frame with the same triple glass (LoE 180 x2, 90% argon / 5% krypton) in a 1 3/16\" unit.",
+          "ENERGY STAR Most Efficient on every style. 90/5 costs the same as argon on a triple, and with argon alone the casement and awning drop to Qualified (ER 37), so keep 90/5.",
+          "The most common Classic order since July 2025.",
+          "Triple casements are printed to 32\" wide; Window City builds them to 36\" with warranty."
+        ],
+        "cost_note": "About 11% under Heritage Maximum triple on the same job."
+      },
+      {
+        "id": "classic_i89",
+        "name": "Classic double + i89",
+        "role": "Economy, still ENERGY STAR",
+        "series": "classic",
+        "glazing": {
+          "loe180": true,
+          "i89": true,
+          "triple": false,
+          "gas": "argon"
+        },
+        "door_glazing": {
+          "loe180": true,
+          "i89": true,
+          "triple": false,
+          "gas": "argon"
+        },
+        "why": [
+          "3 1/4\" Classic frame, double pane: LoE 180 outside, i89 on the room-side glass, 92% argon.",
+          "i89 is what makes a Classic casement or awning ENERGY STAR: in plain LoE 180 they rate ER 33 and are not ENERGY STAR; with i89 they are Qualified, and the fixed is Most Efficient.",
+          "Watch grilles: Window City prints no ENERGY STAR rating on a Classic casement or awning in double + i89 with grilles. Use the Classic triple there if the rating matters.",
+          "Better View's usual Classic double since 2025."
+        ],
+        "cost_note": "About 19% under Heritage Maximum triple and 9% under Classic triple on the same job; i89 adds about $17 dealer to a 30x48 casement over plain LoE 180."
+      }
+    ]
+  },
+  "_house_packages": "What Better View quotes by collection, and why (built 2026-12-17 from every order since July 2025 and the Keystone ratings printed on them). The quote builder applies a package to the line being built, or to every line: series, glass, brickmould to match the frame and the standard primed jamb; colour, size, grilles, tempered and privacy glass stay as they are. Energy ratings are looked up from data/energy.json when the catalog is served."
 }

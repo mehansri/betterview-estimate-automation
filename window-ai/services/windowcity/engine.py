@@ -22,6 +22,7 @@ SUPPORTED_TYPES = {
     "unit",
     "patio_sliding",
     "patio_swing",
+    "patio_lite",
     "bay_bow",
 }
 
@@ -273,12 +274,59 @@ def catalog_payload() -> dict[str, Any]:
             ]
             for kind in ("single", "double") if kind in patio.get("swing", {})
         },
+        "patio_options": _patio_options_payload(),
+        "house_packages": house_packages_payload(),
         "baybow": {
             "head_seat_sizes": [row["size"] for row in baybow.get("head_seat_plywood", [])],
             "welded_brickmould_lites": [row["lites"] for row in baybow.get("brickmould_no_head_seat", [])],
             "lite_counts": [3, 4, 5, 6],
             "angles": {style: list(angles) for style, angles in BAY_ANGLES.items()},
         },
+    }
+
+
+# The styles a package's energy line names, in the order a rep reads them.
+PACKAGE_ENERGY_OPS = ("casement", "awning", "fixed")
+
+
+def house_packages_payload() -> list[dict[str, Any]]:
+    """What Better View quotes by collection, with each package's certified energy ratings."""
+    block = load_config().get("house_packages") or {}
+    includes = list(block.get("includes") or [])
+    packages = []
+    for package in block.get("packages") or []:
+        styles = layout.SERIES.get(package["series"], {}).get("styles", {})
+        energy = {}
+        for op in PACKAGE_ENERGY_OPS:
+            code = styles.get(op)
+            rating = catalog.energy_rating(code, package["glazing"]) if code else None
+            energy[op] = ({"style": code, "er": rating["er"], "u_ip": rating["u_ip"], "u_si": rating["u_si"],
+                           "energy_star": rating["energy_star"]} if rating else None)
+        packages.append({**package, "series_label": layout.SERIES.get(package["series"], {}).get("label"),
+                         "includes": includes, "energy": energy})
+    return packages
+
+
+def _patio_options_payload() -> dict[str, Any]:
+    """What a sliding door can take beyond its standard size, for the door screen.
+
+    Sizes are "pair" widths in feet: a 4-panel door's panels are the 2-panel
+    door's of half its width (a 12' OXXO has 6' panels).
+    """
+    pcfg = load_config()["engine"]["patio"]
+    custom = pcfg["custom"]
+    return {
+        "custom": {
+            "max_width_2_panel_in": custom["max_width_2_panel_in"],
+            "max_height_in": custom["max_height_in"],
+            "height_bands_in": custom["height_bands_in"],
+        },
+        "transom_joint_in": pcfg["transom_joint_in"],
+        "laminated_sizes_ft": sorted(int(k) for k in pcfg["laminated_per_panel"]),
+        "blinds_sizes_ft": sorted(int(k) for k in pcfg["blinds_per_panel"]),
+        "prairie_grille_sizes_ft": sorted(int(k) for k in pcfg["grille_prairie_per_panel"]),
+        "handles": [name for name, price in pcfg["handles_list"].items() if price is not None],
+        "lite_min_sqft": pcfg["lites"]["min_sqft"],
     }
 
 

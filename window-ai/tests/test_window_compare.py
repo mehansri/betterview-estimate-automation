@@ -37,7 +37,7 @@ def _price(line):
     return price_quote({"defaults": {}, "lines": [line]})["lines"][0]
 
 
-def test_coating_and_tint_name_the_glass_without_changing_the_price():
+def test_coating_and_tint_name_the_glass_and_price_it():
     plain = _price(_unit())
     sun = _price(_unit(glazing={**DOUBLE, "coating": "loe272"}))
     assert sun["list_each"] == plain["list_each"]
@@ -46,7 +46,9 @@ def test_coating_and_tint_name_the_glass_without_changing_the_price():
     unnamed = _price(_unit(glazing={**DOUBLE, "frost_tint": True}))
     for tint, label in (("grey", "Grey tint"), ("bronze", "Bronze tint"), ("frosted", "Frosted glass")):
         named = _price(_unit(glazing={**DOUBLE, "frost_tint": True, "tint": tint}))
-        assert named["list_each"] == unnamed["list_each"]
+        # Grey and frosted are the stock rate; bronze is a special order (Cantor).
+        assert (named["list_each"] > unnamed["list_each"]) is (tint == "bronze")
+        assert named["list_each"] >= unnamed["list_each"]
         assert any(item["label"] == label for item in named["components"])
         text = window_description({"spec": _unit(glazing={**DOUBLE, "frost_tint": True, "tint": tint})})
         assert label in text

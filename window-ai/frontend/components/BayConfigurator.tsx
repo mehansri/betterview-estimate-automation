@@ -8,7 +8,7 @@ import FinishStep from "@/components/configurator/FinishStep";
 import { ChipGroup, Glyph, InchInput, OptionCard, SectionTitle, Stepper, ToolButton } from "@/components/configurator/parts";
 import { DivisionEditor, layoutDrawing, PresetGrid, SectionPalette, useLayoutEditor } from "@/components/configurator/layoutEditor";
 import { blackInteriorStyles, FinishOptions, WINDOW_GASES, WINDOW_GLASS } from "@/lib/productOptions";
-import { addLite, BAY_PRESETS, bayProblem, headSeatFor, liteCount, MAX_LITES, MIN_LITES, removeLite } from "@/lib/bayLayout";
+import { addLite, BAY_PRESETS, bayProblem, BayTrim, headSeatFor, liteCount, MAX_LITES, MIN_LITES, removeLite } from "@/lib/bayLayout";
 import { LayoutNode, LayoutPreset, layoutSummary, OPERATION_LABELS, sectionLabel, sectionSizeProblem, WindowOperation } from "@/lib/windowLayout";
 
 /** The bay fields the configurator edits; names match QuoteBuilder's draft. */
@@ -22,7 +22,9 @@ export type BayValue = FinishOptions & {
   bay_style: string;
   head_seat: string;
   insulated: boolean;
-  welded_bm: boolean;
+  bay_trim: BayTrim;
+  bay_assembled: boolean;
+  bay_steel: boolean;
   cable_support: boolean;
 };
 
@@ -79,7 +81,7 @@ export default function BayConfigurator({ catalog, value, onChange, colours, pri
   function applyPreset(preset: LayoutPreset) {
     const style = (preset as LayoutPreset & { style?: string }).style || "bay";
     editor.setSelected([[]]);
-    onChange({ layout: JSON.parse(JSON.stringify(preset.layout)) as LayoutNode, preset: preset.id, bay_style: style, width: preset.width, height: preset.height, head_seat: value.welded_bm ? value.head_seat : headSeatFor(preset.width, headSeatSizes) });
+    onChange({ layout: JSON.parse(JSON.stringify(preset.layout)) as LayoutNode, preset: preset.id, bay_style: style, width: preset.width, height: preset.height, head_seat: value.bay_trim === "head_seat" ? headSeatFor(preset.width, headSeatSizes) : value.head_seat });
   }
 
   return (
@@ -178,6 +180,7 @@ export default function BayConfigurator({ catalog, value, onChange, colours, pri
             { key: "i89", label: "i89" },
             { key: "triple", label: "Triple pane" },
             { key: "tri_pane_lami", label: "Tri-pane laminated" },
+            { key: "laminated", label: "Laminated inside pane" },
             { key: "frost_tint", label: "Frost / tint (all lites)" },
           ]}
           tempered="On every lite, priced by the square foot. To temper only some lites, pick them under Lites instead."
@@ -199,23 +202,35 @@ export default function BayConfigurator({ catalog, value, onChange, colours, pri
           brickmould={null}
           extraTrim={(
             <div className="space-y-3">
-              <div className="grid gap-2 sm:grid-cols-2">
-                <OptionCard active={!value.welded_bm} onClick={() => onChange({ welded_bm: false, head_seat: value.head_seat || suggestedHeadSeat })} className="p-3">
+              <div className="grid gap-2 sm:grid-cols-3">
+                <OptionCard active={value.bay_trim === "head_seat"} onClick={() => onChange({ bay_trim: "head_seat", head_seat: value.head_seat || suggestedHeadSeat })} className="p-3">
                   <p className="pr-6 text-sm font-semibold text-slate-900">Plywood head & seat</p>
                   <p className="text-[11px] text-slate-500">3/4″ plywood, good one side · 5 7/8″ standard jamb</p>
                 </OptionCard>
-                <OptionCard active={value.welded_bm} onClick={() => onChange({ welded_bm: true })} className="p-3">
+                <OptionCard active={value.bay_trim === "brickmould"} onClick={() => onChange({ bay_trim: "brickmould" })} className="p-3">
                   <p className="pr-6 text-sm font-semibold text-slate-900">Welded brickmould</p>
-                  <p className="text-[11px] text-slate-500">No head & seat · {lites}-lite welded brickmould</p>
+                  <p className="text-[11px] text-slate-500">No head & seat · assembled, {lites}-lite welded brickmould</p>
+                </OptionCard>
+                <OptionCard active={value.bay_trim === "jamb"} onClick={() => onChange({ bay_trim: "jamb" })} className="p-3">
+                  <p className="pr-6 text-sm font-semibold text-slate-900">Jamb only</p>
+                  <p className="text-[11px] text-slate-500">No head & seat or brickmould · the wood jamb above, if picked</p>
                 </OptionCard>
               </div>
-              {!value.welded_bm ? (
+              {value.bay_trim === "jamb" ? (
+                <div className="rounded-xl border border-slate-200 bg-white p-3">
+                  <label className="flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={value.bay_assembled} onChange={(e) => onChange({ bay_assembled: e.target.checked })} />Assembled by Window City</label>
+                  <p className="mt-1 text-[11px] text-slate-500">{value.bay_assembled ? `Charged as “mulled elements assembled” (${lites} lites).` : "The lites come loose with their couplers; no assembly charge."}</p>
+                </div>
+              ) : null}
+              {value.bay_trim === "head_seat" ? (
                 <div className="rounded-xl border border-slate-200 bg-white p-3">
                   <ChipGroup label="Head & seat" options={headSeatSizes.map((size) => ({ id: size, label: size }))} value={value.head_seat || suggestedHeadSeat} onChange={(head_seat) => onChange({ head_seat })} />
                   {value.head_seat && value.head_seat !== suggestedHeadSeat ? <p className="mt-2 text-[11px] text-amber-700">{Number(value.width)}″ wide usually takes “{suggestedHeadSeat}”.</p> : null}
                   <label className="mt-3 flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={value.insulated} onChange={(e) => onChange({ insulated: e.target.checked })} />Insulated head & seat</label>
+                  {value.wood_jamb ? <p className="mt-2 text-[11px] text-slate-500">The wood jamb above isn&apos;t added: the head & seat has its own 5 7/8″ jamb.</p> : null}
                 </div>
               ) : null}
+              <label className="flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={value.bay_steel} onChange={(e) => onChange({ bay_steel: e.target.checked })} />Steel in the joints between lites (only when ordered; not added on its own)</label>
               <label className="flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={value.cable_support} onChange={(e) => onChange({ cable_support: e.target.checked })} />Grip-Tite cable support (for projecting bays)</label>
             </div>
           )}

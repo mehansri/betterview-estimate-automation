@@ -15,6 +15,7 @@ import {
   GRILLE_COLOURS,
   GRILLE_COLOURS_NOT_OFFERED,
   GRILLE_STYLES,
+  I89_COATINGS,
   INTERIOR_COLOURS,
   jambDepthIn,
   jambDepthOptions,
@@ -28,10 +29,7 @@ import {
 } from "@/lib/productOptions";
 import { fmtInches } from "@/lib/windowLayout";
 
-const COATING_CHOICES = Object.entries(GLASS_COATINGS).map(([id, label]) => ({ id, label }));
-const TINT_CHOICES = Object.entries(GLASS_TINTS).map(([id, label]) => ({ id, label }));
-
-type Flag = { key: "loe180" | "i89" | "triple" | "tri_pane_lami" | "frost_tint"; label: string };
+type Flag = { key: "loe180" | "i89" | "triple" | "tri_pane_lami" | "frost_tint" | "laminated" | "blinds"; label: string; disabled?: string };
 
 type Props = {
   catalog: QuoteCatalog;
@@ -59,6 +57,11 @@ type Props = {
   grilleNote?: ReactNode;
   /** Offer tempered (safety) glass on the whole window; says what the choice covers. */
   tempered?: ReactNode;
+  /** The low-e coatings and tints the product is made with (GLASS_COATINGS, GLASS_TINTS ids); all of them by default. */
+  coatings?: string[];
+  tints?: string[];
+  /** Offer frost or tint on one sash only (a single hung window or slider). */
+  oneSashTint?: boolean;
 };
 
 function Swatch({ colour, active, onClick, disabled, title }: { colour: string; active: boolean; onClick: () => void; disabled?: boolean; title?: string }) {
@@ -72,7 +75,7 @@ function Swatch({ colour, active, onClick, disabled, title }: { colour: string; 
 }
 
 /** Glass & finish: the same colours, glass and trim fields, in the same order, for every product. */
-export default function FinishStep({ catalog, value, onChange, colours, glass, unavailableGlass = {}, gases, flags, interiorUnavailable, lead, brickmould, extraTrim, glassNote, jambProduct = "window", grilles = false, grilleNote, tempered }: Props) {
+export default function FinishStep({ catalog, value, onChange, colours, glass, unavailableGlass = {}, gases, flags, interiorUnavailable, lead, brickmould, extraTrim, glassNote, jambProduct = "window", grilles = false, grilleNote, tempered, coatings = Object.keys(GLASS_COATINGS), tints = Object.keys(GLASS_TINTS), oneSashTint = false }: Props) {
   const set = (patch: Partial<FinishOptions>) => onChange(withColourRules(value, patch));
   const current = activeGlass(glass, value);
   const depths = jambDepthOptions(catalog, jambProduct);
@@ -81,6 +84,9 @@ export default function FinishStep({ catalog, value, onChange, colours, glass, u
   const depth = jambDepthIn(value, catalog);
   const primeable = depth !== null && depth <= primedMax + 1e-6;
   const primed = jambIsPrimed(value, catalog, jambProduct);
+  const coating = value.coating && coatings.includes(value.coating) && (!value.i89 || I89_COATINGS.includes(value.coating)) ? value.coating : "loe180";
+  const coatingChoices = coatings.map((id) => ({ id, label: GLASS_COATINGS[id] || id, disabled: value.i89 && !I89_COATINGS.includes(id) }));
+  const tintChoices = tints.map((id) => ({ id, label: GLASS_TINTS[id] || id }));
 
   return (
     <div className="space-y-6">
@@ -132,14 +138,25 @@ export default function FinishStep({ catalog, value, onChange, colours, glass, u
         {gases.length > 1 ? <div className="mt-3"><ChipGroup label="Gas" options={gases} value={value.gas} onChange={(gas) => set({ gas })} /></div> : null}
         <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-700">
           {flags.map((flag) => (
-            <label key={flag.key} className="flex items-center gap-2"><input type="checkbox" checked={Boolean(value[flag.key])} onChange={(e) => set({ [flag.key]: e.target.checked } as Partial<FinishOptions>)} />{flag.label}</label>
+            <label key={flag.key} className={`flex items-center gap-2 ${flag.disabled ? "text-slate-400" : ""}`} title={flag.disabled}>
+              <input type="checkbox" checked={Boolean(value[flag.key])} disabled={Boolean(flag.disabled) && !value[flag.key]} onChange={(e) => set({ [flag.key]: e.target.checked } as Partial<FinishOptions>)} />{flag.label}
+            </label>
           ))}
         </div>
-        {jambProduct === "window" && value.loe180 && !value.i89 ? (
-          <div className="mt-3"><ChipGroup label="Low-e coating (same price)" options={COATING_CHOICES} value={value.coating === "loe272" ? "loe272" : "loe180"} onChange={(coating) => set({ coating: coating === "loe180" ? "" : coating })} /></div>
+        {flags.some((flag) => flag.disabled) ? (
+          <p className="mt-1 text-[11px] text-slate-500">{flags.filter((flag) => flag.disabled).map((flag) => `${flag.label}: ${flag.disabled}`).join(" ")}</p>
         ) : null}
-        {value.frost_tint ? (
-          <div className="mt-3"><ChipGroup label="Which tint to order (same price)" options={jambProduct === "window" ? TINT_CHOICES : TINT_CHOICES.filter((item) => item.id !== "frosted")} value={value.tint || ""} onChange={(tint) => set({ tint })} /></div>
+        {value.loe180 && coatings.length > 1 ? (
+          <div className="mt-3"><ChipGroup label="Low-e coating" options={coatingChoices} value={coating} onChange={(next) => set({ coating: next === "loe180" ? "" : next })} /></div>
+        ) : null}
+        {value.frost_tint && tints.length ? (
+          <div className="mt-3"><ChipGroup label="Tint or privacy glass" options={tintChoices} value={value.tint || ""} onChange={(tint) => set({ tint })} /></div>
+        ) : null}
+        {value.frost_tint && oneSashTint ? (
+          <label className="mt-2 flex items-center gap-2 text-sm text-slate-700">
+            <input type="checkbox" checked={Boolean(value.tint_one_sash)} onChange={(e) => set({ tint_one_sash: e.target.checked })} />
+            One sash only (e.g. the bottom sash), at half the frost / tint price
+          </label>
         ) : null}
         {tempered ? (
           <div className="mt-3 rounded-xl border border-slate-200 bg-white px-4 py-3">

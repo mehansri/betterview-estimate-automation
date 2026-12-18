@@ -12,7 +12,7 @@ import {
   coatsFor, colourOf, coloursFor, decode, type Coat, type Design, type Grille, frameOf, insidesFor, type Panes, type Safety, type Side, type Tint, typeOf, type VinylType, type Wall, withChange,
 } from "@/components/windowDesigner/windowOptions";
 import { grilleGrid } from "@/lib/grilleGrid";
-import { DEFAULT_JAMB_DEPTH, jambAccessory, jambFromAccessories } from "@/lib/productOptions";
+import { brickmouldFor, CLASSIC_BRICKMOULD, DEFAULT_JAMB_DEPTH, HERITAGE_BRICKMOULD, jambAccessory, jambFromAccessories } from "@/lib/productOptions";
 import { describeWindowSpec } from "@/lib/productDescriptions";
 import { defaultHardware, defaultScreen } from "@/lib/windowDetails";
 import {
@@ -312,10 +312,12 @@ export function fitGrilles(spec: Spec, bars: Bars | null) {
 }
 
 const jambOf = (depth: string, catalog: QuoteCatalog | null) => jambAccessory({ wood_jamb: Boolean(depth), jamb_depth: depth, jamb_custom: "", jamb_primed: true }, catalog);
-const brickmouldOf = (catalog: QuoteCatalog | null) => {
-  const name = catalog?.accessories.brickmould?.[0]?.name;
+/** The 1" brickmould that fits the frame's series. */
+const brickmouldOf = (catalog: QuoteCatalog | null, series: string) => {
+  const name = brickmouldFor(catalog, series);
   return name ? [{ kind: "brickmould", name }] : [];
 };
+const ONE_INCH_BRICKMOULDS = [CLASSIC_BRICKMOULD, HERITAGE_BRICKMOULD];
 
 /** A window in this look as an estimate line: a layout-first unit, so it opens in the window builder like any other. */
 export function specFor(look: Look, win: WalkWindow, trim: WalkTrim, catalog: QuoteCatalog | null): QuoteLineInput {
@@ -324,16 +326,17 @@ export function specFor(look: Look, win: WalkWindow, trim: WalkTrim, catalog: Qu
   const { layout, preset } = layoutOf(win);
   const depth = trim.jamb_depth ?? trim.usual?.jamb_depth ?? DEFAULT_JAMB_DEPTH;
   const jamb = jambOf(depth, catalog);
+  const series = FRAME_SERIES[design.frame as LookFrame];
   const spec: Spec = {
     type: "unit",
-    series: FRAME_SERIES[design.frame as LookFrame],
+    series,
     width: win.w,
     height: win.h,
     qty: win.qty,
     colour_ext: BOOK_COLOUR[design.out] || design.out,
     ...(design.in === "black" ? { colour_int: "black" } : {}),
     glazing: glazingOf(design, win),
-    accessories: [...(trim.brickmould ?? trim.usual?.brickmould ? brickmouldOf(catalog) : []), ...(jamb ? [jamb] : [])],
+    accessories: [...(trim.brickmould ?? trim.usual?.brickmould ? brickmouldOf(catalog, series) : []), ...(jamb ? [jamb] : [])],
     layout,
     ...(preset ? { preset } : {}),
   };
@@ -405,7 +408,12 @@ function remake(look: Look, win: WalkWindow, from: WalkOrigin, trim: WalkTrim, c
       next = [...next.filter((item) => item.kind !== "wood_jamb"), ...(made ? [made] : [])];
     }
     if (trim.brickmould !== null && next.some((item) => item.kind === "brickmould") !== trim.brickmould) {
-      next = trim.brickmould ? [...brickmouldOf(catalog), ...next] : next.filter((item) => item.kind !== "brickmould");
+      next = trim.brickmould ? [...brickmouldOf(catalog, String(spec.series)), ...next] : next.filter((item) => item.kind !== "brickmould");
+    }
+    // A new frame takes its own 1" profile; any other brickmould someone picked stays.
+    const fits = brickmouldFor(catalog, String(spec.series));
+    if (reframed && fits && next.some((item) => item.kind === "brickmould" && ONE_INCH_BRICKMOULDS.includes(String(item.name)) && item.name !== fits)) {
+      next = next.map((item) => (item.kind === "brickmould" && ONE_INCH_BRICKMOULDS.includes(String(item.name)) ? { ...item, name: fits } : item));
     }
     if (next !== list) spec.accessories = next;
   }

@@ -33,6 +33,12 @@ export type FinishOptions = {
   /** Which low-e coating and which tint to order (GLASS_COATINGS, GLASS_TINTS); "" or unset when nobody said. */
   coating?: string;
   tint?: string;
+  /** Hung windows and sliders: the frost or tint is on one sash only (Cantor charges half). */
+  tint_one_sash?: boolean;
+  /** A laminated inside pane (windows, sliding doors, sidelites and transoms). */
+  laminated?: boolean;
+  /** Blinds between the glass: sliding doors in double pane only. */
+  blinds?: boolean;
   /** Safety glass on the whole window: 0, 1 or 2 sides tempered. Windows and bays only; patio door glass already is. */
   tempered?: number;
   brickmould: boolean;
@@ -51,17 +57,39 @@ export type FinishOptions = {
 };
 
 /**
- * Which low-e coating and which tint to order, kept on a line's glazing. The book has one price for both coatings and
- * one for every tint, so they never change the price (services/windowcity/catalog.py GLASS_COATINGS, GLASS_TINTS).
+ * Which low-e coating and which tint to order, kept on a line's glazing; each is priced by the square foot
+ * (mirrors services/windowcity/catalog.py GLASS_COATINGS, GLASS_TINTS).
  */
-export const GLASS_COATINGS: Record<string, string> = { loe180: "LoE 180", loe272: "LoE 272 (sun control)" };
-export const GLASS_TINTS: Record<string, string> = { grey: "Grey tint", bronze: "Bronze tint", frosted: "Frosted glass" };
+export const GLASS_COATINGS: Record<string, string> = {
+  loe180: "LoE 180", loe272: "LoE 272 (sun control)", neat: "LoE 180 Neat", loe366: "LoE 366",
+};
+export const GLASS_TINTS: Record<string, string> = {
+  grey: "Grey tint", bronze: "Bronze tint", frosted: "Frosted glass", glue_chip: "Glue chip glass",
+  sandblasted: "Sandblasted glass", delta: "Delta glass", black_painted: "Black painted glass (dummy window)",
+};
+/** Sliding doors take LoE 180 only (Cantor refuses LoE 272 on a door pane), and a grey or bronze tint. */
+export const DOOR_COATINGS = ["loe180"];
+export const DOOR_TINTS = ["grey", "bronze"];
+/** i89 is made with the LoE 180 coatings only. */
+export const I89_COATINGS = ["loe180", "neat"];
 
-/** The coating and tint a glazing selection records, left out where they say nothing (LoE 180, or no tint). */
-export function glassRecord(options: Partial<Pick<FinishOptions, "loe180" | "i89" | "frost_tint" | "coating" | "tint">>): { coating?: string; tint?: string } {
+/** Window operations with two sashes, where Window City can frost or tint just one of them. */
+export const TWO_SASH_OPS = ["single_hung", "double_hung", "single_slider", "double_slider"];
+
+/** Whether a layout is one hung window or slider (so a tint can go on one sash only). */
+export function isTwoSashWindow(layout: unknown): boolean {
+  const op = layout && typeof layout === "object" ? (layout as { op?: unknown }).op : undefined;
+  return typeof op === "string" && TWO_SASH_OPS.includes(op);
+}
+
+/** The coating, tint and laminated pane a glazing selection records, left out where they say nothing. */
+export function glassRecord(options: Partial<Pick<FinishOptions, "loe180" | "i89" | "frost_tint" | "coating" | "tint" | "tint_one_sash" | "laminated">>): { coating?: string; tint?: string; tint_one_sash?: boolean; laminated?: boolean } {
+  const coating = options.coating || "";
   return {
-    ...(options.loe180 && !options.i89 && options.coating === "loe272" ? { coating: options.coating } : {}),
+    ...(options.loe180 && coating && coating !== "loe180" && coating in GLASS_COATINGS && (!options.i89 || I89_COATINGS.includes(coating)) ? { coating } : {}),
     ...(options.frost_tint && options.tint && options.tint in GLASS_TINTS ? { tint: options.tint } : {}),
+    ...(options.frost_tint && options.tint_one_sash ? { tint_one_sash: true } : {}),
+    ...(options.laminated ? { laminated: true } : {}),
   };
 }
 
@@ -119,6 +147,26 @@ export function grilleFields(grilles: unknown): Pick<FinishOptions, "grille_styl
     grille_across: Number(value.across) || Number(value.squares) || 2,
     grille_down: Number(value.down) || 1,
   };
+}
+
+export const CLASSIC_BRICKMOULD = '1" brickmould (classic)';
+export const HERITAGE_BRICKMOULD = '1" brickmould (heritage)';
+
+/** Whether a series id ("heritage_maximum") or style code ("HC-401") is on a Heritage frame. */
+export function isHeritage(seriesOrStyle?: string | null): boolean {
+  const value = String(seriesOrStyle || "").trim().toLowerCase();
+  return value.startsWith("heritage") || value.startsWith("hc");
+}
+
+/**
+ * The 1" brickmould that fits the frame: Heritage frames (HC- styles) take the
+ * heritage profile, everything else the classic one, as Window City orders print
+ * (cantor_printed_prices.json). Falls back to the catalog's first row.
+ */
+export function brickmouldFor(catalog: QuoteCatalog | null | undefined, seriesOrStyle?: string | null): string | undefined {
+  const names = (catalog?.accessories.brickmould || []).map((row) => row.name);
+  const wanted = isHeritage(seriesOrStyle) ? HERITAGE_BRICKMOULD : CLASSIC_BRICKMOULD;
+  return names.includes(wanted) ? wanted : names[0];
 }
 
 export function defaultJamb(catalog?: QuoteCatalog | null, product: JambProduct = "window"): string {

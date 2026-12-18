@@ -8,7 +8,7 @@ import ConfiguratorShell, { ConfiguratorPrice } from "@/components/configurator/
 import FinishStep from "@/components/configurator/FinishStep";
 import { Glyph, InchInput, OptionCard, SectionTitle, Stepper, ToolButton } from "@/components/configurator/parts";
 import { DivisionEditor, layoutDrawing, PresetGrid, SectionPalette, useLayoutEditor } from "@/components/configurator/layoutEditor";
-import { blackInteriorStyles, FinishOptions, WINDOW_GASES, WINDOW_GLASS } from "@/lib/productOptions";
+import { blackInteriorStyles, brickmouldFor, FinishOptions, isTwoSashWindow, WINDOW_GASES, WINDOW_GLASS } from "@/lib/productOptions";
 import {
   gridLayout,
   LayoutNode,
@@ -210,8 +210,10 @@ export default function WindowConfigurator({ catalog, value, onChange, colours, 
             { key: "i89", label: "i89" },
             { key: "triple", label: "Triple pane" },
             { key: "tri_pane_lami", label: "Tri-pane laminated" },
+            { key: "laminated", label: "Laminated inside pane" },
             { key: "frost_tint", label: "Frost / tint (whole unit)" },
           ]}
+          oneSashTint={isTwoSashWindow(value.layout)}
           tempered={leafCount(value.layout) > 1
             ? "On every section, priced by the square foot. To temper only some sections, such as the one beside a tub, pick them under Sections instead."
             : "Priced by the square foot. Needed where code asks for safety glass, such as beside a tub, a shower or a door."}
@@ -229,7 +231,7 @@ export default function WindowConfigurator({ catalog, value, onChange, colours, 
               </div>
             </div>
           )}
-          brickmould={{ title: "Brickmould", detail: `${catalog.accessories.brickmould?.[0]?.name || "Exterior brickmould"}${leafCount(value.layout) > 1 ? " — wraps the whole unit" : ""}` }}
+          brickmould={{ title: "Brickmould", detail: `${brickmouldFor(catalog, value.unit_series) || "Exterior brickmould"}${leafCount(value.layout) > 1 ? " — wraps the whole unit" : ""}` }}
           grilles
           grilleNote={fittedGrilles ? (
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
