@@ -576,16 +576,17 @@ def _check_limits(s: dict, w: float, h: float, gl: dict, warnings: list[str],
                         + " and ".join(f"{v:g}\" {side}" for v, side in ((max_w, "wide"), (max_h, "tall")) if v)
                         + " — divide the opening")
         return
-    # Sizes past which Cantor asks "continue anyway?" (awnings): a review, not a refusal.
+    # Sizes past which Cantor asks "continue anyway?" (awnings, single hungs): a review, not a refusal.
     prompt = (((cfg or {}).get("engine") or {}).get("cantor_prompt_size_in") or {}).get(s["code"])
     if prompt:
         lo_w, lo_h = prompt.get("min") or (None, None)
         hi_w, hi_h = prompt.get("max") or (None, None)
         if (hi_w and w > hi_w + layout.EPS) or (hi_h and h > hi_h + layout.EPS):
-            warnings.append(
-                f"{s['code']} {w:g}x{h:g}: over Cantor's maximum of {hi_w:g}\" wide x {hi_h:g}\" tall. "
-                "Cantor asks before accepting it; Better View has ordered bigger awnings with sash "
-                "steel, but confirm with Window City")
+            limit = " x ".join(f"{v:g}\" {side}" for v, side in ((hi_w, "wide"), (hi_h, "tall")) if v)
+            advice = prompt.get("advice") or ("Better View has ordered bigger awnings with sash steel, "
+                                              "but confirm with Window City")
+            warnings.append(f"{s['code']} {w:g}x{h:g}: over Cantor's maximum of {limit}. "
+                            f"Cantor asks before accepting it; {advice}")
             return
         if (lo_w and w < lo_w - layout.EPS) or (lo_h and h < lo_h - layout.EPS):
             warnings.append(
@@ -619,13 +620,19 @@ def _check_limits(s: dict, w: float, h: float, gl: dict, warnings: list[str],
                     f"{float(warn_w):g}\" with warranty; wider has no warranty"))
                 return
             if prompt:
-                # Inside Cantor's own limits (checked above) it takes the size with no restriction.
                 printed = " or ".join(f"{rw['min']:g}-{rw['max']:g}\" wide x {rh['min']:g}-{rh['max']:g}\" tall"
                                       for rw, rh in zip(rngs[0::2], rngs[1::2]))
-                warnings.append(Advisory(
-                    f"{s['code']} {w:g}x{h:g}: outside the printed {wanted} range ({printed}, book "
-                    f"p.{s['source_page_book']}). Cantor takes it with no restriction up to "
-                    f"{prompt['max'][0]:g}\" x {prompt['max'][1]:g}\", and Better View has ordered many like it"))
+                outside = (f"{s['code']} {w:g}x{h:g}: outside the printed {wanted} range ({printed}, book "
+                           f"p.{s['source_page_book']}).")
+                if prompt.get("no_warranty_past_printed"):
+                    # Cantor takes it, but says the size voids the warranty (single hung 42x72).
+                    warnings.append(f"{outside} Cantor takes it, but Window City gives no warranty past the "
+                                    "recommended size")
+                    return
+                # Inside Cantor's own limits (checked above) it takes the size with no restriction.
+                limit = " x ".join(f"{v:g}\"" for v in prompt["max"] if v)
+                warnings.append(Advisory(f"{outside} Cantor takes it with no restriction up to {limit}, and "
+                                         "Better View has ordered many like it"))
                 return
             warnings.append(
                 f"{s['code']} {w:g}x{h:g} outside printed {wanted} range "

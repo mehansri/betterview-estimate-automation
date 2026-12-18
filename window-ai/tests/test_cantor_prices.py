@@ -513,6 +513,37 @@ def test_awning_sizes_follow_cantor(series, width, height, expected) -> None:
     assert kinds == ([expected] if expected else [])
 
 
+# Single hung WC-201, read 2026-12-17: past 42" wide Cantor says "exceeds maximum
+# width (42)"; at 42x72 it takes it but says NO WARRANTY (the book prints 40").
+@pytest.mark.parametrize(("width", "height", "expected"), [
+    (40, 72, None),
+    (42, 72, "no warranty past the recommended size"),   # Cantor takes it
+    (42.125, 60, "over Cantor's maximum of 42\" wide"),
+    (48, 48, "over Cantor's maximum of 42\" wide"),
+])
+def test_a_single_hung_past_42_inches_wide_is_flagged(width, height, expected) -> None:
+    quote = price_quote({"lines": [{"type": "window", "style": "WC-201", "width": width, "height": height,
+                                    "glazing": LOE}]})
+    messages = [str(w) for w in quote["warnings"]]
+    if expected is None:
+        assert messages == []
+    else:
+        assert len(messages) == 1 and expected in messages[0]
+    if width > 42:
+        assert "two single hungs side by side or a slider" in messages[0]
+
+
+def test_a_wide_single_hung_section_in_a_unit_is_flagged_and_worded_for_the_rep() -> None:
+    from services.customer_estimates import friendly_reason
+
+    unit = {"type": "unit", "series": "classic", "width": 80, "height": 60, "glazing": LOE,
+            "layout": {"split": "cols", "sizes": [44, "*"], "children": [{"op": "single_hung"}, {"op": "fixed"}]}}
+    warnings = [str(w) for w in price_quote({"lines": [unit]})["warnings"]]
+    flagged = [w for w in warnings if "over Cantor's maximum of 42\" wide" in w]
+    assert len(flagged) == 1
+    assert friendly_reason(flagged[0]).endswith("(Window City's maximum is 42\" wide)")
+
+
 def test_house_packages_are_served_with_their_energy_ratings() -> None:
     from services.windowcity.engine import catalog_payload
 

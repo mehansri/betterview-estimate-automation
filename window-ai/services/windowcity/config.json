@@ -246,7 +246,15 @@
       ]
     },
     "cantor_prompt_size_in": {
-      "_note": "Cantor 2026-12-17 (unsaved TEST rows): past these sizes it asks 'exceeds maximum ... Continue anyway?' (or 'falls short of the minimum'). It is a prompt, not a refusal: Better View orders include Classic awnings to 67x24 and 38x65 and Heritage to 63x22 and 47x58, all with sash steel. Between the printed range and these sizes Cantor takes the awning without a restriction (44x44 and 54x48 Classic, triple and double + i89; 54x48 Heritage HC-126 triple, read the same day).",
+      "_note": "Cantor 2026-12-17 (unsaved TEST rows): past these sizes it asks 'exceeds maximum ... Continue anyway?' (or 'falls short of the minimum'). It is a prompt, not a refusal: Better View orders include Classic awnings to 67x24 and 38x65 and Heritage to 63x22 and 47x58, all with sash steel. Between the printed range and these sizes Cantor takes the awning without a restriction (44x44 and 54x48 Classic, triple and double + i89; 54x48 Heritage HC-126 triple, read the same day). WC-201 single hung: past 42in wide Cantor says 'exceeds maximum width (42)'; at 42x72 it takes it but says the width and sq ft are over the recommended size, NO WARRANTY (the book prints 40in). 'advice' replaces the awning wording.",
+      "WC-201": {
+        "max": [
+          42,
+          null
+        ],
+        "advice": "Window City gives no warranty on a single hung past its recommended size. Use two single hungs side by side or a slider instead",
+        "no_warranty_past_printed": true
+      },
       "WC-125": {
         "min": [
           16,
