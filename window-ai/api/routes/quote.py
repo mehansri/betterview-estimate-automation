@@ -13,6 +13,7 @@ from api.schemas.quote import (
     CostContext,
     DeterministicQuoteRequest,
     DeterministicQuoteResponse,
+    QuoteLineInput,
     QuoteOutcomeRequest,
     QuoteOutcomeResponse,
     WindowSpec,
@@ -294,6 +295,18 @@ def price_quote(
         )
     public_result = _customer_view(result) if body.commercial.presentation_mode == "customer" else result
     return DeterministicQuoteResponse(**public_result)
+
+
+@router.post("/quotes/insights")
+def quote_line_insights(body: QuoteLineInput) -> dict:
+    """One window or door on the dealer cost: price breaks just below its size, what
+    every other glass and colour would cost, and its energy rating.
+
+    Internal only (dealer cost): the quote builder's price check, never a customer screen.
+    """
+    from services.windowcity.insights import line_insights
+
+    return line_insights(body.model_dump(mode="json"))
 
 
 @router.post("/quotes/compare-windows", response_model=CompareWindowsResponse)

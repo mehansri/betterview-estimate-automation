@@ -30,6 +30,10 @@ export type LayoutLeaf = {
   adders?: string[];
   /** This section's own grilles, when they are fitted to each section (the window designer does that). */
   grilles?: Record<string, unknown>;
+  /** Single slider with both end sashes operating (XOX). */
+  end_vent?: boolean;
+  /** Double slider / double hung with a set of vent latches. */
+  vent_latches?: boolean;
 };
 
 export type LayoutSplit = {
@@ -266,8 +270,13 @@ export function fmt(value: number): string {
   return String(Math.round(value * 1000) / 1000);
 }
 
+const LIFT_OUT_STYLES = ["WC-325", "WC-350"];
+
+/** Mirrors services/windowcity/layout.py section_label. */
 export function sectionLabel(node: LayoutLeaf): string {
-  const label = OPERATION_LABELS[node.op] || "Window";
+  if (node.op === "single_slider" && node.end_vent) return "End-vent slider (XOX)";
+  let label = OPERATION_LABELS[node.op] || "Window";
+  if (LIFT_OUT_STYLES.includes(String(node.style || "").toUpperCase())) label = `Lift-out ${label.toLocaleLowerCase()}`;
   return node.hinge && node.hinge !== "top" ? `${label} (${node.hinge})` : label;
 }
 

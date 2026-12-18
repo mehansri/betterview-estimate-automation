@@ -309,7 +309,7 @@ def _apply_glazing(spec: dict[str, Any], glazing: dict[str, Any]) -> dict[str, A
 
 def _apply_grilles(spec: dict[str, Any], grilles: dict[str, Any]) -> dict[str, Any]:
     """An option's own grilles (see windowcity/grilles.py with_grilles); ``{}`` takes them off. Patio doors have none."""
-    if spec.get("type") in ("patio_sliding", "patio_swing"):
+    if spec.get("type") in ("patio_sliding", "patio_swing", "patio_lite"):
         return spec
     return with_grilles(spec, grilles)
 
@@ -329,7 +329,7 @@ def _requested_changes(overrides: dict[str, Any]) -> list[str]:
 
 def _apply_change(spec: dict[str, Any], change: str, overrides: dict[str, Any]) -> dict[str, Any]:
     if change == "collection":
-        if spec.get("type") in ("patio_sliding", "patio_swing"):
+        if spec.get("type") in ("patio_sliding", "patio_swing", "patio_lite"):
             return spec
         return _apply_collection(spec, str(overrides["series"]))
     if change == "colour":
@@ -379,6 +379,8 @@ _COLOUR_ERROR = re.compile(r"colour '([^']+)' \(interior_too=\w+\) not offered f
 _INTERIOR_ERROR = re.compile(r"(\w[\w ]*?) interior is not offered on ([\w-]+)")
 _RANGE_WARNING = re.compile(r"([\w-]+) ([\d.]+)x([\d.]+) outside printed (double|triple) range")
 _SIZE_ERROR = re.compile(r"no tier for ([\d.]+) sqft in ([\w-]+)")
+_CANTOR_PROMPT = re.compile(
+    r"([\w-]+) ([\d.]+)x([\d.]+): (?:over|under) Cantor's (maximum|minimum) of ([\d.]+)\" wide x ([\d.]+)\" tall")
 
 
 def _style_label(code: str) -> str:
@@ -407,6 +409,10 @@ def friendly_reason(reason: str) -> str:
         code, width, height, panes = match.groups()
         glass = " in triple pane" if panes == "triple" else ""
         return f"The {_style_label(code)} isn't made {width}\" × {height}\"{glass}"
+    if match := _CANTOR_PROMPT.search(reason):
+        code, width, height, limit, limit_w, limit_h = match.groups()
+        return (f"The {_style_label(code)} isn't made {width}\" × {height}\" "
+                f"(Window City's {limit} is {limit_w}\" × {limit_h}\")")
     if match := _SIZE_ERROR.search(reason):
         sqft, code = match.groups()
         return f"The {_style_label(code)} isn't made this large ({float(sqft):.1f} sq ft)"

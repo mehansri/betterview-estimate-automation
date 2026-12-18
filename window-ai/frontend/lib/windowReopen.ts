@@ -13,12 +13,12 @@ import { isDoorOption, tierIsAsQuoted, variationName } from "@/components/estima
 import type { Design, Safety, Side, VinylType } from "@/components/windowDesigner/windowOptions";
 import type { CustomerEstimate, CustomerWindowLine, EstimateTier, QuoteCatalog, QuoteLineInput, TierOverrides, WindowDetails } from "@/lib/api";
 import { freshOptionNames } from "@/lib/doorWalkthrough";
-import { SLIDING_FALLBACK, slidingPanels, swingPanels } from "@/lib/patioLayout";
+import { panelsFor, patioDrawing, SLIDING_FALLBACK, slidingRowFor, swingPanels } from "@/lib/patioLayout";
 import { describeWindowSpec } from "@/lib/productDescriptions";
 import { DEFAULT_JAMB_DEPTH, jambFromAccessories, temperedSides } from "@/lib/productOptions";
 import { tierLineOverrides } from "@/lib/tierOverrides";
 import { defaultHardware, defaultScreen } from "@/lib/windowDetails";
-import { isSplit, type LayoutLeaf, type LayoutNode, OPERATION_LABELS, resolveLayout, SERIES_SHORT_LABELS, tryResolveLayout } from "@/lib/windowLayout";
+import { fmt, isSplit, type LayoutLeaf, type LayoutNode, OPERATION_LABELS, resolveLayout, SERIES_SHORT_LABELS, tryResolveLayout } from "@/lib/windowLayout";
 import {
   asUnit, changesSomething, designFor, fitGrilles, FRAME_SERIES, grilleOf, layoutOf, lineFor, type Look, LOOK_KEYS, type LookFrame, type LookKey, lookLine, operationsOf, optionLine, optionLineWith,
   overridesBetween, settleLook, specFor, START_LOOK, tierBetween, type WalkShape, type WalkTrim, type WalkWindow, withLook,
@@ -117,13 +117,21 @@ function readShape(spec: QuoteLineInput, catalog: QuoteCatalog | null): Shown | 
   const drawn = (shape: WalkShape, w: number, h: number): Shown => ({ type: "picture", side: "left", w, h, shape });
   if (line.type === "patio_sliding") {
     const rows = catalog?.patio_sliding?.length ? catalog.patio_sliding : SLIDING_FALLBACK;
-    const row = rows.find((item) => item.nominal_ft === Number(line.nominal_ft));
-    if (!row) return { why: "its size isn’t filled in" };
-    const operation = String(line.operation || row.operations[0]).toUpperCase();
-    return drawn({ kind: "patio", name: `${row.nominal_ft} ft sliding patio door`, layout: slidingPanels(operation), triple: row.triple, tint: row.tint }, row.frame_width, row.frame_height);
+    const picture = patioDrawing(line, rows);
+    if (!picture) return { why: "its size isn’t filled in" };
+    const custom = Number(line.width) > 0 && Number(line.height) > 0;
+    const row = custom
+      ? slidingRowFor(rows, picture.width, panelsFor(String(line.operation || "XO")))
+      : rows.find((item) => item.nominal_ft === Number(line.nominal_ft));
+    const name = custom ? `${fmt(picture.width)} × ${fmt(picture.height)} sliding patio door` : `${row?.nominal_ft} ft sliding patio door`;
+    return drawn({ kind: "patio", name, layout: picture.layout, triple: row?.triple, tint: row?.tint }, picture.width, picture.height);
   }
   const w = Number(line.width), h = Number(line.height);
   const sized = w > 0 && h > 0;
+  if (line.type === "patio_lite") {
+    const kind = String(line.kind) === "transom" ? "transom" : "sidelite";
+    return sized ? drawn({ kind: "patio", name: `Patio door ${kind}`, layout: { op: "fixed" }, tint: false }, w, h) : { why: "its size isn’t filled in" };
+  }
   if (line.type === "patio_swing") {
     const kind = String(line.kind || "single");
     return sized ? drawn({ kind: "patio", name: `${kind === "double" ? "Double" : "Single"} swing patio door`, layout: swingPanels(kind, String(line.hinge || "left")), tint: false }, w, h) : { why: "its size isn’t filled in" };
@@ -269,7 +277,9 @@ function optionLook(tier: EstimateTier, house: Look, windows: WalkWindow[]): Loo
 // Mirrors _SPEC_PART in services/descriptions.py.
 const SPEC_PART = new RegExp([
   "^(exterior|interior) colour: |^loe \\d|^i89$|\\bpane( laminated)?$|^tri-pane|\\bgas$|^sections: |^frost / tint$",
-  "^(frosted|tempered|grey tint|bronze tint)\\b.*|\\bwood jamb\\b|\\bbrickmould\\b|\\bgrilles \\d|^[\\d ./]+ x [\\d ./]+( in)?$",
+  "^(frosted|tempered|grey tint|bronze tint|glue chip|sandblasted|delta|black painted)\\b.*|^laminated glass$",
+  "^blinds between the glass$|^transom above\\b|^security bar$|^[\\w-]+ handle$|^prairie grilles\\b",
+  "\\bwood jamb\\b|\\bbrickmould\\b|\\bgrilles \\d|^[\\d ./]+ x [\\d ./]+( in)?$",
   "^(fixed|casement|awning|single|double|end)\\b.* [|/] ",
 ].join("|"), "i");
 

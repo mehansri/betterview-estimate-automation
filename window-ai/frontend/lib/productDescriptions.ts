@@ -103,6 +103,8 @@ function windowOptions(spec: Record<string, unknown>) {
     ["i89", "i89"],
     ["triple", "Triple pane"],
     ["tri_pane_lami", "Tri-pane laminated"],
+    ["laminated", "Laminated glass"],
+    ["blinds", "Blinds between the glass"],
     ["frost_tint", "Frost / tint"],
   ] as const) {
     if (glazing[key]) options.push(glassLabel(glazing, key, label));
@@ -111,7 +113,7 @@ function windowOptions(spec: Record<string, unknown>) {
   // Patio door glass is tempered as standard and never carries the option.
   if (tempered && !text(spec.type).startsWith("patio_")) options.push(tempered);
   if (glazing.gas) options.push(`${pretty(glazing.gas)} gas`);
-  const product: JambProduct = spec.type === "patio_sliding" || spec.type === "patio_swing" ? "patio" : "window";
+  const product: JambProduct = PATIO_TYPES.includes(text(spec.type)) ? "patio" : "window";
   for (const accessory of Array.isArray(spec.accessories) ? spec.accessories : []) {
     if (accessory && typeof accessory === "object") {
       const name = accessoryText(accessory as Record<string, unknown>, product);
@@ -121,13 +123,21 @@ function windowOptions(spec: Record<string, unknown>) {
   const grille = unitGrilleText(spec);
   if (grille) options.push(grille);
   if (spec.kick_lock) options.push("Kick lock");
+  if (spec.security_bar) options.push("Security bar");
+  const handle = text(spec.handle);
+  if (handle) options.push(`${handle.charAt(0).toUpperCase()}${handle.slice(1)} handle`);
   return options;
 }
+
+const PATIO_TYPES = ["patio_sliding", "patio_swing", "patio_lite"];
 
 /** Names the coating or tint ordered when the glazing records it -- mirrors services/descriptions.py _glass_label. */
 function glassLabel(glazing: Record<string, unknown>, key: string, label: string): string {
   if (key === "loe180") return GLASS_COATINGS[text(glazing.coating).toLowerCase()] || label;
-  if (key === "frost_tint") return GLASS_TINTS[text(glazing.tint).toLowerCase()] || label;
+  if (key === "frost_tint") {
+    const name = GLASS_TINTS[text(glazing.tint).toLowerCase()] || label;
+    return glazing.tint_one_sash ? `${name} on one sash` : name;
+  }
   return label;
 }
 
@@ -146,13 +156,17 @@ function sectionTempered(node: { glazing?: Record<string, unknown> }, spec: Reco
 const GRILLE_STYLE_LABELS: Record<string, string> = {
   colonial: "Colonial", georgian: "Georgian", pencil: "Pencil",
   sdl: "Simulated divided lite", "sdl classic": "Simulated divided lite", "sdl heritage": "Simulated divided lite",
+  prairie: "Prairie",
 };
 
-/** "Colonial grilles 2 x 2, black" -- mirrors services/descriptions.py grille_text. */
+/** "Colonial grilles 2 x 2, black" -- mirrors services/descriptions.py grille_text. A sliding door's are a pattern: "Prairie grilles". */
 export function grilleText(grilles: unknown): string {
   if (!grilles || typeof grilles !== "object") return "";
   const value = grilles as Record<string, unknown>;
-  if (!value.squares) return "";
+  if (!value.squares) {
+    if (String(value.style || "").toLowerCase() !== "prairie") return "";
+    return `Prairie grilles${value.non_standard ? " (non-standard pattern)" : ""}`;
+  }
   const label = GRILLE_STYLE_LABELS[String(value.style || "colonial").toLowerCase()] || "Colonial";
   const grid = value.across && value.down ? `${value.across} x ${value.down}` : String(value.grid || `${value.squares} squares`);
   return `${label} grilles ${grid}, ${String(value.colour || "white").toLowerCase()}`;
@@ -182,7 +196,8 @@ export function unitGrilleText(spec: Record<string, unknown>): string {
 function sectionList(sections: ResolvedSection[], spec: Record<string, unknown>): string {
   return sections.map((section) => {
     const tempered = sectionTempered(section.node, spec).toLocaleLowerCase();
-    return `${sectionLabel(section.node)} ${fmt(section.width)} x ${fmt(section.height)}${tempered ? ` ${tempered}` : ""}`;
+    return `${sectionLabel(section.node)} ${fmt(section.width)} x ${fmt(section.height)}${tempered ? ` ${tempered}` : ""}`
+      + (section.node.vent_latches ? " with vent latches" : "");
   }).join(", ");
 }
 
@@ -192,7 +207,9 @@ function unitParts(spec: Record<string, unknown>): string[] {
   const { resolved } = tryResolveLayout(spec.layout as LayoutNode | undefined, spec.width, spec.height);
   if (!resolved) return [`${label} window`, size(spec)];
   if (resolved.sections.length === 1) {
-    return [`${label} ${sectionLabel(resolved.sections[0].node).toLocaleLowerCase()} window`, size(spec), sectionTempered(resolved.sections[0].node, spec)];
+    const only = resolved.sections[0].node;
+    return [`${label} ${sectionLabel(only).toLocaleLowerCase()} window`, size(spec), sectionTempered(only, spec),
+      only.vent_latches ? "Vent latches" : ""];
   }
   return [
     `${label} ${resolved.sections.length}-section window unit`,
@@ -216,8 +233,20 @@ function bayParts(spec: Record<string, unknown>): string[] {
     `${label} ${kind} window, ${resolved.sections.length} lites`,
     size(spec),
     `Lites: ${sectionList(resolved.sections, spec)}`,
-    spec.head_seat ? `Head & seat: ${text(spec.head_seat)}` : "",
+    ...bayTrim(spec),
   ];
+}
+
+/** Mirrors services/descriptions.py _bay_trim: how the bay is finished and held together. */
+function bayTrim(spec: Record<string, unknown>): string[] {
+  const headSeat = text(spec.head_seat);
+  const parts = headSeat
+    ? [`Head & seat: ${headSeat}${spec.insulated ? " (insulated)" : ""}`]
+    : spec.welded_brickmould_lites
+      ? ["Welded brickmould"]
+      : [spec.assembled ? "Assembled, no head & seat" : "Not assembled"];
+  if (spec.steel === true) parts.push("Steel in the joints");
+  return parts;
 }
 
 /** "Left hinge" for a single casement; "Lite 2 right hinge" inside a combination. */
@@ -250,8 +279,12 @@ function describeByType(value: Record<string, unknown>, nestedLites: Record<stri
       return join([...unitParts(value), ...common]);
     case "window":
       return join([windowStyle(value.style) || "Window", size(value), ...common]);
-    case "patio_sliding":
-      return join(["Sliding patio door", value.nominal_ft != null ? `${value.nominal_ft} ft` : "", text(value.operation).toUpperCase(), ...common]);
+    case "patio_sliding": {
+      const transom = Number(value.transom_height) > 0 ? `Transom above, ${fmt(Number(value.transom_height))} in high` : "";
+      return join(["Sliding patio door", value.nominal_ft != null ? `${value.nominal_ft} ft` : size(value), text(value.operation).toUpperCase(), transom, ...common]);
+    }
+    case "patio_lite":
+      return join([`Patio door ${text(value.kind).toLowerCase() === "transom" ? "transom" : "sidelite"}`, size(value), ...common]);
     case "patio_swing":
       return join([`${pretty(value.kind) || "Swing"} patio door`, size(value), ...common]);
     case "combination": {

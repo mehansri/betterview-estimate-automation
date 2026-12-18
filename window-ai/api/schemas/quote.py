@@ -12,6 +12,7 @@ QUOTE_LINE_TYPES = Literal[
     "unit",
     "patio_sliding",
     "patio_swing",
+    "patio_lite",
     "bay_bow",
 ]
 PresentationMode = Literal["internal", "customer"]

@@ -98,11 +98,12 @@ GRILLE_STYLES = {
 }
 
 
-# What a glazing selection records beyond its price. The book has one price for
-# LoE 180 and LoE 272 (p.19 item 3) and one for every tint and the frosted glass
-# (items 14-16), so these say which one to order and never change the amount.
-GLASS_COATINGS = {"loe180": "LoE 180", "loe272": "LoE 272 (sun control)"}
-GLASS_TINTS = {"grey": "Grey tint", "bronze": "Bronze tint", "frosted": "Frosted glass"}
+# The low-e coating and the tinted or patterned glass a glazing selection orders.
+GLASS_COATINGS = {"loe180": "LoE 180", "loe272": "LoE 272 (sun control)",
+                  "neat": "LoE 180 Neat", "loe366": "LoE 366"}
+GLASS_TINTS = {"grey": "Grey tint", "bronze": "Bronze tint", "frosted": "Frosted glass",
+               "glue_chip": "Glue chip glass", "sandblasted": "Sandblasted glass", "delta": "Delta glass",
+               "black_painted": "Black painted glass (dummy window)"}
 
 
 def glass_coating(glazing: dict | None) -> str:
@@ -110,7 +111,7 @@ def glass_coating(glazing: dict | None) -> str:
     value = str((glazing or {}).get("coating") or "loe180").strip().lower()
     if value not in GLASS_COATINGS:
         raise CatalogError(f"unknown low-e coating {value!r}; use one of {sorted(GLASS_COATINGS)}")
-    if value != "loe180" and (glazing or {}).get("i89"):
+    if value not in ("loe180", "neat") and (glazing or {}).get("i89"):
         raise CatalogError("i89 is only made with the LoE 180 coating")
     return value
 
@@ -125,30 +126,16 @@ def glass_tint(glazing: dict | None) -> str:
     return value
 
 
-TEMPERED_ROWS = {1: "Tempered 1 side", 2: "Tempered 2 sides"}
-
-
 def tempered_sides(value) -> int:
-    """How many sides of a window's glass are tempered: 0, 1 or 2.
+    """How many panes of a window's glass are tempered: 0, 1, 2 or (triple) 3.
 
-    The book prices one side and two sides differently, so a bare yes is
-    refused rather than guessed at.
+    Each pane is billed, so a bare yes is refused rather than guessed at.
     """
     if value is None or value is False or value in ("", 0, "0"):
         return 0
-    if value is not True and str(value).strip() in ("1", "2"):
+    if value is not True and str(value).strip() in ("1", "2", "3"):
         return int(str(value).strip())
     raise CatalogError(f"tempered glass must be 1 or 2 sides, not {value!r}")
-
-
-def tempered_rate(sides: int) -> float:
-    """List price per sqft of tempered glass (book p.19); the book's minimum
-    charge is exactly six square feet of it, like every other glass option."""
-    row = next((r for r in load("options")["glass_options"]
-                if r["name"] == TEMPERED_ROWS[sides]), None)
-    if row is None:
-        raise CatalogError(f"no price for {TEMPERED_ROWS[sides].lower()}")
-    return float(row["per_sqft_over_6"])
 
 
 def grille_rate(style: str, colour: str = "white", size: str | None = None) -> tuple[float, str]:
@@ -251,7 +238,7 @@ def wood_jamb_depth(acc: dict) -> float | None:
     import re
     if acc.get("depth_in") is not None:
         return float(acc["depth_in"])
-    m = re.match(r"\s*([\d/ ]+)\"", str(acc.get("name") or ""))
+    m = re.match(r"\s*(\d[\d/ ]*)(?:\"|$)", str(acc.get("name") or ""))
     try:
         return inches(m.group(1).strip() + '"') if m else None
     except CatalogError:
@@ -356,26 +343,45 @@ def inches(s: str) -> float:
 def energy_package(glazing: dict | None) -> str | None:
     """The rated glass package a glazing selection matches, if any."""
     gl = glazing or {}
-    if not gl.get("loe180") or gl.get("i89") or gl.get("tri_pane_lami") or gl.get("frost_tint"):
+    if (not gl.get("loe180") or gl.get("tri_pane_lami") or gl.get("frost_tint")
+            or gl.get("laminated") or gl.get("blinds")):
+        return None  # laminated and blinds are not among the rated packages
+    # Neat (LoE 180+) prints the same Keystone rating as plain LoE 180.
+    if str(gl.get("coating") or "loe180").lower() not in ("loe180", "neat"):
         return None
-    if str(gl.get("coating") or "loe180").lower() != "loe180":
-        return None  # rated with LoE 180 only
     gas = str(gl.get("gas") or "").lower()
     if gl.get("triple"):
+        if gl.get("i89"):
+            return None  # a triple with i89 is not among the rated packages
         if gas == "argon":
             return "triple_2loe180_argon"
         if gas in ("90/5", "50/50", "argon_krypton_5050"):
             return "triple_2loe180_90_5"
         return None
-    return "double_loe180_argon" if gas == "argon" else None
+    if gas != "argon":
+        return None
+    return "double_loe180_i89_argon" if gl.get("i89") else "double_loe180_argon"
 
 
-def energy_rating(style_code: str, glazing: dict | None) -> dict | None:
-    """Certified ER / U-factor for a style + glass package, or None if not on file."""
+def energy_rating(style_code: str, glazing: dict | None, grilles: object = None) -> dict | None:
+    """Certified ER / U-factor for a style + glass package, or None if not on file.
+
+    Grilles lower the rating 2-4 ER points; where the orders show what Window
+    City prints with grilles, that rating is used. A Classic casement or awning
+    in double + i89 with grilles prints no rating at all, so it has none here.
+    """
     package = energy_package(glazing)
     if package is None:
         return None
-    for row in load("energy")["ratings"]:
+    energy = load("energy")
+    for row in energy["ratings"]:
         if row["style"] == style_code and row["package"] == package:
-            return {**row, "package_label": load("energy")["packages"][package]}
+            rating = {k: v for k, v in row.items()
+                      if k not in ("with_grilles", "items", "orders", "source")}
+            with_grilles = row.get("with_grilles")
+            if grilles and with_grilles:
+                if with_grilles.get("er") is None:
+                    return None
+                rating.update(with_grilles, grilles=True)
+            return {**rating, "package_label": energy["packages"][package]}
     return None

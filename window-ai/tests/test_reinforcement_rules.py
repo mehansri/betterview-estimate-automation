@@ -29,10 +29,11 @@ def _single(op: str, w: float, h: float, ext: str = "white", inside: str = "whit
     ("jet black", "white", 64, True),      # Frank Hanna 125401074 items 11.1/11.3
     ("Jet Black", "White", 66, True),      # Ranj 125401151 items 1.2, 2.1, 16.1
     ("dark bronze", "white", 64.75, True), # Frank Hanna item 9.3
-    ("charcoal", "white", 64, False),
+    ("charcoal", "white", 62, False),
+    ("charcoal", "white", 64, True),       # Cantor: every dark colour from 62 1/2"
     ("charcoal", "white", 66, True),
-    ("black", "black", 52, True),          # black in / black out from ~48"
-    ("black", "black", 48, False),
+    ("black", "black", 62, False),         # Cantor: none at 48 1/2", 55" or 62"
+    ("black", "black", 62.5, True),
     ("sandstone", "white", 70, False),
     ("white", "white", 70, False),
 ])
@@ -72,31 +73,41 @@ def _mulled(w: float, h: float, ops: list[str]) -> dict:
     (97, 69, ["casement", "fixed", "casement"], True),  # Dorothy item 3 (chart said no: < 108)
     (83, 72, ["fixed", "fixed", "casement"], True),     # Marisa 125401111 item 2
     (72, 66, ["fixed", "casement"], False),             # Ranj items 1 and 2 were not
-    (47, 70, ["casement", "fixed"], False),
+    (47, 70, ["casement", "fixed"], True),              # width does not matter past 66" tall
+    (96, 64, ["fixed", "fixed"], True),                 # 62" and up when the post carries 40" of glass
+    (72, 64, ["fixed", "casement"], False),
+    (96, 60, ["fixed", "fixed"], False),
 ])
-def test_mullions_are_reinforced_past_66_tall_from_48_wide(w, h, ops, reinforced) -> None:
+def test_vertical_mullions_are_reinforced_by_height_and_load(w, h, ops, reinforced) -> None:
     labels = _labels(_mulled(w, h, ops))
     assert any("reinforcement mullion" in label for label in labels) is reinforced
 
 
 def test_a_4_1_2_inch_window_jamb_bills_at_the_stock_rate() -> None:
-    # Orders 125401074 (Frank Hanna) and 125401101 (Dorothy): 4 1/2" jambs at
-    # 4.00/lf, not the book's 10.00 custom row (>4 1/4" to 7 1/2").
+    # Cantor, December 2026: 4 1/2" jambs at 5.00/lf, not the book's 10.00
+    # custom row (>4 1/4" to 7 1/2").
     line = {**_single("awning", 48, 42), "accessories": [
         {"kind": "brickmould", "name": '1" brickmould (classic)'},
         {"kind": "wood_jamb", "name": '4 1/2"', "depth_in": 4.5, "finish": "primed"}]}
     jamb = [c for c in price_quote({"lines": [line]})["lines"][0]["components"] if "wood jamb" in c["label"]][0]
-    assert jamb["label"].startswith('4.5" stock wood jamb') and "@ 4.00" in jamb["label"]
+    assert jamb["label"].startswith('4.5" stock wood jamb') and "@ 5.00" in jamb["label"]
     # Other custom depths keep the book's custom rows.
     custom = {**line, "accessories": [{"kind": "wood_jamb", "name": '4 3/4"', "depth_in": 4.75}]}
     other = [c for c in price_quote({"lines": [custom]})["lines"][0]["components"] if "wood jamb" in c["label"]][0]
     assert "@ 10.00" in other["label"]
 
 
-def test_triple_pane_past_35_sqft_carries_the_6mm_charge() -> None:
+def test_triple_pane_past_35_sqft_asks_for_confirmation() -> None:
     q = price_quote({"lines": [_single("fixed", 84, 72)]})
-    assert any(c["label"].startswith("Oversize glass 6mm") for c in q["lines"][0]["components"])
     assert any("triple-pane glass limit" in w for w in q["warnings"])
+
+
+def test_glass_thickness_is_charged_only_where_the_size_does_not_need_it() -> None:
+    def thickness(w: float, h: float, mm: int) -> list[str]:
+        line = {**_single("fixed", w, h), "glazing": {"loe180": True, "gas": "argon", "thickness_mm": mm}}
+        return [label for label in _labels(line) if "mm glass" in label]
+    assert thickness(72, 72, 6)          # 36 sq ft, charged (order 125401135)
+    assert thickness(84, 72, 6) == []    # 42 sq ft, not charged
 
 
 CHECKLIST = """125401151
@@ -155,17 +166,18 @@ def test_import_reads_items_without_a_room_name() -> None:
     assert windows["1"]["location"] == ""
 
 
-def test_import_reads_ep326_zero_inch_as_the_1_inch_classic_brickmould() -> None:
+def test_import_reads_ep326_zero_inch_as_flush_classic_brickmould() -> None:
     text = CHECKLIST.replace(
         "Division 24.0000:48.0000 inch\n",
         "Division 24.0000:48.0000 inch\n-brickmould\ninstalled color - w, 15.67 ft Classic BM - 0 inch, EP326-0\n")
     living = {line["details"]["tag"]: line["spec"] for line in lines_from_text(text)["windows"]}["1"]
-    assert {"kind": "brickmould", "name": '1" brickmould (classic)'} in living["accessories"]
+    flush = next(a for a in living["accessories"] if a["kind"] == "brickmould")
+    assert flush["name"] == '1" brickmould (classic)' and flush["width_in"] < 0.1
 
 
 @pytest.mark.parametrize(("style", "colour", "per_square"), [
     ("colonial", "white", 6.0), ("colonial", "black", 8.0), ("colonial", "two-tone", 8.0),
-    ("georgian", "white", 8.0), ("sdl classic", "white", 50.0), ("sdl heritage", "black", 34.5),
+    ("georgian", "white", 8.0), ("sdl classic", "white", 50.0), ("sdl heritage", "black", 36.0),
 ])
 def test_grilles_price_per_square_from_the_book(style, colour, per_square) -> None:
     line = {**_single("fixed", 36, 48), "grilles": {"style": style, "colour": colour, "squares": 6}}
@@ -214,7 +226,10 @@ def test_import_reads_grilles_per_section() -> None:
 def test_import_reads_lowe_180_neat_as_loe_180() -> None:
     text = CHECKLIST.replace("right hinge cmr", "right hinge cmr\n-LowE 180  Neat Glass exterior pane,\n-I89 Glass interior pane I89")
     living = {line["details"]["tag"]: line["spec"] for line in lines_from_text(text)["windows"]}["1"]
-    assert living["glazing"]["loe180"] and living["glazing"]["i89"]
+    # The glass is on section 1.2, so only that section carries it.
+    casement = living["layout"]["children"][1]["glazing"]
+    assert casement["loe180"] and casement["i89"]
+    assert not living["glazing"]["loe180"]
 
 
 def test_import_reads_the_nailing_flange() -> None:

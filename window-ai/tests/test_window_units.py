@@ -103,8 +103,37 @@ def test_window_lines_report_energy_only_for_rated_packages() -> None:
     rated = price_quote({"lines": [{"type": "window", "style": "WC-175", "width": 24, "height": 48,
                                     "glazing": DOUBLE}]})["lines"][0]
     assert rated["energy"]["u_ip"] == 0.27
-    assert energy_rating("WC-175", {"loe180": True, "i89": True, "gas": "argon"}) is None
-    assert energy_rating("HC-101", DOUBLE) is None
+    assert energy_rating("WC-175", {"loe180": True, "i89": True, "gas": "krypton"}) is None
+    assert energy_rating("HC-126", DOUBLE) is None  # no Heritage awning rating on file
+    assert energy_rating("HC-101", DOUBLE)["er"] == 32  # read in Cantor; not ENERGY STAR
+
+
+def test_energy_ratings_match_window_city_orders() -> None:
+    """Keystone lines printed on Window City orders (mined 2026-12-17)."""
+    i89 = {"loe180": True, "i89": True, "gas": "argon"}
+    triple = {"loe180": True, "triple": True, "gas": "90/5"}
+    # A plain LoE 180 Classic casement or awning is not ENERGY STAR; i89 makes it qualified.
+    assert energy_rating("WC-100", DOUBLE)["energy_star"] is None
+    assert (energy_rating("WC-100", i89)["er"], energy_rating("WC-100", i89)["energy_star"]) == (36, "qualified")
+    assert (energy_rating("WC-125", i89)["er"], energy_rating("WC-125", i89)["u_si"]) == (35, 1.29)
+    assert energy_rating("WC-175", i89)["energy_star"] == "most_efficient"
+    # Heritage Maximum doubles are qualified without i89; the triple is Most Efficient.
+    assert (energy_rating("HC-401", DOUBLE)["er"], energy_rating("HC-401", DOUBLE)["energy_star"]) == (35, "qualified")
+    assert (energy_rating("HC-476", triple)["er"], energy_rating("HC-476", triple)["u_ip"]) == (48, 0.15)
+    assert energy_rating("HC-426", triple)["energy_star"] == "most_efficient"
+    # Neat rates the same as LoE 180.
+    assert energy_rating("HC-401", {**i89, "coating": "neat"})["er"] == 39
+
+
+def test_grilles_lower_the_energy_rating() -> None:
+    triple = {"loe180": True, "triple": True, "gas": "90/5"}
+    assert energy_rating("HC-401", triple, {"style": "colonial"})["er"] == 40
+    assert energy_rating("HC-401", triple, None)["er"] == 43
+    # Window City prints no rating for a Classic casement in double + i89 with grilles.
+    assert energy_rating("WC-100", {"loe180": True, "i89": True, "gas": "argon"}, {"style": "colonial"}) is None
+    grilled = price_quote({"lines": [{"type": "window", "style": "HC-476", "width": 36, "height": 48,
+                                      "glazing": triple, "grilles": {"style": "colonial", "across": 2, "down": 2}}]})
+    assert grilled["lines"][0]["energy"]["er"] == 46
 
 
 def test_install_is_per_section() -> None:
@@ -202,7 +231,8 @@ def test_line_energy_summaries() -> None:
     assert line_energy(unit(24, 48, leaf("fixed"))) == "ENERGY STAR qualified - ER 36 - U-factor 0.27"
     assert line_energy(unit(60, 60, {"split": "cols", "children": [leaf("fixed"), leaf("casement")]})) == "ER 33-36 - U-factor 0.26-0.27"
     assert line_energy({"type": "window", "style": "WC-100", "glazing": DOUBLE}) == "ER 33 - U-factor 0.26"
-    assert line_energy({"type": "window", "style": "HC-101", "glazing": DOUBLE}) == ""
+    assert line_energy({"type": "window", "style": "HC-126", "glazing": DOUBLE}) == ""
+    assert line_energy({"type": "window", "style": "HC-101", "glazing": DOUBLE}) == "ER 32 - U-factor 0.26"
 
 
 def test_tier_glazing_upgrade_reaches_section_overrides() -> None:
@@ -437,10 +467,15 @@ def test_option_groups_send_picked_windows_one_way_and_the_rest_another() -> Non
     assert [line["spec"]["colour_ext"] for line in out] == ["white", "white", "sandstone"]
     assert report["applied_lines"] == 1
 
-    # Heritage awnings stop at 40" high: that window stays Classic, with a readable reason.
+    # Cantor takes a Heritage awning to 54" x 48" (past the printed 40" height) and asks
+    # past that: a 48" high one moves, a 50" high one stays Classic with a readable reason.
     tall = [_line("a1", "Stair", unit(30, 48, leaf("awning", "top")))]
-    _, report = apply_tier_checked(tall, {"window_overrides": {"series": "heritage"}})
-    assert report["kept"][0]["reason"] == "The HC-126 Awning isn't made 30\" × 48\""
+    out, report = apply_tier_checked(tall, {"window_overrides": {"series": "heritage"}})
+    assert out[0]["spec"]["series"] == "heritage" and not report["kept"]
+    taller = [_line("a1", "Stair", unit(30, 50, leaf("awning", "top")))]
+    _, report = apply_tier_checked(taller, {"window_overrides": {"series": "heritage"}})
+    assert report["kept"][0]["reason"] == (
+        "The HC-126 Awning isn't made 30\" × 50\" (Window City's maximum is 54\" × 48\")")
 
 
 def test_option_window_groups_save_price_and_bake_through_the_api(tmp_path, monkeypatch) -> None:
@@ -465,8 +500,8 @@ def test_option_window_groups_save_price_and_bake_through_the_api(tmp_path, monk
     assert specs["w2"]["style"] == "HC-101" and specs["w2"]["colour_ext"] == "white"
 
 
-def test_tempered_glass_is_priced_per_square_foot_from_the_book() -> None:
-    """Book p.19: $12/sqft one side, $24 two sides, six square feet minimum."""
+def test_tempered_glass_is_priced_per_square_foot() -> None:
+    """Cantor, December 2026: $8/sqft a side, six square feet minimum."""
     cfg = load_config()
 
     def tempered(width, height, sides, tree=None):
@@ -475,10 +510,10 @@ def test_tempered_glass_is_priced_per_square_foot_from_the_book() -> None:
         return [c for c in comps if "Tempered" in c.label]
 
     assert tempered(30, 60, 0) == []
-    assert [(c.label, c.amount, c.dealer(cfg)) for c in tempered(30, 60, 1)] == [("Tempered glass (1 side)", 150.0, 115.5)]
-    assert [(c.label, c.amount, c.dealer(cfg)) for c in tempered(30, 60, "2")] == [("Tempered glass (2 sides)", 300.0, 231.0)]
-    assert tempered(20, 24, 1)[0].amount == 72.0  # under the 6 sqft minimum
-    assert tempered(30, 41, 1)[0].amount == 108.0  # 8.5 sqft bills as 9
+    assert [(c.label, c.amount, c.dealer(cfg)) for c in tempered(30, 60, 1)] == [("Tempered glass (1 side)", 100.0, 49.38)]
+    assert [(c.label, c.amount, c.dealer(cfg)) for c in tempered(30, 60, "2")] == [("Tempered glass (2 sides)", 200.0, 98.75)]
+    assert tempered(20, 24, 1)[0].amount == 48.0  # under the 6 sqft minimum
+    assert tempered(30, 41, 1)[0].amount == 72.0  # 8.5 sqft bills as 9
     # Nothing else on the window moves, and its energy rating stands.
     assert energy_rating("WC-100", {**DOUBLE, "tempered": 2}) == energy_rating("WC-100", DOUBLE)
     for wrong in (True, "yes", 3):

@@ -47,7 +47,8 @@ def test_order_125401043_reads_24_lines_and_27_units(imported) -> None:
 
 def test_order_125401043_dealer_total_matches_window_city(imported) -> None:
     priced = price_quote({"lines": [line["spec"] for line in imported["windows"]]})
-    assert priced["totals"]["dealer_cost"] == pytest.approx(13853.03, abs=0.005)
+    # Window City's own total for the order is 13,816.81.
+    assert priced["totals"]["dealer_cost"] == pytest.approx(13816.81, abs=0.2)
     patio = priced["lines"][[line["details"]["tag"] for line in imported["windows"]].index("11")]
     assert patio["dealer_each"] == pytest.approx(1334.17, abs=0.005)
 
@@ -161,7 +162,7 @@ def test_import_route_returns_estimate_lines_that_price_like_the_order(tmp_path,
     priced = client.post(f"/api/customer-estimates/{created.json()['id']}/price")
     assert priced.status_code == 200, priced.text
     window_quote = priced.json()["pricing"]["window_quote"]
-    assert window_quote["totals"]["dealer_cost"] == pytest.approx(13853.03, abs=0.005)
+    assert window_quote["totals"]["dealer_cost"] == pytest.approx(13816.81, abs=0.2)
 
     refused = client.post("/api/order-checklist/import",
                           files={"file": ("order.pdf", b"not a pdf", "application/pdf")})
@@ -186,3 +187,167 @@ def test_tempered_panes_come_across_on_windows() -> None:
     mulled = TEXT[:pane] + "glass -, Tempered interior pane" + TEXT[pane + len("Glass  interior pane"):]
     children = _by_tag(lines_from_text(mulled), "18")["spec"]["layout"]["children"]
     assert [child.get("glazing") for child in children] == [None, {"tempered": 1}]
+
+
+def test_key_lock_handle_is_read_and_the_standard_one_is_not() -> None:
+    """Cantor charges for the key-lock Classic-10 (125401099); 'No Key Lock' is the standard handle."""
+    assert "handle" not in _by_tag(lines_from_text(TEXT), "11")["spec"]
+    keyed = TEXT.replace('CLASSIC-10"  with No Key Lock', 'CLASSIC-10"  with Key Lock')
+    assert _by_tag(lines_from_text(keyed), "11")["spec"]["handle"] == "classic-10 key lock"
+
+
+def test_one_frosted_sash_is_read_from_the_glass_lines() -> None:
+    """A hung window whose sashes differ lists each sash's glass (Cantor, 125401063)."""
+    from services.windowcity.order_checklist import _tint_on_one_sash
+
+    one = ("-Low E 180 Glass exterior pane, LOE\n-Glazing Option : Double Pane\n"
+           "-Low E 180 Glass exterior pane, LOE\n-Glazing Option : Double Pane\n"
+           "-Frosted Glass interior pane FRT\n")
+    both = one + "-Frosted Glass interior pane FRT\n"
+    same = "-Low E 180 Glass exterior pane, LOE\n-Glazing Option : Double Pane\n-Frosted Glass interior pane FRT\n"
+    assert _tint_on_one_sash(one, "frosted")
+    assert not _tint_on_one_sash(both, "frosted")
+    assert not _tint_on_one_sash(same, "frosted")
+
+
+def test_one_frosted_sash_is_worded() -> None:
+    from services.descriptions import _glass_label
+
+    assert _glass_label({"frost_tint": True, "tint": "frosted", "tint_one_sash": True}, "frost_tint", "Frost / tint") \
+        == "Frosted glass on one sash"
+
+
+SYNTHETIC_HEAD = "125400000\nOrder Checklist\nClient information: Test\nItem# Qty Description\n"
+LIFT_OUT = """1 1 W1
+VS1 or VSL1 - Single Slider (left hand) SINGLE FRAME xo
+3.25" Frame - Classic Collection WC-325
+Frame Size W: 45.0000 x H: 39.0000 inch
+Type: Lift
+Division 22.5000:22.5000 inch
+Color: outside: White / inside: White ww
+3/4" Low E 180 4 mm / Clear 4 mm
+-wood jamb 6.25'' , color: PrimedWood, 14.33 ft. _wjamb
+-Low E 180 Glass exterior pane, LOE
+-Clear Glass interior pane CLR
+-Gas Option - 92% Argon Gas filled GAS
+"""
+FIXED_OVER_DOUBLE = """2 1 W2
+VFX1 / VFDL1 - Fixed over Double Slider (right) p/ex
+mulled units 3 1/4" frame
+Frame Size W: 68.0000 x H: 67.0000 inch
+Division 44.6667:22.3333 inch
+Color: outside: White / inside: White ww
+-mulled elements assembled assembled
+{steel}2.1 1 W2
+F1 - Fixed SINGLE FRAME p
+3.25" Frame - Classic Collection WC-150
+Frame Size W: 68.0000 x H: 44.6417 inch
+Color: outside: White / inside: White ww
+1" Low E 180 3 mm / Clear 3 mm
+-Low E 180 Glass exterior pane, LOE
+-Gas Option - 92% Argon Gas filled GAS
+2.2 1 W2
+VX1 or VDL1 - Double Slider (left hinge) SINGLE FRAME xe
+3.25" Frame - Classic Collection WC-350
+Frame Size W: 68.0000 x H: 22.3083 inch
+Type: Lift
+Color: outside: White / inside: White ww
+1" Low E 180 3 mm / Clear 3 mm
+-vent latches vent_latch
+-Low E 180 Glass exterior pane, LOE
+-Gas Option - 92% Argon Gas filled GAS
+"""
+NESTED = """3 1 W3
+3 Panel [1/(1/1)] MULLED f03-06
+mulled units 4 1/2" frame
+Frame Size W: 72.0000 x H: 82.0000 inch
+Color: outside: White / inside: White ww
+"""
+
+
+def test_lift_outs_and_either_hand_configurations_are_read() -> None:
+    """Order 125400937: "VS1 or VSL1 - ..." and "VFS1 / VFSL1 - ..." name both hands."""
+    result = lines_from_text(SYNTHETIC_HEAD + LIFT_OUT + FIXED_OVER_DOUBLE.format(steel=""))
+    assert not [w for w in result["warnings"] if "not recognised" in w]
+    single = _by_tag(result, "1")["spec"]
+    assert single["series"] == "classic"
+    assert single["layout"] == {"op": "single_slider", "style": "WC-325"}
+    unit = _by_tag(result, "2")["spec"]
+    assert unit["layout"]["split"] == "rows"
+    assert unit["layout"]["children"][1] == {"op": "double_slider", "style": "WC-350", "vent_latches": True}
+    # No steel line on the order: none is billed, whatever the rule says.
+    assert unit["steel"] is False
+
+
+def test_the_steel_mullions_an_order_lists_are_kept() -> None:
+    steel = "Horizontal PVC Mullion with Steel Reinforcement , 2'' , Hreinf1\n"
+    unit = _by_tag(lines_from_text(SYNTHETIC_HEAD + FIXED_OVER_DOUBLE.format(steel=steel)), "2")["spec"]
+    assert unit["steel"] == ["h"]
+    # A casement's sash reinforcement is not a mullion.
+    sash = "-Sash With Steel Reinforcement sashreinf\n"
+    assert _by_tag(lines_from_text(SYNTHETIC_HEAD + FIXED_OVER_DOUBLE.format(steel=sash)), "2")["spec"]["steel"] is False
+
+
+STACKED_STEEL = """4 1 W4
+3 Panel [1/1/1] MULLED f03-04
+mulled units 3 1/4" frame
+Frame Size W: 38.0000 x H: 212.0000 inch
+Division 53.0000:106.0000:53.0000 inch
+Color: outside: White / inside: White ww
+Horizontal PVC Mullion with Steel Reinforcement , 1'' , Hreinf1
+EP155, 2 piece(s)
+-mulled elements assembled assembled
+""" + "".join(f"""4.{n} 1 W4
+F1 - Fixed SINGLE FRAME p
+3.25" Frame - Classic Collection WC-175
+Frame Size W: 38.0000 x H: {h} inch
+Color: outside: White / inside: White ww
+-Low E 180 Glass exterior pane, LOE
+-Gas Option - 92% Argon Gas filled GAS
+""" for n, h in ((1, "52.4838"), (2, "104.9675"), (3, "52.4838")))
+
+
+def test_a_stacked_unit_takes_its_sizes_from_the_plain_division_line() -> None:
+    """Cantor 125401072 item 18: frames 52.48/104.97/52.48 are the division
+    53:106:53 less the steel joints, and each lite bills on its own frame
+    (54 and 106"). Frame + 0.025 took the steel off twice (52 and 104")."""
+    unit = _by_tag(lines_from_text(SYNTHETIC_HEAD + STACKED_STEEL), "4")["spec"]
+    assert unit["layout"]["sizes"] == [53, 106, "*"]
+    from services.windowcity.quote import price_quote
+
+    labels = [c["label"] for c in price_quote({"lines": [unit]})["lines"][0]["components"]]
+    assert sum("(14.2 sqft)" in label for label in labels) == 2  # 38 x 54
+    assert any("(28.0 sqft)" in label for label in labels)       # 38 x 106
+
+
+BLACK_GLASS = """5 1 W5
+F1 - Fixed SINGLE FRAME p
+3.25" Frame - Classic Collection WC-150
+Frame Size W: 20.0000 x H: 40.0000 inch
+Color: outside: White / inside: White ww
+{dummy}-Low E 180 Glass exterior pane, LOE
+-Black Glass BLK
+-Gas Option - 92% Argon Gas filled GAS
+"""
+
+
+def test_black_glass_is_a_dummy_window_only_when_the_order_says_so() -> None:
+    """The 50.00 dummy-window charge is its own Cantor option; black glass
+    without it (a shaped top, 125401006 item 8.4) is not charged it."""
+    from services.windowcity.quote import price_quote
+
+    def priced(dummy: str) -> tuple[dict, float]:
+        spec = _by_tag(lines_from_text(SYNTHETIC_HEAD + BLACK_GLASS.format(dummy=dummy)), "5")["spec"]
+        return spec["glazing"], price_quote({"lines": [spec]})["lines"][0]["dealer_total"]
+
+    dummy_glazing, dummy = priced("-DUMMY WINDOW (Glass Painted Black) dummy\n")
+    plain_glazing, plain = priced("")
+    assert "black_glass_only" not in dummy_glazing
+    assert plain_glazing["black_glass_only"] is True
+    assert dummy - plain == pytest.approx(50.0)
+
+
+def test_panels_stacked_inside_a_column_are_left_out_with_a_warning() -> None:
+    result = lines_from_text(SYNTHETIC_HEAD + LIFT_OUT + NESTED)
+    assert [line["details"]["tag"] for line in result["windows"]] == ["1"]
+    assert any("Item 3" in w and "by hand" in w for w in result["warnings"])

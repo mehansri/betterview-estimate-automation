@@ -29,7 +29,9 @@ def _join(parts: list[str]) -> str:
 # ('1 1/4" wood jamb 1 1/4" x 3/4"'). Mirrors SPEC_PART in the frontend's lib/windowReopen.ts.
 _SPEC_PART = re.compile(
     r"^(exterior|interior) colour: |^loe \d|^i89$|\bpane( laminated)?$|^tri-pane|\bgas$|^sections: |^frost / tint$"
-    r"|^(frosted|tempered|grey tint|bronze tint)\b.*|\bwood jamb\b|\bbrickmould\b|\bgrilles \d|^[\d ./]+ x [\d ./]+( in)?$"
+    r"|^(frosted|tempered|grey tint|bronze tint|glue chip|sandblasted|delta|black painted)\b.*|^laminated glass$"
+    r"|^blinds between the glass$|^transom above\b|^security bar$|^[\w-]+ handle$|^prairie grilles\b"
+    r"|\bwood jamb\b|\bbrickmould\b|\bgrilles \d|^[\d ./]+ x [\d ./]+( in)?$"
     r"|^(fixed|casement|awning|single|double|end)\b.* [|/] ", re.IGNORECASE)
 
 
@@ -78,6 +80,8 @@ def _window_options(spec: dict[str, Any]) -> list[str]:
         ("i89", "i89"),
         ("triple", "Triple pane"),
         ("tri_pane_lami", "Tri-pane laminated"),
+        ("laminated", "Laminated glass"),
+        ("blinds", "Blinds between the glass"),
         ("frost_tint", "Frost / tint"),
     )
     if isinstance(glazing, dict):
@@ -89,7 +93,7 @@ def _window_options(spec: dict[str, Any]) -> list[str]:
         gas = _pretty(glazing.get("gas"))
         if gas:
             options.append(f"{gas.title()} gas")
-    product = "patio" if spec.get("type") in ("patio_sliding", "patio_swing") else "window"
+    product = "patio" if spec.get("type") in PATIO_TYPES else "window"
     for accessory in spec.get("accessories") or []:
         if isinstance(accessory, dict):
             name = accessory_text(accessory, product)
@@ -100,7 +104,15 @@ def _window_options(spec: dict[str, Any]) -> list[str]:
         options.append(grille)
     if spec.get("kick_lock"):
         options.append("Kick lock")
+    if spec.get("security_bar"):
+        options.append("Security bar")
+    handle = _text(spec.get("handle"))
+    if handle:
+        options.append(f"{handle[:1].upper()}{handle[1:]} handle")
     return options
+
+
+PATIO_TYPES = ("patio_sliding", "patio_swing", "patio_lite")
 
 
 def _glass_label(glazing: dict[str, Any], key: str, label: str) -> str:
@@ -110,7 +122,8 @@ def _glass_label(glazing: dict[str, Any], key: str, label: str) -> str:
     if key == "loe180":
         return GLASS_COATINGS.get(_text(glazing.get("coating")).lower(), label)
     if key == "frost_tint":
-        return GLASS_TINTS.get(_text(glazing.get("tint")).lower(), label)
+        name = GLASS_TINTS.get(_text(glazing.get("tint")).lower(), label)
+        return f"{name} on one sash" if glazing.get("tint_one_sash") else name
     return label
 
 
@@ -136,18 +149,27 @@ def _section_parts(sections: list[Any], spec: dict[str, Any]) -> str:
     for sec in sections:
         tempered = _section_tempered(sec.node, whole).lower()
         parts.append(f"{layout.section_label(sec)} {_num(sec.width)} x {_num(sec.height)}"
-                     + (f" {tempered}" if tempered else ""))
+                     + (f" {tempered}" if tempered else "")
+                     + (" with vent latches" if sec.node.get("vent_latches") else ""))
     return ", ".join(parts)
 
 
 GRILLE_STYLE_LABELS = {"colonial": "Colonial", "georgian": "Georgian", "pencil": "Pencil", "sdl": "Simulated divided lite",
-                       "sdl classic": "Simulated divided lite", "sdl heritage": "Simulated divided lite"}
+                       "sdl classic": "Simulated divided lite", "sdl heritage": "Simulated divided lite",
+                       "prairie": "Prairie"}
 
 
 def grille_text(grilles: Any) -> str:
-    """'Colonial grilles 2 x 2, black' -- mirrors grilleText() in the frontend."""
-    if not isinstance(grilles, dict) or not grilles.get("squares"):
+    """'Colonial grilles 2 x 2, black' -- mirrors grilleText() in the frontend.
+
+    A sliding door's grilles are a pattern, not a count: 'Prairie grilles'.
+    """
+    if not isinstance(grilles, dict):
         return ""
+    if not grilles.get("squares"):
+        if str(grilles.get("style") or "").lower() != "prairie":
+            return ""
+        return "Prairie grilles" + (" (non-standard pattern)" if grilles.get("non_standard") else "")
     label = GRILLE_STYLE_LABELS.get(str(grilles.get("style") or "colonial").lower(), "Colonial")
     across, down = grilles.get("across"), grilles.get("down")
     grid = f"{across} x {down}" if across and down else str(grilles.get("grid") or f"{grilles['squares']} squares")
@@ -265,7 +287,8 @@ def unit_description(spec: dict[str, Any], common: list[str]) -> str:
         head = f"{label} {layout.section_label(resolved.sections[0]).lower()} window"
         glazing = spec.get("glazing")
         whole = glazing.get("tempered") if isinstance(glazing, dict) else None
-        parts = [head, _size(spec), _section_tempered(resolved.sections[0].node, whole)]
+        parts = [head, _size(spec), _section_tempered(resolved.sections[0].node, whole),
+                 "Vent latches" if resolved.sections[0].node.get("vent_latches") else ""]
     else:
         parts = [
             f"{label} {count}-section window unit",
@@ -291,9 +314,23 @@ def bay_description(spec: dict[str, Any], common: list[str]) -> str:
         f"{series.get('label', 'Window')} {kind.lower()} window, {len(resolved.sections)} lites",
         _size(spec),
         "Lites: " + _section_parts(resolved.sections, spec),
-        _text(spec.get("head_seat")) and f"Head & seat: {_text(spec.get('head_seat'))}",
+        *_bay_trim(spec),
         *common,
     ])
+
+
+def _bay_trim(spec: dict[str, Any]) -> list[str]:
+    """How a layout-first bay is finished and held together, as ordered."""
+    head_seat = _text(spec.get("head_seat"))
+    if head_seat:
+        parts = [f"Head & seat: {head_seat}" + (" (insulated)" if spec.get("insulated") else "")]
+    elif spec.get("welded_brickmould_lites"):
+        parts = ["Welded brickmould"]
+    else:
+        parts = ["Assembled, no head & seat" if spec.get("assembled") else "Not assembled"]
+    if spec.get("steel") is True:
+        parts.append("Steel in the joints")
+    return parts
 
 
 def line_energy(spec: dict[str, Any]) -> str:
@@ -304,9 +341,10 @@ def line_energy(spec: dict[str, Any]) -> str:
     try:
         if spec.get("type") == "unit":
             _, section_lines = _unit_sections(spec)
-            return energy_summary([energy_rating(l["style"], l["glazing"]) for l in section_lines])
+            return energy_summary([energy_rating(l["style"], l["glazing"], l.get("grilles")) for l in section_lines])
         if spec.get("type", "window") == "window" and spec.get("style"):
-            return energy_summary([energy_rating(style(str(spec["style"]))["code"], spec.get("glazing"))])
+            return energy_summary([energy_rating(style(str(spec["style"]))["code"], spec.get("glazing"),
+                                                 spec.get("grilles"))])
     except (CatalogError, KeyError, TypeError, ValueError):
         return ""
     return ""
@@ -328,14 +366,19 @@ def window_description(project_line: dict[str, Any]) -> str:
         generated = _join([_text(spec.get("style")) or "Window", _size(spec), *common])
     elif line_type == "patio sliding":
         nominal = spec.get("nominal_ft")
+        transom = spec.get("transom_height")
         generated = _join(
             [
                 "Sliding patio door",
-                f"{nominal} ft" if nominal is not None else "",
+                f"{nominal} ft" if nominal is not None else _size(spec),
                 _text(spec.get("operation")).upper(),
+                f"Transom above, {_num(transom)} in high" if transom else "",
                 *common,
             ]
         )
+    elif line_type == "patio lite":
+        kind = "transom" if _text(spec.get("kind")).lower() == "transom" else "sidelite"
+        generated = _join([f"Patio door {kind}", _size(spec), *common])
     elif line_type == "patio swing":
         generated = _join(
             [

@@ -53,8 +53,8 @@ KRYPTON_MIX = [
     ("16 casement + fixed 48x66", _combo(48, 66, [("WC-100", 23.975, True), ("WC-175", 23.975, False)]), 798.41),
 ]
 
-# Argon-only triple: Window City did not bill the argon; the engine still does
-# (over-quoting accepted), so it may be high by exactly the argon charge.
+# Argon-only triple: Window City lists the argon but does not bill it, and
+# neither does the engine.
 ARGON = [
     ("3 slider 60x30", _lite("WC-200", 60, 30, "argon"), 416.71),
     ("8 slim fixed 36x16", _lite("WC-150", 36, 16, "argon"), 226.76),
@@ -70,8 +70,8 @@ def test_ranj_krypton_mix_openings_match_window_city(name: str, line: dict, expe
 
 
 @pytest.mark.parametrize(("name", "line", "expected"), ARGON, ids=[case[0] for case in ARGON])
-def test_ranj_argon_openings_never_under_quote(name: str, line: dict, expected: float) -> None:
+def test_ranj_argon_triple_openings_match_window_city(name: str, line: dict, expected: float) -> None:
     priced = price_quote({"lines": [line]})["lines"][0]
-    argon = sum(component["dealer"] for component in priced["components"] if component["label"] == "Argon")
-    assert priced["dealer_each"] >= expected - 0.05
-    assert priced["dealer_each"] - argon == pytest.approx(expected, abs=0.05)
+    argon = [c for c in priced["components"] if c["label"].startswith("Argon")]
+    assert argon and all(c["dealer"] == 0 for c in argon)
+    assert priced["dealer_each"] == pytest.approx(expected, abs=0.05)

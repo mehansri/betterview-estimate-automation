@@ -317,9 +317,17 @@ def style_for(section: Section, series: str) -> str:
     return code
 
 
+LIFT_OUT_STYLES = ("WC-325", "WC-350")
+
+
 def section_label(section: Section) -> str:
-    op = OPERATIONS[section.node["op"]]["label"]
-    hinge = section.node.get("hinge")
+    node = section.node
+    if node["op"] == "single_slider" and node.get("end_vent"):
+        return "End-vent slider (XOX)"
+    op = OPERATIONS[node["op"]]["label"]
+    if str(node.get("style") or "").upper() in LIFT_OUT_STYLES:
+        op = f"Lift-out {op.lower()}"
+    hinge = node.get("hinge")
     if hinge and hinge != "top":
         return f"{op} ({hinge})"
     return op
@@ -388,21 +396,37 @@ def _style_leaf(style_code: Any) -> dict:
     return {"op": op, **({"hinge": hinges[0]} if hinges else {})}
 
 
+TRANSOM_HALF_JOINT_IN = 0.5162  # half the steel joint between a door and its transom (config transom_joint_in)
+
+
 def patio_layout(spec: dict) -> tuple[dict, float, float]:
     """Panels of a patio door as a drawable layout, viewed from outside.
 
     A sliding panel is drawn as a slider whose arrow points the way it opens:
     XO slides right over the fixed panel, OX slides left, and the two centre
-    panels of OXXO part outwards.
+    panels of OXXO part outwards. A sidelite or transom ordered on its own is
+    one fixed lite; a door with ``transom_height`` has the transom drawn above
+    it. A custom door's ``width`` and ``height`` are the whole frame, transom
+    included; a standard door grows by the transom and half the joint.
+    frontend/lib/patioLayout.ts ``patioDrawing`` is its mirror.
     """
+    if spec.get("type") == "patio_lite":
+        return _leaf("fixed"), float(spec["width"]), float(spec["height"])
     if spec.get("type") == "patio_swing":
         w, h = float(spec["width"]), float(spec["height"])
         if spec.get("kind") == "double":
             return _split("cols", ["*", "*"], [_leaf("casement", "left"), _leaf("casement", "right")]), w, h
         return _leaf("casement", str(spec.get("hinge") or "left")), w, h
-    row = catalog.sliding_row(int(spec["nominal_ft"]))
-    w, h = catalog.inches(row["frame_width"]), catalog.inches(row["frame_height"])
-    operation = str(spec.get("operation") or ("OXXO" if int(row["panels"]) == 4 else "XO")).upper()
+    transom = float(spec.get("transom_height") or 0)
+    if spec.get("width") and spec.get("height"):
+        w, h = float(spec["width"]), float(spec["height"])
+        operation = str(spec.get("operation") or "XO").upper()
+    else:
+        row = catalog.sliding_row(int(spec["nominal_ft"]))
+        w, h = catalog.inches(row["frame_width"]), catalog.inches(row["frame_height"])
+        operation = str(spec.get("operation") or ("OXXO" if int(row["panels"]) == 4 else "XO")).upper()
+        if transom:
+            h += transom + TRANSOM_HALF_JOINT_IN
     panels = {
         "XO": [_leaf("single_slider", "left"), _leaf("fixed")],
         "OX": [_leaf("fixed"), _leaf("single_slider", "right")],
@@ -410,7 +434,10 @@ def patio_layout(spec: dict) -> tuple[dict, float, float]:
     }.get(operation)
     if panels is None:
         raise CatalogError(f"unknown sliding door operation {operation!r}")
-    return _split("cols", ["*"] * len(panels), panels), w, h
+    door = _split("cols", ["*"] * len(panels), panels)
+    if transom:
+        return _split("rows", [transom, "*"], [_leaf("fixed"), door]), w, h
+    return door, w, h
 
 
 def drawn_grilles(grilles: Any) -> dict | None:
@@ -480,7 +507,7 @@ def drawing(spec: dict) -> dict | None:
                 tree = _split("cols", [float(l["width"]) for l in lites],
                               [lite_leaf(l) for l in lites])
                 w, h = sum(float(l["width"]) for l in lites), float(lites[0]["height"])
-        elif kind in ("patio_sliding", "patio_swing"):
+        elif kind in ("patio_sliding", "patio_swing", "patio_lite"):
             tree, w, h = patio_layout(spec)
         else:
             return None

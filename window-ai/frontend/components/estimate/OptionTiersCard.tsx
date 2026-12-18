@@ -46,7 +46,7 @@ function plural(count: number, word: string) {
 /** The collection a window line was quoted in; null for patio doors. */
 function lineSeries(line: CustomerWindowLine): string | null {
   const spec = record(line.spec);
-  if (spec.type === "patio_sliding" || spec.type === "patio_swing") return null;
+  if (spec.type === "patio_sliding" || spec.type === "patio_swing" || spec.type === "patio_lite") return null;
   if (spec.layout && (spec.type === "unit" || spec.type === "bay_bow")) return String(spec.series || "classic");
   const lites = Array.isArray(spec.lites) ? spec.lites.map(record) : [];
   return seriesOfStyle(spec.style || lites[0]?.style);

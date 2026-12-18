@@ -20,6 +20,19 @@ export const BAY_PRESETS: Array<LayoutPreset & { style: "bay" | "bow" }> = [
 
 export const DEFAULT_BAY = BAY_PRESETS[0];
 
+/**
+ * How a bay or bow is finished round the outside: a plywood head & seat, a
+ * welded brickmould, or neither (just the jamb). With neither, Window City
+ * still assembles it unless told not to (Cantor "mulled elements assembled",
+ * 350 to 450 list by lite count); unassembled lites come loose with couplers.
+ */
+export type BayTrim = "head_seat" | "brickmould" | "jamb";
+
+export function bayTrimOf(spec: { head_seat?: unknown; welded_brickmould_lites?: unknown }): BayTrim {
+  if (spec.welded_brickmould_lites) return "brickmould";
+  return spec.head_seat ? "head_seat" : "jamb";
+}
+
 /** Head & seat plywood size for an overall width (book 61). */
 export function headSeatFor(width: number, sizes: string[]): string {
   const pick = width <= 96 ? "up to 8ft wide" : width <= 120 ? "8ft to 10ft wide" : "over 10ft wide (2 pieces)";

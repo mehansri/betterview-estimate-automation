@@ -45,6 +45,7 @@ export type QuoteLineType =
   | "combination"
   | "patio_sliding"
   | "patio_swing"
+  | "patio_lite"
   | "bay_bow";
 
 export type QuoteLineInput = {
@@ -319,6 +320,16 @@ export type QuoteCatalog = {
     tint: boolean;
   }>;
   patio_swing_sizes?: Record<string, Array<{ width_from: number; width_to: number; height_from: number; height_to: number }>>;
+  /** What a sliding door takes beyond its standard size; sizes are a panel pair's width in feet. Absent on older API versions. */
+  patio_options?: {
+    custom: { max_width_2_panel_in: number; max_height_in: number; height_bands_in: number[] };
+    transom_joint_in: number;
+    laminated_sizes_ft: number[];
+    blinds_sizes_ft: number[];
+    prairie_grille_sizes_ft: number[];
+    handles: string[];
+    lite_min_sqft: number;
+  };
   baybow: {
     head_seat_sizes: string[];
     welded_brickmould_lites: number[];
@@ -348,6 +359,34 @@ export type QuoteCatalog = {
     operations: Array<{ id: WindowOperation; label: string; hinges: string[] }>;
     presets: LayoutPreset[];
   };
+  /** What Better View quotes by collection, and why; absent on older API versions. */
+  house_packages?: HousePackage[];
+};
+
+export type PackageGlazing = { loe180: boolean; i89: boolean; triple: boolean; gas: string };
+
+export type PackageEnergy = {
+  style: string;
+  er: number;
+  u_ip: number;
+  u_si: number;
+  energy_star: "qualified" | "most_efficient" | null;
+} | null;
+
+/** A house package: the series, glass and trim Better View quotes, with the reasons and certified ratings. */
+export type HousePackage = {
+  id: string;
+  name: string;
+  role: string;
+  series: string;
+  series_label?: string | null;
+  glazing: PackageGlazing;
+  /** Patio doors take this glass (no 90/5 or i89 restrictions apply there). */
+  door_glazing: PackageGlazing;
+  why: string[];
+  cost_note?: string;
+  includes: string[];
+  energy: Partial<Record<"casement" | "awning" | "fixed", PackageEnergy>>;
 };
 
 export type DoorPartSpec = {
@@ -1374,6 +1413,47 @@ export async function priceDeterministicQuote(
     const detail = await res.text();
     throw new Error(formatApiError(res.status, detail));
   }
+  return res.json();
+}
+
+/** One line's energy rating as the price check reports it (services/windowcity/insights.py). */
+export type InsightEnergy = { energy_star: "most_efficient" | "qualified" | null; er_min: number; er_max: number; u_ip_max: number; summary: string };
+
+/** A size an eighth of an inch or more smaller that Window City bills for less. */
+export type PriceBreak = { kind: "width" | "height" | "both" | "standard_size"; cut_in: number; to_in: number | null; dealer_each: number; saving: number; message: string };
+
+/** The same line with another glass or colour, on the dealer cost. */
+export type InsightChoice = {
+  id: string;
+  label: string;
+  current: boolean;
+  dealer_each: number | null;
+  difference: number | null;
+  error: string | null;
+  review: string[];
+  energy?: InsightEnergy | null;
+  colour_ext?: string;
+  colour_int?: string;
+};
+
+export type LineInsights = {
+  error: string | null;
+  dealer_each: number | null;
+  review?: string[];
+  energy: InsightEnergy | null;
+  price_breaks: PriceBreak[];
+  glass: InsightChoice[];
+  colours: InsightChoice[];
+};
+
+/** Price breaks, glass and colour choices for one line, on the dealer cost: internal screens only. */
+export async function quoteLineInsights(line: QuoteLineInput): Promise<LineInsights> {
+  const res = await apiFetch("/api/quotes/insights", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(line),
+  });
+  if (!res.ok) throw new Error(formatApiError(res.status, await res.text()));
   return res.json();
 }
 
