@@ -595,3 +595,17 @@ def test_size_reasons_name_no_maker() -> None:
                            "Window City gives no warranty on a single hung past its recommended size")
     assert hung.endswith("at 44\" × 60\" is over the factory's usual limit of 42\" wide, needs the factory's OK "
                          "and has no warranty")
+
+
+def test_a_clear_laminated_pane_costs_more_than_a_laminated_i89_one() -> None:
+    """As Window City billed them: a clear laminated pane (L30: quote 53652, BVS0499) at the plain 7.70/sqft net,
+    a laminated i89 pane (L89: BVS0454) at 3.50/sqft net plus the i89 coating."""
+    cfg = load_config()
+
+    def laminated(glazing):
+        comps = price_unit({**unit(36, 48, leaf("fixed"), glazing), "accessories": []}, cfg, [])
+        return [round(c.dealer(cfg), 2) for c in comps if c.label == "Laminated inside pane"]
+
+    assert laminated({**DOUBLE, "laminated": True}) == [92.4]               # 12 sqft x 10.00 x 0.77
+    assert laminated({**DOUBLE, "laminated": True, "i89": True}) == [42.0]  # 12 sqft x 3.50
+    assert laminated(DOUBLE) == []

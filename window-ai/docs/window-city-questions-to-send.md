@@ -12,13 +12,13 @@ Our quoting tool now uses Cantor's December 2026 prices. Each question says how 
 
    *We quote these as one frame up to your book's 84" × 90" and ask you to enter the order; past 84" × 90" we check with you first.*
 
-2. **Plain laminated vs laminated i89.** Cantor's December 2026 price report nets the laminated inside pane at $3.50 per sq ft ($10.00 list).
-   - BVS0454 (June 2025, "Laminated I89", L89) matches that rate to within 0.3%.
-   - BVS0499 (May 2026, plain "Laminated Clear", L30, $14,915.78 + tax) only adds up at about $7.70 per sq ft.
+2. **Plain laminated vs laminated i89.** Cantor's December 2026 price report nets the laminated inside pane at $3.50 per sq ft ($10.00 list), but your billing splits by pane:
+   - Laminated i89 (L89) on BVS0454 adds up at $3.50.
+   - Plain laminated clear (L30) on quote 53652 ($6,466.40) and BVS0499 ($14,915.78) adds up at about $7.70.
 
-   Is plain laminated (L30) priced differently from laminated i89 (L89)? Is $3.50 the same on double and triple glass?
+   Is that the right split today, on double and triple glass alike?
 
-   *We quote $3.50 for both.*
+   *We now quote L30 at $7.70 and L89 at $3.50 (plus the i89 coating).*
 
 3. **Tempered glass and custom paint on quote 63278.** Items 2 and 4 mix the two. Could you give the tempered and paint amounts separately?
 

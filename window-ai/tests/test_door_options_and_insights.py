@@ -126,7 +126,7 @@ def test_a_tempered_triple_is_compared_with_double_glass_tempered_both_sides() -
         glass = {g["id"]: g for g in line_insights(line)["glass"]}
         assert [g["id"] for g in glass.values() if g["error"]] == [], line["layout"]
         assert glass["triple"]["current"] and glass["triple"]["difference"] == 0
-        assert glass["double"]["difference"] < 0 and glass["double_laminated"]["difference"] < 0
+        assert glass["double"]["difference"] < 0 and glass["double_laminated"]["dealer_each"] > 0
     glass = {g["id"]: g for g in line_insights(whole)["glass"]}
     assert glass["double"]["dealer_each"] == glass["double_tempered"]["dealer_each"]  # both sides either way
 

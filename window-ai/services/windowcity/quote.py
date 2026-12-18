@@ -201,7 +201,9 @@ def _glass_components(gl: dict, area: float, column, cfg: dict, warnings: list[s
     if gl.get("i89"):
         comps.append(Component("i89 inside pane", rates["i89_sqft"] * area, "i89"))
     if laminated:
-        comps.append(Component("Laminated inside pane", rates["laminated_sqft"] * area, "laminated"))
+        # A laminated i89 pane (L89) nets 3.50/sqft; a clear one (L30) is billed at the plain rate (config note).
+        comps.append(Component("Laminated inside pane", rates["laminated_sqft"] * area,
+                               "laminated_i89" if gl.get("i89") else "laminated"))
     gas = gl.get("gas")
     if gas:
         key = GAS_KEYS.get(str(gas).lower())
