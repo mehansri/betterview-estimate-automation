@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { quoteLineInsights, type InsightChoice, type LineInsights, type QuoteLineInput } from "@/lib/api";
+import { quoteLineInsights, type InsightChoice, type LineInsights, type NrcanCheck, type QuoteLineInput } from "@/lib/api";
 import { money } from "@/components/configurator/parts";
 
 /**
@@ -70,10 +70,33 @@ export default function PriceCheckPanel({ line, enabled }: { line: QuoteLineInpu
           </div>
           <ChoiceTable title="Glass" choices={report.glass} showEnergy />
           <ChoiceTable title="Colour" choices={report.colours} />
-          {report.energy ? <p className="text-xs text-emerald-800">This line: {report.energy.summary}</p> : <p className="text-xs text-slate-500">This line has no energy rating on file (only Classic styles in double or triple LoE 180 are rated).</p>}
+          {report.energy ? <p className="text-xs text-emerald-800">This line: {report.energy.summary}</p> : line.type === "window" || line.type === "unit" ? <p className="text-xs text-amber-800">No energy rating on file for this line: Natural Resources Canada lists no Window City ENERGY STAR model for this style and glass{line.grilles ? " with grilles" : ""}, or for one of its sections. Don&apos;t promise ENERGY STAR.</p> : <p className="text-xs text-slate-500">No energy rating on file for this line (ratings cover windows only).</p>}
+          {report.energy?.nrcan ? <NrcanNote check={report.energy.nrcan} /> : null}
         </div>
       ) : null}
     </section>
+  );
+}
+
+/** Whether Natural Resources Canada certifies the line, with links to its listings. */
+export function NrcanNote({ check }: { check: NrcanCheck }) {
+  const tone = check.confirmed && check.status === "listed" ? "text-emerald-800" : "text-amber-800";
+  return (
+    <p className={`text-xs ${tone}`} data-testid="nrcan-note">
+      {check.note}
+      {check.listings.length ? (
+        <>
+          {" "}NRCan {check.listings.length > 1 ? "listings" : "listing"}:{" "}
+          {check.listings.map((listing, index) => (
+            <span key={listing.ref}>
+              {index ? ", " : ""}
+              <a href={listing.url} target="_blank" rel="noreferrer" className="underline" title={listing.model}>{listing.ref}</a>
+            </span>
+          ))}
+          {check.checked ? <span className="text-slate-500"> (list read {check.checked})</span> : null}
+        </>
+      ) : null}
+    </p>
   );
 }
 

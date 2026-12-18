@@ -392,12 +392,12 @@
         "why": [
           "3 1/4\" Classic frame, double pane: LoE 180 outside, i89 on the room-side glass, 92% argon.",
           "i89 is what makes a Classic casement or awning ENERGY STAR: in plain LoE 180 they rate ER 33 and are not ENERGY STAR; with i89 they are Qualified, and the fixed is Most Efficient.",
-          "Watch grilles: Window City prints no ENERGY STAR rating on a Classic casement or awning in double + i89 with grilles. Use the Classic triple there if the rating matters.",
+          "Watch grilles: Natural Resources Canada lists no Classic casement or awning in double + i89 with grilles, and Window City prints no rating for one, so it is not ENERGY STAR with grilles. Use the Classic triple there if the rating matters.",
           "Better View's usual Classic double since 2025."
         ],
         "cost_note": "About 19% under Heritage Maximum triple and 9% under Classic triple on the same job; i89 adds about $17 dealer to a 30x48 casement over plain LoE 180."
       }
     ]
   },
-  "_house_packages": "What Better View quotes by collection, and why (built 2026-12-17 from every order since July 2025 and the Keystone ratings printed on them). The quote builder applies a package to the line being built, or to every line: series, glass, brickmould to match the frame and the standard primed jamb; colour, size, grilles, tempered and privacy glass stay as they are. Energy ratings are looked up from data/energy.json when the catalog is served."
+  "_house_packages": "What Better View quotes by collection, and why (built 2026-12-17 from every order since July 2025 and the Keystone ratings printed on them). The quote builder applies a package to the line being built, or to every line: series, glass, brickmould to match the frame and the standard primed jamb; colour, size, grilles, tempered and privacy glass stay as they are. Energy ratings are looked up when the catalog is served: Natural Resources Canada's ENERGY STAR listings (data/energy_nrcan.json) first, then what Window City prints (data/energy.json), which is never called ENERGY STAR without a listing."
 }

@@ -203,6 +203,21 @@ export type EnergyRating = {
   energy_star: "qualified" | "most_efficient" | null;
   pg_class: string;
   size_tested: string;
+  /** Natural Resources Canada's listing that certifies it; null when NRCan lists none. */
+  nrcan?: NrcanListing | null;
+};
+
+/** One NRCan ENERGY STAR listing (services/windowcity/nrcan.py:confirmation). */
+export type NrcanListing = {
+  ref: string;
+  model: string;
+  er: number;
+  u_si: number;
+  energy_star: "qualified" | "most_efficient";
+  listed_until: string;
+  status: "listed" | "expiring" | "delisted";
+  url: string;
+  checked: string;
 };
 
 export type UnitSectionDetails = {
@@ -388,6 +403,7 @@ export type PackageEnergy = {
   u_ip: number;
   u_si: number;
   energy_star: "qualified" | "most_efficient" | null;
+  nrcan?: NrcanListing | null;
 } | null;
 
 /** A house package: the series, glass and trim Better View quotes, with the reasons and certified ratings. */
@@ -1436,7 +1452,17 @@ export async function priceDeterministicQuote(
 }
 
 /** One line's energy rating as the price check reports it (services/windowcity/insights.py). */
-export type InsightEnergy = { energy_star: "most_efficient" | "qualified" | null; er_min: number; er_max: number; u_ip_max: number; summary: string };
+export type InsightEnergy = { energy_star: "most_efficient" | "qualified" | null; er_min: number; er_max: number; u_ip_max: number; summary: string; nrcan?: NrcanCheck | null };
+
+/** Whether NRCan lists every part of a line (services/windowcity/insights.py:nrcan_check). */
+export type NrcanCheck = {
+  confirmed: boolean;
+  status: "listed" | "expiring" | "delisted" | "not_listed";
+  listed_until: string | null;
+  checked: string | null;
+  listings: Array<{ ref: string; model: string; url: string }>;
+  note: string;
+};
 
 /** A size an eighth of an inch or more smaller that Window City bills for less. */
 export type PriceBreak = { kind: "width" | "height" | "both" | "standard_size"; cut_in: number; to_in: number | null; dealer_each: number; saving: number; message: string };

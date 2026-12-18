@@ -303,7 +303,7 @@ def house_packages_payload() -> list[dict[str, Any]]:
             code = styles.get(op)
             rating = catalog.energy_rating(code, package["glazing"]) if code else None
             energy[op] = ({"style": code, "er": rating["er"], "u_ip": rating["u_ip"], "u_si": rating["u_si"],
-                           "energy_star": rating["energy_star"]} if rating else None)
+                           "energy_star": rating["energy_star"], "nrcan": rating.get("nrcan")} if rating else None)
         packages.append({**package, "series_label": layout.SERIES.get(package["series"], {}).get("label"),
                          "includes": includes, "energy": energy})
     return packages
