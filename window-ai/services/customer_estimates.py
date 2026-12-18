@@ -418,7 +418,9 @@ def friendly_reason(reason: str) -> str:
         if "no warranty" in reason:  # made past the printed size, but not covered (single hung to 42")
             return (f"The {_style_label(code)} at {width}\" × {height}\"{glass} is past the factory's recommended "
                     "size and has no warranty")
-        return f"The {_style_label(code)} isn't made {width}\" × {height}\"{glass}"
+        # Past the printed sizes the factory may refuse it, or make it (a 96" × 70" WC-175 in 2026): it isn't ruled out.
+        return (f"The {_style_label(code)} at {width}\" × {height}\"{glass} is past the sizes the factory lists "
+                "and needs the factory's OK")
     if match := _CANTOR_PROMPT.search(reason):
         # Cantor asks before taking these sizes; Better View has ordered bigger awnings
         # with sash steel, so they need the factory's OK rather than being refused.

@@ -579,14 +579,18 @@ def test_size_reasons_name_no_maker() -> None:
     assert said[1].endswith("is over 35 sq ft of triple glass and needs the factory's OK")
     assert said[2].endswith("at 41\" × 60\" is past the factory's recommended size and has no warranty")
     assert said[3].endswith("at 60\" × 42\" is over the factory's usual limit of 54\" × 48\" and needs the factory's OK")
-    # WC-175 past 72" x 72": Cantor refuses it when entered, yet Window City made a 96x70 (order 125401163).
-    unit96 = {"type": "unit", "series": "classic", "width": 96, "height": 70, "colour_ext": "white",
+    # WC-175 past 72" x 72": Cantor refuses the single frame when entered, yet Window City made 80x60, 96x60 and
+    # 96x70 ones in 2026. A note for whoever enters the order; past the printed 84" x 90" it is still a review.
+    unit80 = {"type": "unit", "series": "classic", "width": 80, "height": 60, "colour_ext": "white",
               "glazing": {"loe180": True, "gas": "argon"}, "layout": {"op": "fixed"}}
-    big = [m["message"] for m in price_quote({"lines": [unit96]})["warnings"] if "maximum is" in m["message"]]
-    assert len(big) == 1 and "order 125401163" in big[0] and "ask them to enter it, or divide the opening" in big[0]
-    assert friendly_reason(big[0]).endswith("at 96\" × 70\" is over the factory's usual single frame of 72\" × 72\" "
-                                            "and needs the factory's OK, or two frames")
-    assert price_quote({"lines": [{**unit96, "width": 72, "height": 72}]})["warnings"] == []
+    notes = price_quote({"lines": [unit80]})["warnings"]
+    assert [m["severity"] for m in notes] == ["warning"]  # an advisory: shown, not held for review
+    assert "BVS0518, BVS0516, 125401163" in notes[0]["message"] and "ask them to enter it" in notes[0]["message"]
+    wide = price_quote({"lines": [{**unit80, "width": 96, "height": 70}]})["warnings"]
+    assert sorted(m["severity"] for m in wide) == ["review", "warning"]
+    past = next(m["message"] for m in wide if m["severity"] == "review")
+    assert friendly_reason(past).endswith("at 96\" × 70\" is past the sizes the factory lists and needs the factory's OK")
+    assert price_quote({"lines": [{**unit80, "width": 72, "height": 72}]})["warnings"] == []
     hung = friendly_reason("WC-201 44x60: over Cantor's maximum of 42\" wide. Cantor asks before accepting it; "
                            "Window City gives no warranty on a single hung past its recommended size")
     assert hung.endswith("at 44\" × 60\" is over the factory's usual limit of 42\" wide, needs the factory's OK "

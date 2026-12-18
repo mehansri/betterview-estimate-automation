@@ -574,10 +574,14 @@ def _check_limits(s: dict, w: float, h: float, gl: dict, warnings: list[str],
     max_w, max_h = largest.get("max", (None, None)) if isinstance(largest, dict) else largest
     if (max_w and w > max_w + layout.EPS) or (max_h and h > max_h + layout.EPS):
         advice = (largest.get("advice") if isinstance(largest, dict) else None) or "divide the opening"
-        warnings.append(f"{s['code']} {w:g}x{h:g}: Window City's maximum is "
-                        + " and ".join(f"{v:g}\" {side}" for v, side in ((max_w, "wide"), (max_h, "tall")) if v)
-                        + f" in one frame when entered in Cantor — {advice}")
-        return
+        message = (f"{s['code']} {w:g}x{h:g}: Window City's maximum is "
+                   + " and ".join(f"{v:g}\" {side}" for v, side in ((max_w, "wide"), (max_h, "tall")) if v)
+                   + f" in one frame when entered in Cantor — {advice}")
+        if not (isinstance(largest, dict) and largest.get("advisory")):
+            warnings.append(message)
+            return
+        # Made bigger before: a note for whoever enters the order; the printed range still applies.
+        warnings.append(Advisory(message))
     # Sizes past which Cantor asks "continue anyway?" (awnings, single hungs): a review, not a refusal.
     prompt = (((cfg or {}).get("engine") or {}).get("cantor_prompt_size_in") or {}).get(s["code"])
     if prompt:
