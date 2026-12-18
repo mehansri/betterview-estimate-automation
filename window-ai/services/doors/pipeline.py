@@ -93,6 +93,8 @@ RETRACTABLE_SCREEN_DEPTHS = ("6.625", "7.25")
 
 CONFIGURATIONS: list[dict[str, Any]] = [
     {"key": "single", "label": "Single", "doors": 1, "sidelites": 0, "transom": False, "opening_type": "single_door"},
+    # A single door under a transom: Palma orders 30708/30770 (BVS0529).
+    {"key": "single_transom", "label": "Single + transom", "doors": 1, "sidelites": 0, "transom": True, "opening_type": "single_door"},
     {"key": "single_1sl", "label": "Single + sidelite", "doors": 1, "sidelites": 1, "transom": False, "opening_type": "single_1_sidelite"},
     {"key": "single_1sl_transom", "label": "Single + sidelite + transom", "doors": 1, "sidelites": 1, "transom": True, "opening_type": "single_1_sidelite"},
     {"key": "single_2sl", "label": "Single + 2 sidelites", "doors": 1, "sidelites": 2, "transom": False, "opening_type": "single_2_sidelites"},
@@ -1143,6 +1145,37 @@ def finish_for(material: str, colours_: dict[str, Any]) -> str:
     return "stain_2s_1c" if same else "stain_2s_2c"
 
 
+def brickmould_finish(colours_: dict[str, Any]) -> str | None:
+    """The brickmould's finish: "white", "painted" or "stained".
+
+    Brickmould is outside trim on the frame, so it takes the frame's outside
+    finish, not the slab's price column. A stained slab in a painted frame
+    gets painted brickmould (Palma 53834, 2026-11-19), and a steel door that
+    is white outside and painted inside gets white brickmould.
+    """
+    frame = (colours_ or {}).get("frame") or {}
+    outside = (frame.get("exterior") or {}) if frame.get("mode") == "split" else {}
+    kind = outside.get("type") or ((colours_ or {}).get("exterior") or {}).get("type")
+    return kind if kind in {"white", "painted", "stained"} else None
+
+
+def frame_finish(material: str, colours_: dict[str, Any], slab_finish: str) -> str:
+    """The frame's price column: a split frame's own sides, else the slab's.
+
+    The transom sits in the frame, so its frame is priced by the frame's
+    colours: a steel door painted outside in a factory white frame has a white
+    transom frame (Palma orders 30708/30770, BVS0529), not a paint-1-side one.
+    """
+    frame = (colours_ or {}).get("frame") or {}
+    if frame.get("mode") != "split":
+        return slab_finish
+    sides = {"exterior": frame.get("exterior") or {}, "interior": frame.get("interior") or {}}
+    try:
+        return finish_for(material, sides)
+    except PipelineError:
+        return slab_finish
+
+
 def side_types_valid(material: str, colours_: dict[str, Any]) -> bool:
     try:
         finish_for(material, colours_)
@@ -1615,6 +1648,7 @@ def quote_pipeline(spec: dict[str, Any], config: dict[str, Any]) -> dict[str, An
         "door2": {"height": height} if doors == 2 else None,
         "transom": plan.get("transom"),
         "skip_defaults": skip,
+        "brickmould_finish": brickmould_finish(plan["colours"]),
     }
     quote = DoorQuote(engine_spec, config)
     quote.notes.extend(plan["notes"])
@@ -1740,6 +1774,7 @@ def quote_pipeline(spec: dict[str, Any], config: dict[str, Any]) -> dict[str, An
                 "sq_ft": round(glass_width * glass_height / 144, 2),
                 "tempered": bool(transom.get("tempered")),
                 "qty": 1,
+                "finish": frame_finish(material, plan["colours"], finish),
             }
         )
         if transom["glass"] in TRANSOM_GLASS_EXTRA_CHARGE:
@@ -2135,6 +2170,7 @@ def handing_wording(pipe: dict[str, Any] | None) -> str | None:
 # "To supply and install: ..." wording per configuration (QuickBooks door estimates).
 SCOPE_PHRASES = {
     "single": "Single door",
+    "single_transom": "Single door with transom",
     "single_1sl": "Single door with 1 sidelite",
     "single_1sl_transom": "Single door with 1 sidelite and transom",
     "single_2sl": "Single door with 2 sidelites",
