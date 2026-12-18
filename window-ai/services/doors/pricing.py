@@ -211,11 +211,14 @@ class DoorQuote:
 
     def add_transom(self, transom: dict[str, Any]) -> None:
         record = catalog.transom(self.material, transom.get("shape", "rectangle"))
-        self.check_book(book_warnings.transom_warning(self.material, record, self.finish))
-        frame = record["frame"][self.finish]
+        # The door builder passes the frame's own finish (a split frame can be
+        # white over a painted slab); the classic editor has only the slab's.
+        finish = transom.get("finish") if transom.get("finish") in record["frame"] else self.finish
+        self.check_book(book_warnings.transom_warning(self.material, record, finish))
+        frame = record["frame"][finish]
         self.add(
             "Transom",
-            f"{record['shape_label']} transom frame, {catalog.FINISH_LABELS[self.finish]}",
+            f"{record['shape_label']} transom frame, {catalog.FINISH_LABELS[finish]}",
             frame,
             int(transom.get("qty", 1)),
             f"{self.material} p{record['source_page']}",
@@ -308,7 +311,12 @@ class DoorQuote:
 
     def _add_default_brickmould(self, qty: int) -> None:
         length = '101"' if self._tall_opening() else '84"'
-        if self.finish == "factory_white":
+        # The door builder passes the frame's outside finish; the classic
+        # editor has only the slab's price column to go by.
+        by_frame = {"white": "White", "painted": "Painted", "stained": "Stained"}
+        if self.spec.get("brickmould_finish") in by_frame:
+            word = by_frame[self.spec["brickmould_finish"]]
+        elif self.finish == "factory_white":
             word = "White"
         elif self.finish.startswith("stain"):
             word = "Stained"

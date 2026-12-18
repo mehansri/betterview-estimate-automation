@@ -505,3 +505,62 @@ def test_steel_frame_paint_follows_the_frame():
     assert not _lines(split_white, "frame and brickmould")
     # Fiberglass is unchanged until Palma confirms how its frames are charged.
     assert not _lines(_quote(_sel("fiberglass")), "frame and brickmould")
+
+
+def _brickmould(result: dict) -> tuple[str, int, float]:
+    [line] = [item for item in result["line_items"] if item["row"] == "Brickmould"]
+    return line["description"], line["qty"], line["unit_list"]
+
+
+def test_brickmould_takes_the_frames_outside_finish():
+    stain = {"type": "stained", "colour": "Early American"}
+    black = {"type": "painted", "colour": "Black"}
+    # Palma 53834 (2026-11-19): a stained slab in a frame painted black gets painted brickmould.
+    split = _quote(_sel("fiberglass", colours={"exterior": stain, "interior": stain,
+                                                "frame": {"mode": "split", "exterior": black, "interior": black}}))
+    assert _brickmould(split) == ('84" Regular 2" or Flat 1-1/2" Painted Brickmould (ea.)', 3, 100)
+    # A frame that matches the slab follows it, as before.
+    assert "Stained" in _brickmould(_quote(_sel("fiberglass", colours={"exterior": stain, "interior": stain})))[0]
+    assert "Painted" in _brickmould(_quote(_sel("fiberglass")))[0]
+    # Brickmould sits outside: stained outside / painted inside is stained, a stained frame on a painted slab too.
+    assert "Stained" in _brickmould(_quote(_sel("fiberglass", colours={"exterior": stain, "interior": black})))[0]
+    assert "Stained" in _brickmould(_quote(_sel("fiberglass", colours={"exterior": black, "interior": black,
+                                                                       "frame": {"mode": "split", "exterior": stain, "interior": stain}})))[0]
+    # Steel white outside, painted inside: the brickmould is white, which the book doesn't charge for.
+    white_out = _quote(_sel("steel", colours={"exterior": {"type": "white"}, "interior": black}))
+    assert not [item for item in white_out["line_items"] if item["row"] == "Brickmould"]
+    assert any("white brickmould is included at no charge" in note for note in white_out["notes"])
+    assert "Painted" in _brickmould(_quote(_sel("steel")))[0]
+
+
+def _transom_frame(result: dict) -> tuple[str, float]:
+    [line] = [item for item in result["line_items"] if item["row"] == "Transom" and "transom frame" in item["description"]]
+    return line["description"], line["unit_list"]
+
+
+def test_a_single_door_takes_a_transom_and_its_frame_follows_the_frame_colour():
+    from services.doors.pipeline import door_drawing, pipeline_scope
+
+    black = {"type": "painted", "colour": "Black"}
+    white = {"type": "white"}
+    above = {"shape": "rectangle", "glass": "clear_lowe_glass", "height_in": 11.375, "tempered": False}
+    # Palma orders 30708/30770 (BVS0529): a steel door painted black outside, white inside, in a
+    # factory white frame, under a clear transom. The transom frame is white ($175), not paint 1 side.
+    sel = _sel("steel", configuration="single_transom", glass={"door": {"glazed": False}, "transom": above},
+               colours={"exterior": black, "interior": white, "frame": {"mode": "split", "exterior": white, "interior": white}})
+    result = _quote(sel)
+    assert _transom_frame(result) == ("Rectangular transom frame, Factory White", 175)
+    [glass] = [item for item in result["line_items"] if item["row"] == "Transom" and "sq.ft." in item["description"]]
+    assert glass["description"].startswith("Clear") and glass["unit_list"] == 600  # the 10 sq.ft. minimum @ $60
+    assert pipeline_scope(sel) == "To supply and install: Single door with transom"
+    drawn = door_drawing({"material": "steel", "opening_type": "single_door", "pipeline": sel})
+    assert (drawn["doors"], drawn["sidelites"], drawn["transom_height"]) == (1, 0, 11.375)
+
+    # A frame that matches the slab follows the slab, as before.
+    matching = _quote({**sel, "colours": {"exterior": black, "interior": white}})
+    assert _transom_frame(matching) == ("Rectangular transom frame, Paint 1 Side", 405)
+    # Fiberglass: a stained slab in a frame painted black has a painted transom frame.
+    stain = {"type": "stained", "colour": "Early American"}
+    fiberglass = _quote(_sel("fiberglass", configuration="single_transom", glass={"door": {"glazed": False}, "transom": above},
+                             colours={"exterior": stain, "interior": stain, "frame": {"mode": "split", "exterior": black, "interior": black}}))
+    assert _transom_frame(fiberglass) == ("Rectangular transom frame, Paint 2 Sides, 1 Colour", 500)

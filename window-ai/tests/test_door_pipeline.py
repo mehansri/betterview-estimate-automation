@@ -416,7 +416,7 @@ def test_pipeline_api_round_trip():
     client = TestClient(app)
     body = client.get("/api/doors/catalog").json()
     assert body["pipeline"]["discount"] == pytest.approx(0.40)
-    assert len(body["pipeline"]["configurations"]) == 9
+    assert len(body["pipeline"]["configurations"]) == 10
     # Availability only: no price columns leak into the configurator payload.
     assert "prices" not in str(body["pipeline"])
 
