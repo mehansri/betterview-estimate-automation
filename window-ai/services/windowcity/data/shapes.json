@@ -122,15 +122,16 @@
    "shape_no": 7,
    "name": "Segment | Eyebrow",
    "charges": {
-    "vinyl_frame": 350.0,
-    "brickmould": 250.0,
+    "vinyl_frame": 400.0,
+    "brickmould": 200.0,
     "vinyl_jamb": 200.0,
     "vinyl_casing": null,
     "nail_fin_or_drywall": 75.0,
     "wood_jamb": 150.0
    },
    "notes": [
-    "Min/Max Width 24\"-72\" Height cannot be less than"
+    "Min/Max Width 24\"-72\" Height cannot be less than",
+    "Frame 400 and brickmould 200 as Cantor bills shape 07_H SEGMENTAL (read 2026-12-18 on an HC-151 29 x 13, with and without brickmould); the book prints 350 and 250, the same total with brickmould"
    ],
    "raw": "7 Segment | Eyebrow | 350 250 200 N/A 75 150",
    "source_page_pdf": 56,

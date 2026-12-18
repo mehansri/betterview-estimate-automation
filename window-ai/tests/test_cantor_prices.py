@@ -605,6 +605,48 @@ def test_order_shape_charge_numbers_price_as_cantor_does(charge_no, frame_charge
     assert catalog.shape_charge(shape["family"], shape["name"])["charges"]["vinyl_frame"] == frame_charge
 
 
+# A bedroom quote rebuilt to a past customer's spec, read 2026-12-18 on unsaved
+# TEST rows: Classic white, Neat outside (3NET_1_316 + 3LOE triple, 3NET_1 +
+# 3I89 double; Neat nets the same as LoE 180), 5 1/2" primed wood jamb, no
+# brickmould. The HC-151 takes 3NET_1 + 3LOE and Cantor bills it as a triple.
+NEAT_TRIPLE_90_5 = {"loe180": True, "triple": True, "gas": "90/5", "coating": "neat"}
+NEAT_I89 = {"loe180": True, "i89": True, "gas": "argon", "coating": "neat"}
+PRIMED_JAMB = {"kind": "wood_jamb", "name": '5 1/2"', "depth_in": 5.5, "finish": "primed"}
+CLASSIC_BM = {"kind": "brickmould", "name": '1" brickmould (classic)'}
+
+
+def _classic(op, width, height, glazing, squares=0):
+    layout = {"op": op, **({"hinge": "left"} if op == "casement" else {})}
+    if squares:
+        layout["grilles"] = {"style": "colonial", "colour": "white", "squares": squares}
+    return {"type": "unit", "series": "classic", "width": width, "height": height, "colour_ext": "white",
+            "colour_int": "white", "glazing": glazing, "accessories": [PRIMED_JAMB], "layout": layout}
+
+
+def _arch(name, height, glazing, accessories=(PRIMED_JAMB,)):
+    return {"type": "window", "style": "HC-151", "width": 29, "height": height,
+            "shape": {"family": "architectural", "name": name}, "colour_ext": "white",
+            "colour_int": "white", "glazing": glazing, "accessories": list(accessories)}
+
+
+@pytest.mark.parametrize(("spec", "net"), [
+    (_classic("fixed", 23.25, 38.25, NEAT_TRIPLE_90_5), 227.78),
+    (_classic("fixed", 23.25, 38.25, NEAT_TRIPLE_90_5, squares=6), 255.50),
+    (_classic("fixed", 23.25, 38.25, NEAT_I89, squares=6), 232.47),
+    (_classic("casement", 31.75, 39, NEAT_TRIPLE_90_5), 341.81),
+    (_classic("casement", 31.75, 39, NEAT_TRIPLE_90_5, squares=9), 383.39),
+    (_classic("casement", 31.75, 39, NEAT_I89, squares=9), 353.78),
+    (_arch("half round", 14.5, NEAT_TRIPLE_90_5), 524.58),
+    (_arch("half round", 14.5, NEAT_I89), 504.84),
+    # 07_H SEGMENTAL with H1 = 0: Cantor bills the frame 400 and the shaped
+    # brickmould 200 (the book prints 350 / 250, the same total with brickmould).
+    (_arch("eyebrow", 13, NEAT_TRIPLE_90_5), 600.04),
+    (_arch("eyebrow", 13, NEAT_TRIPLE_90_5, (CLASSIC_BM, PRIMED_JAMB)), 781.76),
+])
+def test_neat_glass_and_jamb_only_windows_match_cantor(spec, net) -> None:
+    assert price_quote({"lines": [spec]})["lines"][0]["dealer_each"] == pytest.approx(net, abs=0.01)
+
+
 def test_a_plain_heritage_casement_in_double_is_not_energy_star() -> None:
     from services.windowcity import catalog
 
