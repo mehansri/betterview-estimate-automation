@@ -114,6 +114,23 @@ def test_window_glass_choices_carry_their_energy_rating() -> None:
     assert glass["double_tempered"]["energy"] is not None  # tempering does not change the rating
 
 
+def test_a_tempered_triple_is_compared_with_double_glass_tempered_both_sides() -> None:
+    """Double glass can be tempered on two sides only, so a triple tempered on all three is tried at two."""
+    triple = {**LOE, "triple": True, "gas": "90/5", "tempered": 3}
+    whole = {"type": "unit", "series": "classic", "width": 60, "height": 48, "colour_ext": "white",
+             "glazing": triple, "layout": {"op": "fixed"}}
+    split = {**whole, "glazing": {**LOE, "triple": True, "gas": "90/5"},
+             "layout": {"split": "cols", "sizes": ["*", "*"], "children": [
+                 {"op": "fixed"}, {"op": "casement", "hinge": "left", "glazing": {"tempered": 3}}]}}
+    for line in (whole, split):
+        glass = {g["id"]: g for g in line_insights(line)["glass"]}
+        assert [g["id"] for g in glass.values() if g["error"]] == [], line["layout"]
+        assert glass["triple"]["current"] and glass["triple"]["difference"] == 0
+        assert glass["double"]["difference"] < 0 and glass["double_laminated"]["dealer_each"] > 0
+    glass = {g["id"]: g for g in line_insights(whole)["glass"]}
+    assert glass["double"]["dealer_each"] == glass["double_tempered"]["dealer_each"]  # both sides either way
+
+
 def test_laminated_and_blinds_have_no_rating_on_file() -> None:
     assert energy_package(LOE) == "double_loe180_argon"
     assert energy_package({**LOE, "laminated": True}) is None

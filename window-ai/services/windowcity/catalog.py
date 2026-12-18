@@ -138,6 +138,17 @@ def tempered_sides(value) -> int:
     raise CatalogError(f"tempered glass must be 1 or 2 sides, not {value!r}")
 
 
+def tempered_fits(glazing: dict, whole: dict | None = None) -> dict:
+    """All three tempered panes of a triple become both sides when the glass is made double.
+
+    ``whole`` is the window's own glass, for a section that only says what differs from it.
+    """
+    seen = {**(whole or {}), **glazing}
+    if str(glazing.get("tempered")) == "3" and not (seen.get("triple") or seen.get("tri_pane_lami")):
+        return {**glazing, "tempered": 2}
+    return glazing
+
+
 def grille_rate(style: str, colour: str = "white", size: str | None = None) -> tuple[float, str]:
     """List price per grille square (one pane of the grid), book p.24.
 

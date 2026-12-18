@@ -182,6 +182,28 @@ def energy(line: dict) -> dict | None:
             "u_ip_max": max(r["u_ip"] for r in ratings), "summary": energy_summary(ratings)}
 
 
+def _sections_fit(line: dict) -> dict:
+    """A section or lite tempered on all three panes keeps both sides when the package tried is double glass."""
+    whole = line.get("glazing") or {}
+
+    def fit(node):
+        if not isinstance(node, dict):
+            return node
+        out = dict(node)
+        if isinstance(out.get("glazing"), dict):
+            out["glazing"] = catalog.tempered_fits(out["glazing"], whole)
+        if isinstance(out.get("children"), list):
+            out["children"] = [fit(child) for child in out["children"]]
+        return out
+
+    out = dict(line)
+    if isinstance(out.get("layout"), dict):
+        out["layout"] = fit(out["layout"])
+    if isinstance(out.get("lites"), list):
+        out["lites"] = [fit(lite) for lite in out["lites"]]
+    return out
+
+
 def glass_options(line: dict, cfg: dict, base: float) -> list[dict]:
     kind = line.get("type", "window")
     packages = {"patio_sliding": SLIDING_GLASS, "patio_swing": SWING_GLASS}.get(kind, WINDOW_GLASS)
@@ -203,7 +225,8 @@ def glass_options(line: dict, cfg: dict, base: float) -> list[dict]:
         glazing = {**kept, **patch}
         if patch.get("triple") and triple_gas:
             glazing["gas"] = triple_gas
-        trial_line = {**line, "glazing": glazing}
+        glazing = catalog.tempered_fits(glazing)
+        trial_line = _sections_fit({**line, "glazing": glazing})
         trial = _priced(trial_line, cfg)
         out.append({
             "id": key, "label": label, "current": _glass_signature(glazing) == current,

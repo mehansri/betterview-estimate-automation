@@ -18,7 +18,7 @@ export const COAT_NOTES: Record<Coat, string> = {
 export const TINT_NOTES: Record<Tint, string> = {
   clear: "",
   grey: "Grey cuts glare and is harder to see into by day. It doesn’t make the window warmer.",
-  bronze: "Bronze cuts glare with a warm brown colour. It doesn’t make the window warmer.",
+  bronze: "Bronze cuts glare with a warm brown colour. It doesn’t make the window warmer, and it’s made to order, so these windows take longer to arrive.",
 };
 export const BREAK_NOTES: Record<Safety, string> = {
   std: "Breaks into long, sharp pieces.",

@@ -208,10 +208,10 @@ export type SizeRange = { minW: number; maxW: number; minH: number; maxH: number
 const TRIPLE_CASEMENT_MAX_W = 36;
 
 /** The overall sizes a style is made in, from the price book's ranges, or null when the catalog has none. */
-export function sizeRange(catalog: QuoteCatalog | null, frame: LookFrame, type: VinylType, panes: Panes, safe: Safety = "std"): SizeRange | null {
+export function sizeRange(catalog: QuoteCatalog | null, frame: LookFrame, type: VinylType, panes: Panes, _safe: Safety = "std"): SizeRange | null {
   const styles = catalog?.layout?.series.find((item) => item.id === FRAME_SERIES[CLASSIC_ONLY.includes(type) ? "v83" : frame])?.styles;
   if (!catalog || !styles) return null;
-  const double = panes === "double" && safe !== "lam"; // laminated glass is three sheets, sized as triple
+  const double = panes === "double"; // laminated is double glass with a laminated inside pane, sized as double
   const range: SizeRange = { minW: 0, maxW: Infinity, minH: 0, maxH: Infinity };
   for (const section of sectionsOf(type)) {
     const row = catalog.styles.find((item) => item.code === styles[section.op]);
@@ -281,11 +281,13 @@ function glazingOf(design: Design, win: Pick<WalkWindow, "frosted" | "shape">): 
     i89: design.coat === "warm" && !triple,
     gas: triple && win.shape?.kind !== "patio" ? "90/5" : "argon", // a patio door's triple glass is priced with argon
     triple,
-    tri_pane_lami: lam, // the book's "Laminated 1 side"
+    tri_pane_lami: false, // the rep's "Tri-pane laminated" (triple glass); the designer laminates double glass only
+    ...(lam ? { laminated: true } : {}), // Window City's "laminated inside pane" on double glass
     frost_tint: Boolean(tint),
     ...(design.coat === "sun" ? { coating: "loe272" } : {}),
     ...(tint ? { tint } : {}),
-    ...(design.safe === "temp" ? { tempered: 2 } : {}),
+    // Window City tempers every pane of a tempered triple (order BVS0418 item 10, quote 63278 item 2).
+    ...(design.safe === "temp" ? { tempered: triple ? 3 : 2 } : {}),
   };
 }
 
@@ -378,8 +380,10 @@ function remake(look: Look, win: WalkWindow, from: WalkOrigin, trim: WalkTrim, c
 
   const oldGlass = glazingOf(before, was), newGlass = glazingOf(after, win);
   // A whole glass package or none of it, as an option changes it.
-  const changed = PACKAGE_KEYS.some((key) => !same(oldGlass[key], newGlass[key])) ? [...PACKAGE_KEYS] : [];
+  const changed = PACKAGE_KEYS.some((key) => !same(oldGlass[key], newGlass[key])) || relaminated(oldGlass, newGlass) ? [...PACKAGE_KEYS] : [];
   for (const key of Object.keys(GLASS_DEFAULTS)) if (!same(oldGlass[key], newGlass[key])) changed.push(key);
+  // Safety glass is one choice: a line both laminated and tempered shows as laminated, and keeps neither once another is picked.
+  if (was.safe !== win.safe) changed.push(...SAFETY_KEYS.filter((key) => !changed.includes(key)));
   if (changed.length) {
     const reglaze = (glazing: Record<string, unknown>) => {
       for (const key of changed) if (newGlass[key] === undefined) delete glazing[key]; else glazing[key] = newGlass[key];
@@ -461,8 +465,12 @@ export function lineFor(look: Look, win: WalkWindow, trim: WalkTrim, catalog: Qu
 // ---------------------------------------------------------------- a look as an estimate option
 
 const PACKAGE_KEYS = ["loe180", "i89", "gas", "triple", "tri_pane_lami"];
-const GLASS_DEFAULTS: Record<string, unknown> = { coating: "loe180", tint: "", frost_tint: false, tempered: 0 };
+const SAFETY_KEYS = ["tempered", "laminated"];
+const GLASS_DEFAULTS: Record<string, unknown> = { coating: "loe180", tint: "", frost_tint: false, tempered: 0, laminated: false };
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/** Laminated glass put in or taken out. A line laminated before December 2026 said so with `tri_pane_lami` alone. */
+const relaminated = (before: Record<string, unknown>, after: Record<string, unknown>) =>
+  Boolean(before.laminated || before.tri_pane_lami) !== Boolean(after.laminated || after.tri_pane_lami);
 
 /** What an option has to change on one line for it to become the other. */
 export function overridesBetween(from: QuoteLineInput, to: QuoteLineInput): TierOverrides {
@@ -472,7 +480,7 @@ export function overridesBetween(from: QuoteLineInput, to: QuoteLineInput): Tier
   const newGlass = (after.glazing || {}) as Record<string, unknown>;
   const glazing: Record<string, unknown> = {};
   // A whole glass package or none of it, so the estimate page recognises "Triple pane".
-  if (PACKAGE_KEYS.some((key) => !same(oldGlass[key], newGlass[key]))) for (const key of PACKAGE_KEYS) glazing[key] = newGlass[key];
+  if (PACKAGE_KEYS.some((key) => !same(oldGlass[key], newGlass[key])) || relaminated(oldGlass, newGlass)) for (const key of PACKAGE_KEYS) glazing[key] = newGlass[key];
   for (const [key, none] of Object.entries(GLASS_DEFAULTS)) {
     const value = newGlass[key] ?? none;
     if (!same(oldGlass[key] ?? none, value)) glazing[key] = value;
@@ -621,11 +629,11 @@ export function exceptionsTo(look: Look, windows: WalkWindow[]): Array<{ id: str
 export function walkAssumptions(look: Look, windows: WalkWindow[]): string[] {
   const made = settleLook(look);
   return [
-    windows.some((win) => win.safe === "lam") ? "Laminated glass is priced as the book's \"Laminated 1 side\". Confirm the make-up with Window City before ordering." : "",
-    windows.some((win) => win.safe === "temp") ? "Tempered glass is priced on both sides." : "",
-    windows.some((win) => win.safe === "temp") && made.panes === "triple" ? "With triple glass, confirm the middle pane of the tempered windows with Window City." : "",
+    windows.some((win) => win.safe === "lam") ? "Laminated glass is ordered as double glass with a laminated inside pane (Window City's \"laminated inside pane\")." : "",
+    windows.some((win) => win.safe === "temp") ? (made.panes === "triple" ? "Tempered glass is priced on all three panes, as Window City makes a tempered triple." : "Tempered glass is priced on both sides.") : "",
     made.coat === "sun" ? "Sun control is ordered as LoE 272. The book has one price for it and LoE 180; its energy rating isn't on file, so none is printed." : "",
-    made.tint !== "clear" || windows.some((win) => win.frosted) ? "Tinted and frosted glass have one price in the book; the line says which to order. No energy rating is printed for them." : "",
+    made.tint !== "clear" || windows.some((win) => win.frosted) ? "Tinted and frosted glass are priced by kind (grey and frosted alike); the line says which to order. No energy rating is printed for them." : "",
+    made.tint === "bronze" ? "Bronze glass isn't stocked: it is priced at Window City's bronze rate with 6 mm glass, and takes longer to arrive." : "",
     made.grille === "none" ? "" : "Grille squares are counted to match the picture (about 12″ × 14″ each).",
     windows.some((win) => !win.from) ? "Handles and screens are white, with black mesh, and spacers black, as on any new window line. Change them in the window builder." : "",
   ].filter(Boolean);

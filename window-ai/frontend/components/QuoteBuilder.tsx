@@ -70,7 +70,8 @@ import {
   jambLabel,
   primedMaxIn,
   specExteriorColour,
-  TEMPERED_CHOICES,
+  temperedChoices,
+  temperedFor,
   temperedSides,
   withColourRules,
 } from "@/lib/productOptions";
@@ -450,7 +451,7 @@ function glazingOf(draft: Draft) {
     frost_tint: draft.frost_tint,
     // One frosted sash applies to a single hung window or slider only.
     ...glassRecord({ ...draft, tint_one_sash: draft.tint_one_sash && isTwoSashWindow(draft.layout) }),
-    ...(draft.tempered ? { tempered: draft.tempered } : {}),
+    ...(draft.tempered ? { tempered: temperedFor(draft.tempered, draft.triple || draft.tri_pane_lami) } : {}),
   };
 }
 
@@ -1734,7 +1735,7 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
                 <Toggle label="Triple pane" value={draft.triple} onChange={(value) => update("triple", value)} />
                 <Toggle label="Tri-pane laminated" value={draft.tri_pane_lami} onChange={(value) => update("tri_pane_lami", value)} />
                 <Toggle label="Frost / tint" value={draft.frost_tint} onChange={(value) => update("frost_tint", value)} />
-                <Field label="Tempered (safety) glass"><select className="input" value={draft.tempered} onChange={(e) => update("tempered", Number(e.target.value))}>{TEMPERED_CHOICES.map((choice) => <option key={choice.id} value={choice.id}>{choice.label}</option>)}</select></Field>
+                <Field label="Tempered (safety) glass"><select className="input" value={temperedFor(draft.tempered, draft.triple || draft.tri_pane_lami)} onChange={(e) => update("tempered", Number(e.target.value))}>{temperedChoices(draft.triple || draft.tri_pane_lami).map((choice) => <option key={choice.id} value={choice.id}>{choice.label}</option>)}</select></Field>
                 <Field label="Gas"><select className="input" value={draft.gas} onChange={(e) => update("gas", e.target.value)}>{GAS.map((gas) => <option key={gas} value={gas}>{gas}</option>)}</select></Field>
               </div>
             </div>

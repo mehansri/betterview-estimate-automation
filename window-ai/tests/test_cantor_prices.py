@@ -541,7 +541,8 @@ def test_a_wide_single_hung_section_in_a_unit_is_flagged_and_worded_for_the_rep(
     warnings = [str(w) for w in price_quote({"lines": [unit]})["warnings"]]
     flagged = [w for w in warnings if "over Cantor's maximum of 42\" wide" in w]
     assert len(flagged) == 1
-    assert friendly_reason(flagged[0]).endswith("(Window City's maximum is 42\" wide)")
+    assert friendly_reason(flagged[0]).endswith("is over the factory's usual limit of 42\" wide, needs the factory's OK and has no warranty")
+    assert "Window City" not in friendly_reason(flagged[0])
 
 
 def test_house_packages_are_served_with_their_energy_ratings() -> None:

@@ -23,8 +23,8 @@ import {
   jambLabel,
   JambProduct,
   primedMaxIn,
-  TEMPERED_CHOICES,
-  temperedSides,
+  temperedChoices,
+  temperedFor,
   withColourRules,
 } from "@/lib/productOptions";
 import { fmtInches } from "@/lib/windowLayout";
@@ -115,6 +115,7 @@ export default function FinishStep({ catalog, value, onChange, colours, glass, u
   const coating = value.coating && coatings.includes(value.coating) && (!value.i89 || I89_COATINGS.includes(value.coating)) ? value.coating : "loe180";
   const coatingChoices = coatings.map((id) => ({ id, label: GLASS_COATINGS[id] || id, disabled: value.i89 && !I89_COATINGS.includes(id) }));
   const tintChoices = tints.map((id) => ({ id, label: GLASS_TINTS[id] || id }));
+  const tripleGlass = Boolean(value.triple || value.tri_pane_lami);
 
   return (
     <div className="space-y-6">
@@ -188,7 +189,7 @@ export default function FinishStep({ catalog, value, onChange, colours, glass, u
         ) : null}
         {tempered ? (
           <div className="mt-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
-            <ChipGroup label="Tempered (safety) glass" options={TEMPERED_CHOICES} value={temperedSides(value.tempered)} onChange={(sides) => set({ tempered: sides })} />
+            <ChipGroup label="Tempered (safety) glass" options={temperedChoices(tripleGlass)} value={temperedFor(value.tempered, tripleGlass)} onChange={(sides) => set({ tempered: sides })} />
             <p className="mt-2 text-[11px] text-slate-500">{tempered}</p>
           </div>
         ) : null}

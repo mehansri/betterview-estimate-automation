@@ -140,6 +140,7 @@ export default function BayConfigurator({ catalog, value, onChange, colours, pri
           operations={seriesOps}
           colour={value.colour_ext}
           wholeTempered={value.tempered}
+          triple={Boolean(value.triple || value.tri_pane_lami)}
           noun="lite"
           seriesNote={series ? `${series.label} offers ${Array.from(seriesOps).map((op) => OPERATION_LABELS[op].toLowerCase()).join(", ")}.` : ""}
           tools={(

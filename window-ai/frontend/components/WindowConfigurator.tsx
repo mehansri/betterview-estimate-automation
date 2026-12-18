@@ -168,6 +168,7 @@ export default function WindowConfigurator({ catalog, value, onChange, colours, 
           operations={seriesOps}
           colour={value.colour_ext}
           wholeTempered={value.tempered}
+          triple={Boolean(value.triple || value.tri_pane_lami)}
           seriesNote={series ? `${series.label} offers ${Array.from(seriesOps).map((op) => OPERATION_LABELS[op].toLowerCase()).join(", ")}.` : ""}
           tools={(
             <div>

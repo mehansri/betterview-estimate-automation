@@ -97,17 +97,32 @@ export function glassRecord(options: Partial<Pick<FinishOptions, "loe180" | "i89
   };
 }
 
-/** Window City's book prices tempered glass by the side (p.19). */
+/**
+ * Window City's book prices tempered glass by the pane (p.19). Triple glass can have all three tempered, as Window City
+ * makes a tempered triple (order BVS0418 item 10, quote 63278 item 2: Tempered/Tempered/Tempered).
+ */
 export const TEMPERED_CHOICES = [
   { id: 0, label: "None" },
   { id: 1, label: "One side" },
   { id: 2, label: "Both sides" },
+  { id: 3, label: "All three panes" },
 ];
 
-/** A saved `glazing.tempered` as 0, 1 or 2 sides. */
+/** The tempered choices this glass takes: all three panes on triple glass only. */
+export function temperedChoices(triple: boolean) {
+  return TEMPERED_CHOICES.filter((choice) => triple || choice.id !== 3);
+}
+
+/** A saved `glazing.tempered` as 0, 1, 2 or (triple glass) 3 panes. */
 export function temperedSides(value: unknown): number {
   const sides = typeof value === "boolean" ? 0 : Number(value);
-  return sides === 1 || sides === 2 ? sides : 0;
+  return sides === 1 || sides === 2 || sides === 3 ? sides : 0;
+}
+
+/** Tempered panes as this glass can have them: all three of a triple become both sides once it isn't triple. */
+export function temperedFor(value: unknown, triple: boolean): number {
+  const sides = temperedSides(value);
+  return sides === 3 && !triple ? 2 : sides;
 }
 
 /** Grille bars from Window City's price book (p.24), priced per grille square. */

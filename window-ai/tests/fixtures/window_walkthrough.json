@@ -279,7 +279,8 @@
       "i89": false,
       "gas": "argon",
       "triple": false,
-      "tri_pane_lami": true,
+      "tri_pane_lami": false,
+      "laminated": true,
       "frost_tint": false
      },
      "accessories": [
@@ -528,7 +529,7 @@
       "triple": true,
       "tri_pane_lami": false,
       "frost_tint": false,
-      "tempered": 2
+      "tempered": 3
      },
      "accessories": [
       {
@@ -604,7 +605,8 @@
       "i89": false,
       "gas": "argon",
       "triple": false,
-      "tri_pane_lami": true,
+      "tri_pane_lami": false,
+      "laminated": true,
       "frost_tint": false
      },
      "accessories": [
@@ -929,7 +931,8 @@
       "i89": true,
       "gas": "argon",
       "triple": false,
-      "tri_pane_lami": true,
+      "tri_pane_lami": false,
+      "laminated": true,
       "frost_tint": false
      },
      "accessories": [
@@ -1188,7 +1191,7 @@
       "tri_pane_lami": false,
       "frost_tint": false,
       "coating": "loe272",
-      "tempered": 2
+      "tempered": 3
      },
      "accessories": [
       {
@@ -1267,7 +1270,8 @@
       "i89": false,
       "gas": "argon",
       "triple": false,
-      "tri_pane_lami": true,
+      "tri_pane_lami": false,
+      "laminated": true,
       "frost_tint": false,
       "coating": "loe272"
      },
@@ -1405,13 +1409,6 @@
       "tri_pane_lami": false,
       "frost_tint": false
      },
-     "grilles": {
-      "style": "colonial",
-      "colour": "white",
-      "across": 2,
-      "down": 3,
-      "squares": 6
-     },
      "accessories": [
       {
        "kind": "wood_jamb",
@@ -1423,6 +1420,13 @@
      "layout": {
       "op": "casement",
       "hinge": "left"
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 2,
+      "down": 3,
+      "squares": 6
      }
     }
    },
@@ -1443,13 +1447,6 @@
       "tri_pane_lami": false,
       "frost_tint": false
      },
-     "grilles": {
-      "style": "colonial",
-      "colour": "white",
-      "across": 4,
-      "down": 2,
-      "squares": 8
-     },
      "accessories": [
       {
        "kind": "wood_jamb",
@@ -1461,6 +1458,13 @@
      "layout": {
       "op": "single_slider",
       "hinge": "left"
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 4,
+      "down": 2,
+      "squares": 8
      }
     }
    },
@@ -1481,13 +1485,6 @@
       "tri_pane_lami": false,
       "frost_tint": false
      },
-     "grilles": {
-      "style": "colonial",
-      "colour": "white",
-      "across": 2,
-      "down": 4,
-      "squares": 8
-     },
      "accessories": [
       {
        "kind": "wood_jamb",
@@ -1498,6 +1495,13 @@
      ],
      "layout": {
       "op": "single_hung"
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 2,
+      "down": 4,
+      "squares": 8
      }
     }
    },
@@ -1577,13 +1581,6 @@
       "frost_tint": false,
       "tempered": 2
      },
-     "grilles": {
-      "style": "colonial",
-      "colour": "white",
-      "across": 2,
-      "down": 3,
-      "squares": 6
-     },
      "accessories": [
       {
        "kind": "wood_jamb",
@@ -1609,7 +1606,14 @@
        }
       ]
      },
-     "preset": "twin_casement"
+     "preset": "twin_casement",
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 2,
+      "down": 3,
+      "squares": 6
+     }
     }
    },
    {
@@ -1630,13 +1634,6 @@
       "frost_tint": true,
       "tint": "frosted"
      },
-     "grilles": {
-      "style": "colonial",
-      "colour": "white",
-      "across": 3,
-      "down": 2,
-      "squares": 6
-     },
      "accessories": [
       {
        "kind": "wood_jamb",
@@ -1648,6 +1645,13 @@
      "layout": {
       "op": "awning",
       "hinge": "top"
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 3,
+      "down": 2,
+      "squares": 6
      }
     }
    },
@@ -1665,15 +1669,9 @@
       "i89": false,
       "gas": "argon",
       "triple": false,
-      "tri_pane_lami": true,
+      "tri_pane_lami": false,
+      "laminated": true,
       "frost_tint": false
-     },
-     "grilles": {
-      "style": "colonial",
-      "colour": "white",
-      "across": 5,
-      "down": 3,
-      "squares": 15
      },
      "accessories": [
       {
@@ -1685,6 +1683,13 @@
      ],
      "layout": {
       "op": "fixed"
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 5,
+      "down": 3,
+      "squares": 15
      }
     }
    },
@@ -1807,13 +1812,6 @@
       "tri_pane_lami": false,
       "frost_tint": false
      },
-     "grilles": {
-      "style": "sdl",
-      "colour": "two-tone",
-      "across": 2,
-      "down": 3,
-      "squares": 6
-     },
      "accessories": [
       {
        "kind": "wood_jamb",
@@ -1825,6 +1823,13 @@
      "layout": {
       "op": "casement",
       "hinge": "left"
+     },
+     "grilles": {
+      "style": "sdl",
+      "colour": "two-tone",
+      "across": 2,
+      "down": 3,
+      "squares": 6
      }
     }
    },
@@ -1845,13 +1850,6 @@
       "tri_pane_lami": false,
       "frost_tint": false
      },
-     "grilles": {
-      "style": "sdl",
-      "colour": "two-tone",
-      "across": 4,
-      "down": 2,
-      "squares": 8
-     },
      "accessories": [
       {
        "kind": "wood_jamb",
@@ -1863,6 +1861,13 @@
      "layout": {
       "op": "single_slider",
       "hinge": "left"
+     },
+     "grilles": {
+      "style": "sdl",
+      "colour": "two-tone",
+      "across": 4,
+      "down": 2,
+      "squares": 8
      }
     }
    },
@@ -1883,13 +1888,6 @@
       "tri_pane_lami": false,
       "frost_tint": false
      },
-     "grilles": {
-      "style": "sdl",
-      "colour": "two-tone",
-      "across": 2,
-      "down": 4,
-      "squares": 8
-     },
      "accessories": [
       {
        "kind": "wood_jamb",
@@ -1900,6 +1898,13 @@
      ],
      "layout": {
       "op": "single_hung"
+     },
+     "grilles": {
+      "style": "sdl",
+      "colour": "two-tone",
+      "across": 2,
+      "down": 4,
+      "squares": 8
      }
     }
    },
@@ -1977,14 +1982,7 @@
       "triple": true,
       "tri_pane_lami": false,
       "frost_tint": false,
-      "tempered": 2
-     },
-     "grilles": {
-      "style": "sdl",
-      "colour": "two-tone",
-      "across": 2,
-      "down": 3,
-      "squares": 6
+      "tempered": 3
      },
      "accessories": [
       {
@@ -2011,7 +2009,14 @@
        }
       ]
      },
-     "preset": "twin_casement"
+     "preset": "twin_casement",
+     "grilles": {
+      "style": "sdl",
+      "colour": "two-tone",
+      "across": 2,
+      "down": 3,
+      "squares": 6
+     }
     }
    },
    {
@@ -2032,13 +2037,6 @@
       "frost_tint": true,
       "tint": "frosted"
      },
-     "grilles": {
-      "style": "sdl",
-      "colour": "two-tone",
-      "across": 4,
-      "down": 2,
-      "squares": 8
-     },
      "accessories": [
       {
        "kind": "wood_jamb",
@@ -2050,6 +2048,13 @@
      "layout": {
       "op": "awning",
       "hinge": "top"
+     },
+     "grilles": {
+      "style": "sdl",
+      "colour": "two-tone",
+      "across": 4,
+      "down": 2,
+      "squares": 8
      }
     }
    },
@@ -2067,15 +2072,9 @@
       "i89": false,
       "gas": "argon",
       "triple": false,
-      "tri_pane_lami": true,
+      "tri_pane_lami": false,
+      "laminated": true,
       "frost_tint": false
-     },
-     "grilles": {
-      "style": "sdl",
-      "colour": "two-tone",
-      "across": 5,
-      "down": 3,
-      "squares": 15
      },
      "accessories": [
       {
@@ -2087,6 +2086,13 @@
      ],
      "layout": {
       "op": "fixed"
+     },
+     "grilles": {
+      "style": "sdl",
+      "colour": "two-tone",
+      "across": 5,
+      "down": 3,
+      "squares": 15
      }
     }
    },
@@ -2211,13 +2217,6 @@
       "frost_tint": true,
       "tint": "grey"
      },
-     "grilles": {
-      "style": "colonial",
-      "colour": "white",
-      "across": 2,
-      "down": 3,
-      "squares": 6
-     },
      "accessories": [
       {
        "kind": "wood_jamb",
@@ -2229,6 +2228,13 @@
      "layout": {
       "op": "casement",
       "hinge": "left"
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 2,
+      "down": 3,
+      "squares": 6
      }
     }
    },
@@ -2250,13 +2256,6 @@
       "frost_tint": true,
       "tint": "grey"
      },
-     "grilles": {
-      "style": "colonial",
-      "colour": "white",
-      "across": 4,
-      "down": 2,
-      "squares": 8
-     },
      "accessories": [
       {
        "kind": "wood_jamb",
@@ -2268,6 +2267,13 @@
      "layout": {
       "op": "single_slider",
       "hinge": "left"
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 4,
+      "down": 2,
+      "squares": 8
      }
     }
    },
@@ -2289,13 +2295,6 @@
       "frost_tint": true,
       "tint": "grey"
      },
-     "grilles": {
-      "style": "colonial",
-      "colour": "white",
-      "across": 2,
-      "down": 4,
-      "squares": 8
-     },
      "accessories": [
       {
        "kind": "wood_jamb",
@@ -2306,6 +2305,13 @@
      ],
      "layout": {
       "op": "single_hung"
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 2,
+      "down": 4,
+      "squares": 8
      }
     }
    },
@@ -2387,13 +2393,6 @@
       "tint": "grey",
       "tempered": 2
      },
-     "grilles": {
-      "style": "colonial",
-      "colour": "white",
-      "across": 2,
-      "down": 3,
-      "squares": 6
-     },
      "accessories": [
       {
        "kind": "wood_jamb",
@@ -2419,7 +2418,14 @@
        }
       ]
      },
-     "preset": "twin_casement"
+     "preset": "twin_casement",
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 2,
+      "down": 3,
+      "squares": 6
+     }
     }
    },
    {
@@ -2440,13 +2446,6 @@
       "frost_tint": true,
       "tint": "frosted"
      },
-     "grilles": {
-      "style": "colonial",
-      "colour": "white",
-      "across": 3,
-      "down": 2,
-      "squares": 6
-     },
      "accessories": [
       {
        "kind": "wood_jamb",
@@ -2458,6 +2457,13 @@
      "layout": {
       "op": "awning",
       "hinge": "top"
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 3,
+      "down": 2,
+      "squares": 6
      }
     }
    },
@@ -2475,15 +2481,9 @@
       "i89": false,
       "gas": "argon",
       "triple": false,
-      "tri_pane_lami": true,
+      "tri_pane_lami": false,
+      "laminated": true,
       "frost_tint": false
-     },
-     "grilles": {
-      "style": "colonial",
-      "colour": "white",
-      "across": 5,
-      "down": 3,
-      "squares": 15
      },
      "accessories": [
       {
@@ -2495,6 +2495,13 @@
      ],
      "layout": {
       "op": "fixed"
+     },
+     "grilles": {
+      "style": "colonial",
+      "colour": "white",
+      "across": 5,
+      "down": 3,
+      "squares": 15
      }
     }
    },
@@ -2738,7 +2745,7 @@
       "tri_pane_lami": false,
       "frost_tint": true,
       "tint": "bronze",
-      "tempered": 2
+      "tempered": 3
      },
      "accessories": [
       {
@@ -2814,7 +2821,8 @@
       "i89": false,
       "gas": "argon",
       "triple": false,
-      "tri_pane_lami": true,
+      "tri_pane_lami": false,
+      "laminated": true,
       "frost_tint": false
      },
      "accessories": [
@@ -2883,7 +2891,6 @@
        "c",
        "d",
        "e",
-       "f",
        "g",
        "i"
       ],
@@ -2894,6 +2901,22 @@
         "gas": "90/5",
         "triple": true,
         "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "start-triple-2",
+      "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tempered": 3
        }
       }
      }
@@ -2921,6 +2944,7 @@
        "e",
        "f",
        "g",
+       "h",
        "i"
       ],
       "overrides": {
@@ -2930,21 +2954,6 @@
         "gas": "argon",
         "triple": false,
         "tri_pane_lami": false
-       }
-      }
-     },
-     {
-      "id": "start-warm-2",
-      "line_ids": [
-       "h"
-      ],
-      "overrides": {
-       "glazing": {
-        "loe180": true,
-        "i89": true,
-        "gas": "argon",
-        "triple": false,
-        "tri_pane_lami": true
        }
       }
      }
@@ -2968,7 +2977,6 @@
        "a",
        "b",
        "e",
-       "f",
        "g",
        "i"
       ],
@@ -3006,6 +3014,25 @@
      },
      {
       "id": "start-sun-3",
+      "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "black",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "coating": "loe272",
+        "tempered": 3
+       }
+      }
+     },
+     {
+      "id": "start-sun-4",
       "line_ids": [
        "h"
       ],
@@ -3102,7 +3129,6 @@
        "a",
        "b",
        "e",
-       "f",
        "g"
       ],
       "overrides": {
@@ -3149,6 +3175,30 @@
      {
       "id": "start-max-3",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tempered": 3
+       }
+      }
+     },
+     {
+      "id": "start-max-4",
+      "line_ids": [
        "h"
       ],
       "overrides": {
@@ -3164,7 +3214,7 @@
       }
      },
      {
-      "id": "start-max-4",
+      "id": "start-max-5",
       "line_ids": [
        "i"
       ],
@@ -3290,7 +3340,6 @@
        "c",
        "d",
        "e",
-       "f",
        "i"
       ],
       "overrides": {
@@ -3310,6 +3359,26 @@
      {
       "id": "start-sandalwood-2",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tint": "bronze",
+        "frost_tint": true,
+        "tempered": 3
+       }
+      }
+     },
+     {
+      "id": "start-sandalwood-3",
+      "line_ids": [
        "g"
       ],
       "overrides": {
@@ -3325,7 +3394,7 @@
       }
      },
      {
-      "id": "start-sandalwood-3",
+      "id": "start-sandalwood-4",
       "line_ids": [
        "h"
       ],
@@ -3357,7 +3426,6 @@
        "c",
        "d",
        "e",
-       "f",
        "g",
        "i"
       ],
@@ -3368,6 +3436,22 @@
         "gas": "argon",
         "triple": false,
         "tri_pane_lami": false
+       }
+      }
+     },
+     {
+      "id": "triple-start-2",
+      "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tempered": 2
        }
       }
      }
@@ -3393,8 +3477,8 @@
        "c",
        "d",
        "e",
-       "f",
        "g",
+       "h",
        "i"
       ],
       "overrides": {
@@ -3410,7 +3494,7 @@
      {
       "id": "triple-warm-2",
       "line_ids": [
-       "h"
+       "f"
       ],
       "overrides": {
        "glazing": {
@@ -3418,7 +3502,8 @@
         "i89": true,
         "gas": "argon",
         "triple": false,
-        "tri_pane_lami": true
+        "tri_pane_lami": false,
+        "tempered": 2
        }
       }
      }
@@ -3489,7 +3574,6 @@
        "a",
        "b",
        "e",
-       "f",
        "g"
       ],
       "overrides": {
@@ -3536,6 +3620,30 @@
      {
       "id": "triple-heritage-3",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tempered": 2
+       }
+      }
+     },
+     {
+      "id": "triple-heritage-4",
+      "line_ids": [
        "h"
       ],
       "overrides": {
@@ -3551,7 +3659,7 @@
       }
      },
      {
-      "id": "triple-heritage-4",
+      "id": "triple-heritage-5",
       "line_ids": [
        "i"
       ],
@@ -3652,8 +3760,7 @@
       "line_ids": [
        "a",
        "b",
-       "e",
-       "f"
+       "e"
       ],
       "overrides": {
        "colour_ext": "charcoal",
@@ -3702,6 +3809,31 @@
      {
       "id": "triple-charcoal-3",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "grey",
+        "frost_tint": true,
+        "tempered": 2
+       }
+      }
+     },
+     {
+      "id": "triple-charcoal-4",
+      "line_ids": [
        "g"
       ],
       "overrides": {
@@ -3722,7 +3854,7 @@
       }
      },
      {
-      "id": "triple-charcoal-4",
+      "id": "triple-charcoal-5",
       "line_ids": [
        "h"
       ],
@@ -3738,7 +3870,7 @@
       }
      },
      {
-      "id": "triple-charcoal-5",
+      "id": "triple-charcoal-6",
       "line_ids": [
        "i"
       ],
@@ -3826,6 +3958,7 @@
        "e",
        "f",
        "g",
+       "h",
        "i"
       ],
       "overrides": {
@@ -3835,21 +3968,6 @@
         "gas": "argon",
         "triple": false,
         "tri_pane_lami": false
-       }
-      }
-     },
-     {
-      "id": "warm-start-2",
-      "line_ids": [
-       "h"
-      ],
-      "overrides": {
-       "glazing": {
-        "loe180": true,
-        "i89": false,
-        "gas": "argon",
-        "triple": false,
-        "tri_pane_lami": true
        }
       }
      }
@@ -3875,7 +3993,6 @@
        "c",
        "d",
        "e",
-       "f",
        "g",
        "i"
       ],
@@ -3892,6 +4009,22 @@
      {
       "id": "warm-triple-2",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tempered": 3
+       }
+      }
+     },
+     {
+      "id": "warm-triple-3",
+      "line_ids": [
        "h"
       ],
       "overrides": {
@@ -3900,7 +4033,7 @@
         "i89": false,
         "gas": "argon",
         "triple": false,
-        "tri_pane_lami": true
+        "tri_pane_lami": false
        }
       }
      }
@@ -3924,7 +4057,6 @@
        "a",
        "b",
        "e",
-       "f",
        "g",
        "i"
       ],
@@ -3963,6 +4095,25 @@
      {
       "id": "warm-sun-3",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "black",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "coating": "loe272",
+        "tempered": 3
+       }
+      }
+     },
+     {
+      "id": "warm-sun-4",
+      "line_ids": [
        "h"
       ],
       "overrides": {
@@ -3973,7 +4124,7 @@
         "i89": false,
         "gas": "argon",
         "triple": false,
-        "tri_pane_lami": true,
+        "tri_pane_lami": false,
         "coating": "loe272"
        }
       }
@@ -3999,7 +4150,8 @@
        "b",
        "e",
        "f",
-       "g"
+       "g",
+       "h"
       ],
       "overrides": {
        "series": "heritage",
@@ -4045,29 +4197,6 @@
      {
       "id": "warm-heritage-3",
       "line_ids": [
-       "h"
-      ],
-      "overrides": {
-       "series": "heritage",
-       "colour_ext": "sandstone",
-       "colour_int": "white",
-       "grilles": {
-        "style": "colonial",
-        "colour": "white",
-        "fit": true
-       },
-       "glazing": {
-        "loe180": true,
-        "i89": false,
-        "gas": "argon",
-        "triple": false,
-        "tri_pane_lami": true
-       }
-      }
-     },
-     {
-      "id": "warm-heritage-4",
-      "line_ids": [
        "i"
       ],
       "overrides": {
@@ -4103,7 +4232,6 @@
        "a",
        "b",
        "e",
-       "f",
        "g"
       ],
       "overrides": {
@@ -4150,6 +4278,30 @@
      {
       "id": "warm-max-3",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tempered": 3
+       }
+      }
+     },
+     {
+      "id": "warm-max-4",
+      "line_ids": [
        "h"
       ],
       "overrides": {
@@ -4166,12 +4318,12 @@
         "i89": false,
         "gas": "argon",
         "triple": false,
-        "tri_pane_lami": true
+        "tri_pane_lami": false
        }
       }
      },
      {
-      "id": "warm-max-4",
+      "id": "warm-max-5",
       "line_ids": [
        "i"
       ],
@@ -4257,7 +4409,8 @@
      {
       "id": "warm-charcoal-3",
       "line_ids": [
-       "g"
+       "g",
+       "h"
       ],
       "overrides": {
        "colour_ext": "charcoal",
@@ -4278,28 +4431,6 @@
      },
      {
       "id": "warm-charcoal-4",
-      "line_ids": [
-       "h"
-      ],
-      "overrides": {
-       "colour_ext": "charcoal",
-       "colour_int": "white",
-       "grilles": {
-        "style": "colonial",
-        "colour": "white",
-        "fit": true
-       },
-       "glazing": {
-        "loe180": true,
-        "i89": false,
-        "gas": "argon",
-        "triple": false,
-        "tri_pane_lami": true
-       }
-      }
-     },
-     {
-      "id": "warm-charcoal-5",
       "line_ids": [
        "i"
       ],
@@ -4339,7 +4470,6 @@
        "c",
        "d",
        "e",
-       "f",
        "i"
       ],
       "overrides": {
@@ -4359,6 +4489,26 @@
      {
       "id": "warm-sandalwood-2",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tint": "bronze",
+        "frost_tint": true,
+        "tempered": 3
+       }
+      }
+     },
+     {
+      "id": "warm-sandalwood-3",
+      "line_ids": [
        "g"
       ],
       "overrides": {
@@ -4374,7 +4524,7 @@
       }
      },
      {
-      "id": "warm-sandalwood-3",
+      "id": "warm-sandalwood-4",
       "line_ids": [
        "h"
       ],
@@ -4386,7 +4536,7 @@
         "i89": false,
         "gas": "argon",
         "triple": false,
-        "tri_pane_lami": true
+        "tri_pane_lami": false
        }
       }
      }
@@ -4412,7 +4562,6 @@
        "c",
        "d",
        "e",
-       "f",
        "g",
        "i"
       ],
@@ -4431,6 +4580,25 @@
      },
      {
       "id": "sun-start-2",
+      "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "coating": "loe180",
+        "tempered": 2
+       }
+      }
+     },
+     {
+      "id": "sun-start-3",
       "line_ids": [
        "h"
       ],
@@ -4499,8 +4667,8 @@
        "c",
        "d",
        "e",
-       "f",
        "g",
+       "h",
        "i"
       ],
       "overrides": {
@@ -4519,7 +4687,7 @@
      {
       "id": "sun-warm-2",
       "line_ids": [
-       "h"
+       "f"
       ],
       "overrides": {
        "colour_ext": "white",
@@ -4529,8 +4697,9 @@
         "i89": true,
         "gas": "argon",
         "triple": false,
-        "tri_pane_lami": true,
-        "coating": "loe180"
+        "tri_pane_lami": false,
+        "coating": "loe180",
+        "tempered": 2
        }
       }
      }
@@ -4554,7 +4723,6 @@
        "a",
        "b",
        "e",
-       "f",
        "g"
       ],
       "overrides": {
@@ -4603,6 +4771,31 @@
      {
       "id": "sun-heritage-3",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "coating": "loe180",
+        "tempered": 2
+       }
+      }
+     },
+     {
+      "id": "sun-heritage-4",
+      "line_ids": [
        "h"
       ],
       "overrides": {
@@ -4620,7 +4813,7 @@
       }
      },
      {
-      "id": "sun-heritage-4",
+      "id": "sun-heritage-5",
       "line_ids": [
        "i"
       ],
@@ -4726,8 +4919,7 @@
       "line_ids": [
        "a",
        "b",
-       "e",
-       "f"
+       "e"
       ],
       "overrides": {
        "colour_ext": "charcoal",
@@ -4776,6 +4968,32 @@
      {
       "id": "sun-charcoal-3",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "coating": "loe180",
+        "tint": "grey",
+        "frost_tint": true,
+        "tempered": 2
+       }
+      }
+     },
+     {
+      "id": "sun-charcoal-4",
+      "line_ids": [
        "g"
       ],
       "overrides": {
@@ -4797,7 +5015,7 @@
       }
      },
      {
-      "id": "sun-charcoal-4",
+      "id": "sun-charcoal-5",
       "line_ids": [
        "h"
       ],
@@ -4815,7 +5033,7 @@
       }
      },
      {
-      "id": "sun-charcoal-5",
+      "id": "sun-charcoal-6",
       "line_ids": [
        "i"
       ],
@@ -4960,7 +5178,6 @@
        "a",
        "b",
        "e",
-       "f",
        "g"
       ],
       "overrides": {
@@ -4999,6 +5216,26 @@
      {
       "id": "heritage-triple-3",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tempered": 3
+       }
+      }
+     },
+     {
+      "id": "heritage-triple-4",
+      "line_ids": [
        "h"
       ],
       "overrides": {
@@ -5010,7 +5247,7 @@
       }
      },
      {
-      "id": "heritage-triple-4",
+      "id": "heritage-triple-5",
       "line_ids": [
        "i"
       ],
@@ -5048,7 +5285,8 @@
        "b",
        "e",
        "f",
-       "g"
+       "g",
+       "h"
       ],
       "overrides": {
        "series": "classic",
@@ -5086,25 +5324,6 @@
      {
       "id": "heritage-warm-3",
       "line_ids": [
-       "h"
-      ],
-      "overrides": {
-       "series": "classic",
-       "colour_ext": "white",
-       "colour_int": "white",
-       "grilles": {},
-       "glazing": {
-        "loe180": true,
-        "i89": true,
-        "gas": "argon",
-        "triple": false,
-        "tri_pane_lami": true
-       }
-      }
-     },
-     {
-      "id": "heritage-warm-4",
-      "line_ids": [
        "i"
       ],
       "overrides": {
@@ -5140,7 +5359,6 @@
        "a",
        "b",
        "e",
-       "f",
        "g"
       ],
       "overrides": {
@@ -5181,6 +5399,27 @@
      {
       "id": "heritage-sun-3",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "black",
+       "colour_int": "black",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "coating": "loe272",
+        "tempered": 3
+       }
+      }
+     },
+     {
+      "id": "heritage-sun-4",
+      "line_ids": [
        "h"
       ],
       "overrides": {
@@ -5194,7 +5433,7 @@
       }
      },
      {
-      "id": "heritage-sun-4",
+      "id": "heritage-sun-5",
       "line_ids": [
        "i"
       ],
@@ -5232,7 +5471,6 @@
        "a",
        "b",
        "e",
-       "f",
        "g"
       ],
       "overrides": {
@@ -5279,6 +5517,30 @@
      {
       "id": "heritage-max-3",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tempered": 3
+       }
+      }
+     },
+     {
+      "id": "heritage-max-4",
+      "line_ids": [
        "h"
       ],
       "overrides": {
@@ -5294,7 +5556,7 @@
       }
      },
      {
-      "id": "heritage-max-4",
+      "id": "heritage-max-5",
       "line_ids": [
        "i"
       ],
@@ -5391,8 +5653,7 @@
       "line_ids": [
        "a",
        "b",
-       "e",
-       "f"
+       "e"
       ],
       "overrides": {
        "series": "classic",
@@ -5434,6 +5695,28 @@
      {
       "id": "heritage-sandalwood-3",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tint": "bronze",
+        "frost_tint": true,
+        "tempered": 3
+       }
+      }
+     },
+     {
+      "id": "heritage-sandalwood-4",
+      "line_ids": [
        "g"
       ],
       "overrides": {
@@ -5451,7 +5734,7 @@
       }
      },
      {
-      "id": "heritage-sandalwood-4",
+      "id": "heritage-sandalwood-5",
       "line_ids": [
        "h"
       ],
@@ -5464,7 +5747,7 @@
       }
      },
      {
-      "id": "heritage-sandalwood-5",
+      "id": "heritage-sandalwood-6",
       "line_ids": [
        "i"
       ],
@@ -5503,7 +5786,6 @@
        "a",
        "b",
        "e",
-       "f",
        "g"
       ],
       "overrides": {
@@ -5542,6 +5824,26 @@
      {
       "id": "max-start-3",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tempered": 2
+       }
+      }
+     },
+     {
+      "id": "max-start-4",
+      "line_ids": [
        "h"
       ],
       "overrides": {
@@ -5553,7 +5855,7 @@
       }
      },
      {
-      "id": "max-start-4",
+      "id": "max-start-5",
       "line_ids": [
        "i"
       ],
@@ -5647,8 +5949,8 @@
        "a",
        "b",
        "e",
-       "f",
-       "g"
+       "g",
+       "h"
       ],
       "overrides": {
        "series": "classic",
@@ -5686,7 +5988,7 @@
      {
       "id": "max-warm-3",
       "line_ids": [
-       "h"
+       "f"
       ],
       "overrides": {
        "series": "classic",
@@ -5698,7 +6000,8 @@
         "i89": true,
         "gas": "argon",
         "triple": false,
-        "tri_pane_lami": true
+        "tri_pane_lami": false,
+        "tempered": 2
        }
       }
      },
@@ -5801,7 +6104,6 @@
        "a",
        "b",
        "e",
-       "f",
        "g"
       ],
       "overrides": {
@@ -5848,6 +6150,30 @@
      {
       "id": "max-heritage-3",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tempered": 2
+       }
+      }
+     },
+     {
+      "id": "max-heritage-4",
+      "line_ids": [
        "h"
       ],
       "overrides": {
@@ -5863,7 +6189,7 @@
       }
      },
      {
-      "id": "max-heritage-4",
+      "id": "max-heritage-5",
       "line_ids": [
        "i"
       ],
@@ -5899,8 +6225,7 @@
       "line_ids": [
        "a",
        "b",
-       "e",
-       "f"
+       "e"
       ],
       "overrides": {
        "series": "classic",
@@ -5948,6 +6273,32 @@
      {
       "id": "max-charcoal-3",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "series": "classic",
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "grey",
+        "frost_tint": true,
+        "tempered": 2
+       }
+      }
+     },
+     {
+      "id": "max-charcoal-4",
+      "line_ids": [
        "g"
       ],
       "overrides": {
@@ -5969,7 +6320,7 @@
       }
      },
      {
-      "id": "max-charcoal-4",
+      "id": "max-charcoal-5",
       "line_ids": [
        "h"
       ],
@@ -5986,7 +6337,7 @@
       }
      },
      {
-      "id": "max-charcoal-5",
+      "id": "max-charcoal-6",
       "line_ids": [
        "i"
       ],
@@ -6165,8 +6516,7 @@
        "b",
        "c",
        "d",
-       "e",
-       "f"
+       "e"
       ],
       "overrides": {
        "colour_ext": "white",
@@ -6186,6 +6536,27 @@
      {
       "id": "charcoal-triple-2",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tint": "",
+        "frost_tint": false,
+        "tempered": 3
+       }
+      }
+     },
+     {
+      "id": "charcoal-triple-3",
+      "line_ids": [
        "g"
       ],
       "overrides": {
@@ -6202,7 +6573,7 @@
       }
      },
      {
-      "id": "charcoal-triple-3",
+      "id": "charcoal-triple-4",
       "line_ids": [
        "h"
       ],
@@ -6214,7 +6585,7 @@
       }
      },
      {
-      "id": "charcoal-triple-4",
+      "id": "charcoal-triple-5",
       "line_ids": [
        "i"
       ],
@@ -6274,7 +6645,8 @@
      {
       "id": "charcoal-warm-2",
       "line_ids": [
-       "g"
+       "g",
+       "h"
       ],
       "overrides": {
        "colour_ext": "white",
@@ -6291,24 +6663,6 @@
      },
      {
       "id": "charcoal-warm-3",
-      "line_ids": [
-       "h"
-      ],
-      "overrides": {
-       "colour_ext": "white",
-       "colour_int": "white",
-       "grilles": {},
-       "glazing": {
-        "loe180": true,
-        "i89": true,
-        "gas": "argon",
-        "triple": false,
-        "tri_pane_lami": true
-       }
-      }
-     },
-     {
-      "id": "charcoal-warm-4",
       "line_ids": [
        "i"
       ],
@@ -6345,8 +6699,7 @@
       "line_ids": [
        "a",
        "b",
-       "e",
-       "f"
+       "e"
       ],
       "overrides": {
        "colour_ext": "black",
@@ -6387,6 +6740,28 @@
      {
       "id": "charcoal-sun-3",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "black",
+       "colour_int": "black",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "coating": "loe272",
+        "tint": "",
+        "frost_tint": false,
+        "tempered": 3
+       }
+      }
+     },
+     {
+      "id": "charcoal-sun-4",
+      "line_ids": [
        "g"
       ],
       "overrides": {
@@ -6404,7 +6779,7 @@
       }
      },
      {
-      "id": "charcoal-sun-4",
+      "id": "charcoal-sun-5",
       "line_ids": [
        "h"
       ],
@@ -6418,7 +6793,7 @@
       }
      },
      {
-      "id": "charcoal-sun-5",
+      "id": "charcoal-sun-6",
       "line_ids": [
        "i"
       ],
@@ -6517,8 +6892,7 @@
       "line_ids": [
        "a",
        "b",
-       "e",
-       "f"
+       "e"
       ],
       "overrides": {
        "series": "heritage_maximum",
@@ -6566,6 +6940,32 @@
      {
       "id": "charcoal-max-3",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "series": "heritage_maximum",
+       "colour_ext": "black",
+       "colour_int": "white",
+       "grilles": {
+        "style": "sdl",
+        "colour": "two-tone",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tint": "",
+        "frost_tint": false,
+        "tempered": 3
+       }
+      }
+     },
+     {
+      "id": "charcoal-max-4",
+      "line_ids": [
        "g"
       ],
       "overrides": {
@@ -6587,7 +6987,7 @@
       }
      },
      {
-      "id": "charcoal-max-4",
+      "id": "charcoal-max-5",
       "line_ids": [
        "h"
       ],
@@ -6604,7 +7004,7 @@
       }
      },
      {
-      "id": "charcoal-max-5",
+      "id": "charcoal-max-6",
       "line_ids": [
        "i"
       ],
@@ -6644,8 +7044,7 @@
        "b",
        "c",
        "d",
-       "e",
-       "f"
+       "e"
       ],
       "overrides": {
        "colour_ext": "sandalwood",
@@ -6664,6 +7063,26 @@
      {
       "id": "charcoal-sandalwood-2",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "sandalwood",
+       "colour_int": "white",
+       "grilles": {},
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "90/5",
+        "triple": true,
+        "tri_pane_lami": false,
+        "tint": "bronze",
+        "tempered": 3
+       }
+      }
+     },
+     {
+      "id": "charcoal-sandalwood-3",
+      "line_ids": [
        "g"
       ],
       "overrides": {
@@ -6680,7 +7099,7 @@
       }
      },
      {
-      "id": "charcoal-sandalwood-3",
+      "id": "charcoal-sandalwood-4",
       "line_ids": [
        "h"
       ],
@@ -6692,7 +7111,7 @@
       }
      },
      {
-      "id": "charcoal-sandalwood-4",
+      "id": "charcoal-sandalwood-5",
       "line_ids": [
        "i"
       ],
@@ -6731,7 +7150,6 @@
        "c",
        "d",
        "e",
-       "f",
        "i"
       ],
       "overrides": {
@@ -6751,6 +7169,26 @@
      {
       "id": "sandalwood-start-2",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "white",
+       "colour_int": "white",
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "",
+        "frost_tint": false,
+        "tempered": 2
+       }
+      }
+     },
+     {
+      "id": "sandalwood-start-3",
+      "line_ids": [
        "g"
       ],
       "overrides": {
@@ -6766,7 +7204,7 @@
       }
      },
      {
-      "id": "sandalwood-start-3",
+      "id": "sandalwood-start-4",
       "line_ids": [
        "h"
       ],
@@ -6844,7 +7282,6 @@
        "c",
        "d",
        "e",
-       "f",
        "i"
       ],
       "overrides": {
@@ -6864,7 +7301,8 @@
      {
       "id": "sandalwood-warm-2",
       "line_ids": [
-       "g"
+       "g",
+       "h"
       ],
       "overrides": {
        "colour_ext": "white",
@@ -6881,7 +7319,7 @@
      {
       "id": "sandalwood-warm-3",
       "line_ids": [
-       "h"
+       "f"
       ],
       "overrides": {
        "colour_ext": "white",
@@ -6891,7 +7329,10 @@
         "i89": true,
         "gas": "argon",
         "triple": false,
-        "tri_pane_lami": true
+        "tri_pane_lami": false,
+        "tint": "",
+        "frost_tint": false,
+        "tempered": 2
        }
       }
      }
@@ -6977,8 +7418,7 @@
       "line_ids": [
        "a",
        "b",
-       "e",
-       "f"
+       "e"
       ],
       "overrides": {
        "series": "heritage",
@@ -7028,6 +7468,32 @@
      {
       "id": "sandalwood-heritage-3",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "colour_ext": "sandstone",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "",
+        "frost_tint": false,
+        "tempered": 2
+       }
+      }
+     },
+     {
+      "id": "sandalwood-heritage-4",
+      "line_ids": [
        "g"
       ],
       "overrides": {
@@ -7049,7 +7515,7 @@
       }
      },
      {
-      "id": "sandalwood-heritage-4",
+      "id": "sandalwood-heritage-5",
       "line_ids": [
        "h"
       ],
@@ -7066,7 +7532,7 @@
       }
      },
      {
-      "id": "sandalwood-heritage-5",
+      "id": "sandalwood-heritage-6",
       "line_ids": [
        "i"
       ],
@@ -7194,8 +7660,7 @@
       "line_ids": [
        "a",
        "b",
-       "e",
-       "f"
+       "e"
       ],
       "overrides": {
        "colour_ext": "charcoal",
@@ -7242,6 +7707,30 @@
      {
       "id": "sandalwood-charcoal-3",
       "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "colour_ext": "charcoal",
+       "colour_int": "white",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tint": "grey",
+        "tempered": 2
+       }
+      }
+     },
+     {
+      "id": "sandalwood-charcoal-4",
+      "line_ids": [
        "g"
       ],
       "overrides": {
@@ -7262,7 +7751,7 @@
       }
      },
      {
-      "id": "sandalwood-charcoal-4",
+      "id": "sandalwood-charcoal-5",
       "line_ids": [
        "h"
       ],
@@ -7278,7 +7767,7 @@
       }
      },
      {
-      "id": "sandalwood-charcoal-5",
+      "id": "sandalwood-charcoal-6",
       "line_ids": [
        "i"
       ],
