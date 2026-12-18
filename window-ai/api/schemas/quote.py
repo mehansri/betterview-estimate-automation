@@ -139,6 +139,8 @@ class DeterministicQuoteLine(BaseModel):
     unit: Optional[dict[str, Any]] = None
     # Single windows: certified energy rating when the glass package is on file.
     energy: Optional[dict[str, Any]] = None
+    # A size Window City makes only on request: {needed, key, book_dealer_each[, priced, dealer_each, ref, stale]}.
+    custom_quote: Optional[dict[str, Any]] = None
 
 
 class DeterministicQuoteTotals(BaseModel):

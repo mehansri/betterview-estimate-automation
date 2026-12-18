@@ -266,6 +266,8 @@ def colour_options(line: dict, cfg: dict, base: float) -> list[dict]:
 def line_insights(line: dict, cfg: dict | None = None) -> dict[str, Any]:
     """Price breaks, glass and colour choices for one quote line, on the dealer cost."""
     cfg = cfg or load_config()
+    # Every choice is compared at the book price: Window City's custom price fits only the window it was given for.
+    line = {key: value for key, value in line.items() if key != "custom_quote"}
     base = _priced(line, cfg)
     if base["error"]:
         return {"error": base["error"], "dealer_each": None, "energy": None,

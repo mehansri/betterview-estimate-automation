@@ -8,9 +8,10 @@ Our quoting tool now uses Cantor's December 2026 prices. Each question says how 
 
 1. **Largest single WC-175 picture window.** Cantor won't take a single WC-175 frame over 72" × 72" when we enter it. Your price book prints WC-175 to 84" × 90", and in 2026 you made us single frames of 80" × 60" (BVS0518), 96" × 60" (BVS0516) and 96" × 70" (order 125401163).
    - What is the largest single frame you make?
-   - Should frames over 72" × 72" always be entered by you?
+   - Why does Cantor stop at 72": the glass size or weight, or the frame? Your order checklists list a 1" sealed unit of two 6 mm panes and no steel. Does a frame this big ever need reinforcement, or a mull or a second frame instead?
+   - Should frames over 72" × 72" always be priced and entered by you?
 
-   *We quote these as one frame up to your book's 84" × 90" and ask you to enter the order; past 84" × 90" we check with you first.*
+   *We quote a single frame over 72" × 72", up to the 96" × 70" you have made, as a custom quote: the estimate shows the book price, says the final price follows, and can't be finalized until we enter your price. Past 96" × 70" we divide the opening.*
 
 2. **Plain laminated vs laminated i89.** Cantor's December 2026 price report nets the laminated inside pane at $3.50 per sq ft ($10.00 list), but your billing splits by pane:
    - Laminated i89 (L89) on BVS0454 adds up at $3.50.

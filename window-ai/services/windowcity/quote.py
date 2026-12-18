@@ -56,6 +56,7 @@ list -> x discount x price_multiplier (x item_discount for keyed options)
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -89,9 +90,13 @@ class Advisory(str):
     """A warning that is shown on the quote but doesn't hold up finalization."""
 
 
+class CustomQuote(str):
+    """A review that Window City's own price on the line settles (custom_quote): a size they make only on request."""
+
+
 def _prefixed(prefix: str, message: str) -> str:
-    """Prefix a warning, keeping it an Advisory if it was one."""
-    return type(message)(prefix + message) if isinstance(message, Advisory) else prefix + message
+    """Prefix a warning, keeping its kind (Advisory, CustomQuote)."""
+    return type(message)(prefix + message)
 
 
 class Component:
@@ -573,17 +578,22 @@ def _check_limits(s: dict, w: float, h: float, gl: dict, warnings: list[str],
             "divide the opening (e.g. add a fixed transom)")
         return
     largest = (((cfg or {}).get("engine") or {}).get("max_size_in") or {}).get(s["code"]) or (None, None)
-    max_w, max_h = largest.get("max", (None, None)) if isinstance(largest, dict) else largest
+    rule = largest if isinstance(largest, dict) else {"max": largest}
+    max_w, max_h = rule.get("max") or (None, None)
     if (max_w and w > max_w + layout.EPS) or (max_h and h > max_h + layout.EPS):
-        advice = (largest.get("advice") if isinstance(largest, dict) else None) or "divide the opening"
-        message = (f"{s['code']} {w:g}x{h:g}: Window City's maximum is "
-                   + " and ".join(f"{v:g}\" {side}" for v, side in ((max_w, "wide"), (max_h, "tall")) if v)
-                   + f" in one frame when entered in Cantor — {advice}")
-        if not (isinstance(largest, dict) and largest.get("advisory")):
-            warnings.append(message)
+        said = (f"{s['code']} {w:g}x{h:g}: Window City's maximum is "
+                + " and ".join(f"{v:g}\" {side}" for v, side in ((max_w, "wide"), (max_h, "tall")) if v)
+                + " in one frame when entered in Cantor")
+        up_w, up_h = rule.get("custom_quote_up_to") or (None, None)
+        if up_w and up_h and w <= up_w + layout.EPS and h <= up_h + layout.EPS:
+            # Made on request up to the largest they have built (config note): held until their price is on the line.
+            warnings.append(CustomQuote(
+                f"{said} — custom quote: Window City made {rule.get('made') or 'bigger ones'} on request, "
+                "so ask them to price this one and enter their price on the line"))
             return
-        # Made bigger before: a note for whoever enters the order; the printed range still applies.
-        warnings.append(Advisory(message))
+        biggest = f": the largest Window City has made is {up_w:g}\" x {up_h:g}\"" if up_w and up_h else ""
+        warnings.append(f"{said} — divide the opening{biggest}")
+        return
     # Sizes past which Cantor asks "continue anyway?" (awnings, single hungs): a review, not a refusal.
     prompt = (((cfg or {}).get("engine") or {}).get("cantor_prompt_size_in") or {}).get(s["code"])
     if prompt:
@@ -1595,6 +1605,55 @@ def _install_each(line: dict, kind: str, cfg: dict) -> float:
     return round(rate * sqft, 2)
 
 
+# Names and quantity: a custom price is per window, whatever room it is for.
+_NOT_PRICED = frozenset({"custom_quote", "qty", "location", "room", "label", "description", "notes", "note", "id"})
+
+
+def _plain(value: Any) -> Any:
+    """JSON-stable form: whole floats as ints, no empty values, keys sorted by json.dumps."""
+    if isinstance(value, dict):
+        return {k: _plain(v) for k, v in value.items() if v is not None}
+    if isinstance(value, list):
+        return [_plain(v) for v in value]
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    return value
+
+
+def custom_quote_key(line: dict) -> str:
+    """Which window a custom price was given for: the line less its price, quantity and names.
+
+    Any change to size, glass, colour or trim gives another key, so the price no longer applies."""
+    kept = _plain({k: v for k, v in line.items() if k not in _NOT_PRICED})
+    return hashlib.sha256(json.dumps(kept, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()[:16]
+
+
+def _custom_price(line: dict, raw_line: dict, comps: list[Component], fresh: list[str], cfg: dict
+                  ) -> tuple[list[Component], list[str], dict]:
+    """A size Window City makes only on request: their price on the line (custom_quote), or the book price held."""
+    key = custom_quote_key(raw_line)
+    book = round(sum(c.dealer(cfg) for c in comps), 2)
+    info: dict = {"needed": True, "key": key, "book_dealer_each": book}
+    quoted = line.get("custom_quote") if isinstance(line.get("custom_quote"), dict) else {}
+    try:
+        dealer = round(float(quoted.get("dealer") or 0), 2)
+    except (TypeError, ValueError):
+        dealer = 0.0
+    if dealer <= 0:
+        return comps, fresh, info
+    if quoted.get("key") != key:
+        info["stale"] = True
+        return comps, [CustomQuote(f"{m}; the price on the line was for another size, glass or colour, so ask again")
+                       if isinstance(m, CustomQuote) else m for m in fresh], info
+    ref = str(quoted.get("ref") or "").strip()
+    named = f"Window City's custom quote{' ' + ref if ref else ''}"
+    info.update({"priced": True, "dealer_each": dealer, "ref": ref})
+    notes = [Advisory(f"{m.split(' — ')[0]} — priced from {named}: {dealer:,.2f} dealer each "
+                      f"(book price {book:,.2f})") if isinstance(m, CustomQuote) else m for m in fresh]
+    # Their price is the dealer cost as they quote it, already discounted.
+    return [Component(f"{named} (book price {book:,.2f})", dealer, factor=1.0 / cfg["price_multiplier"])], notes, info
+
+
 def price_quote(spec: dict, cfg: dict | None = None) -> dict:
     cfg = cfg or load_config(spec.get("config_overrides"))
     warnings: list[str] = []
@@ -1604,7 +1663,11 @@ def price_quote(spec: dict, cfg: dict | None = None) -> dict:
         kind = line.get("type", "window")
         if kind not in PRICERS:
             raise CatalogError(f"line {i}: unknown type {kind!r}")
+        start = len(warnings)
         comps = PRICERS[kind](line, cfg, warnings)
+        custom: dict = {}
+        if any(isinstance(m, CustomQuote) for m in warnings[start:]):
+            comps, warnings[start:], custom = _custom_price(line, raw_line, comps, warnings[start:], cfg)
         if kind in ("bay_bow", "patio_lite", "patio_swing") and any(line.get(k) for k in PAINT_FLAGS):
             warnings.append(f"line {i}: custom paint on a {kind.replace('_', ' ')} has no price here; "
                             "add it by hand")
@@ -1620,6 +1683,7 @@ def price_quote(spec: dict, cfg: dict | None = None) -> dict:
                 catalog.style(line["style"])["code"], line.get("glazing"), line.get("grilles"))}
         out_lines.append({
             **details,
+            **({"custom_quote": custom} if custom else {}),
             "line": i, "type": kind, "qty": qty,
             "components": [{"label": c.label, "list": c.amount,
                             "dealer": c.dealer(cfg),
