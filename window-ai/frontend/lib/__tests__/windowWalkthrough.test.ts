@@ -50,6 +50,30 @@ describe("what can be made", () => {
   });
 });
 
+// Window City's December 2026 prices: laminated is a laminated inside pane on double glass, and a tempered triple is
+// tempered on all three panes (services/windowcity/quote.py _glass_components).
+describe("safety glass on the estimate line", () => {
+  const glass = (change: Partial<Look>, made: Partial<WalkWindow>) => specFor(look(change), win("x", "casement", made), START_TRIM, null).glazing as Record<string, unknown>;
+
+  it("prices laminated as double glass with a laminated inside pane, not as triple", () => {
+    for (const panes of ["double", "triple"] as const) {
+      expect(glass({ panes }, { safe: "lam" })).toEqual(expect.objectContaining({ laminated: true, triple: false, tri_pane_lami: false, gas: "argon" }));
+    }
+    expect(glass({}, {})).not.toHaveProperty("laminated");
+  });
+
+  it("tempers both panes of double glass and all three of triple", () => {
+    expect(glass({}, { safe: "temp" }).tempered).toBe(2);
+    expect(glass({ panes: "triple" }, { safe: "temp" }).tempered).toBe(3);
+  });
+
+  it("takes laminated glass off a line laminated before December 2026 as a whole package", () => {
+    const old = { ...specFor(look(), win("h", "picture"), START_TRIM, null), glazing: { loe180: true, i89: false, gas: "argon", triple: false, tri_pane_lami: true } };
+    const plain = specFor(look(), win("h", "picture"), START_TRIM, null);
+    expect(overridesBetween(old, plain).glazing).toEqual(expect.objectContaining({ tri_pane_lami: false, triple: false }));
+  });
+});
+
 describe("the estimate line", () => {
   it("hinges a casement opposite the side it opens from", () => {
     expect(specFor(look(), win("b", "casement", { side: "left" }), START_TRIM, null).layout).toEqual({ op: "casement", hinge: "right" });
@@ -121,6 +145,8 @@ describe("sizes", () => {
     expect(inRange(three, 96, 60)).toBe(true);
     expect(inRange(three, 48, 60)).toBe(false);
     expect(sizeRange(catalog, "v83", "casement", "triple")!.maxW).toBe(36);
+    // Laminated is double glass with a laminated pane, so it takes double glass's sizes.
+    expect(sizeRange(catalog, "v83", "casement", "double", "lam")!.maxW).toBe(36);
     expect(rangeText(three)).toBe("50″ to 144″ wide and 13″ to 72″ tall");
     expect(sizeRange(null, "v83", "casement", "double")).toBeNull();
   });

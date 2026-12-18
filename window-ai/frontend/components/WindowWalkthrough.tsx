@@ -857,7 +857,7 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
   const glassDesign = designFor(look, plainWindow, wall).design;
   const drawn = (option: Look, item: WalkWindow) => drawingOf(option, item, trim, catalog);
   const inBuilder = win.shape && win.shape.kind !== "layout"; // a bay or a patio door: its style and size aren't changed here
-  const unseen = notShown(win);
+  const unseen = notShown(win, look);
   const several = unseen.length > 1 || unseen[0] === "grilles";
   /** Nothing is picked for every window where the opened ones differ. */
   const mixed = (key: LookKey) => isMixed(look, key);

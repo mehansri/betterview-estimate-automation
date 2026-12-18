@@ -52,7 +52,8 @@ describe("opening an estimate's windows", () => {
     const opened = open(lines);
     expect(opened.look).toEqual(LOOKS[name]);
     expect(opened.windows.map(({ from: _from, ...item }) => item)).toEqual(HOUSE.map((item) => ({ ...item, plain: item.plain && LOOKS[name].grille !== "none" })));
-    expect(opened.windows.flatMap(notShown)).toEqual([]);
+    expect(opened.windows.flatMap((item) => notShown(item))).toEqual([]);
+    expect(opened.windows.flatMap((item) => notShown(item, opened.look))).toEqual([]);
     const again = save(lines, opened);
     expect(again.windows).toEqual(lines);
     again.windows.forEach((item, index) => expect(item).toBe(lines[index])); // not even rewritten
@@ -106,6 +107,38 @@ describe("opening an estimate's windows", () => {
     expect(next.slice(6)).toEqual(lines.slice(6));
   });
 
+  it("reads laminated glass from the builder's laminated pane and from a line laminated before December 2026", () => {
+    const double = { loe180: true, i89: false, gas: "argon", triple: false, tri_pane_lami: false };
+    const lines = [
+      line("lam", unit(36, 48, { op: "fixed" }, { glazing: { ...double, laminated: true } })),
+      line("old", unit(36, 48, { op: "fixed" }, { glazing: { ...double, tri_pane_lami: true } })),
+      line("tri", unit(36, 48, { op: "fixed" }, { glazing: { ...double, triple: true, gas: "90/5", tempered: 3 } })),
+    ];
+    const opened = open(lines);
+    expect(opened.windows.map((item) => item.safe)).toEqual(["lam", "lam", "temp"]);
+    // Laminated taken off the old line: no laminated pane is left on it, and it takes the house's glass package.
+    const { windows: next } = save(lines, opened, { windows: opened.windows.map((item) => (item.id === "old" ? { ...item, safe: "std" as const } : item)) });
+    expect(opened.look.panes).toBe("triple"); // from the third window: the old one now takes the house's triple glass
+    expect(spec(next[1]).glazing).toEqual(expect.objectContaining({ tri_pane_lami: false, triple: true, gas: "90/5" }));
+    expect(spec(next[1]).glazing.laminated).toBeUndefined();
+    expect(next[0]).toBe(lines[0]);
+    expect(next[2]).toBe(lines[2]);
+  });
+
+  it("changes safety glass as one choice, on a line both laminated and tempered", () => {
+    const both = { loe180: true, i89: false, gas: "90/5", triple: true, tri_pane_lami: false, laminated: true, tempered: 3 };
+    const lines = [line("both", unit(36, 48, { op: "fixed" }, { glazing: both }))];
+    const opened = open(lines);
+    const [win] = opened.windows;
+    expect([win.safe, opened.look.panes]).toEqual(["lam", "double"]);
+    expect(notShown(win, opened.look)).toEqual(["glass"]);
+    const glassWith = (safe: WalkWindow["safe"]) => spec(save(lines, opened, { windows: [{ ...win, safe }] }).windows[0]).glazing;
+    expect(glassWith("std")).toEqual({ loe180: true, i89: false, gas: "argon", triple: false, tri_pane_lami: false });
+    expect(glassWith("temp")).toEqual({ loe180: true, i89: false, gas: "argon", triple: false, tri_pane_lami: false, tempered: 2 });
+    expect(glassWith("lam")).toBe(both); // as it was until it's changed
+    for (const safe of ["std", "temp"] as const) expect(notShown({ ...win, safe }, opened.look)).toEqual([]);
+  });
+
   it("has nothing to open without a window", () => {
     expect(openEstimate({ windows: [], tiers: [] }, null)).toBeNull();
     expect(openEstimate({ windows: [MIXED[3]], tiers: [] }, null)).toBeNull();
@@ -147,6 +180,8 @@ describe("what the designer doesn't show", () => {
   it("stays, and is pointed out", () => {
     const opened = open(lines);
     expect(notShown(opened.windows[0])).toEqual(["glass", "grilles"]);
+    expect(notShown(opened.windows[0], opened.look)).toEqual(["glass", "grilles"]);
+    expect(notShown({ ...opened.windows[0], w: 32 }, withLook(opened.look, { out: "black" }))).toEqual(["glass", "grilles"]);
     const next = saveLook(lines, opened, withLook(opened.look, { out: "white" }), { windows: [{ ...opened.windows[0], w: 32, location: "Kitchen" }] }).windows[0];
     expect(next.spec).toEqual({ ...spec(lines[0]), width: 32, colour_ext: "white" });
     expect([next.location, next.details]).toEqual(["Kitchen", lines[0].details]);
@@ -154,7 +189,10 @@ describe("what the designer doesn't show", () => {
 
   it("goes when that part is changed", () => {
     const opened = open(lines);
-    const next = saveLook(lines, opened, withLook(opened.look, { panes: "double", grille: "bars" }), {}).windows[0];
+    const changed = withLook(opened.look, { panes: "double", grille: "bars" });
+    expect(notShown(opened.windows[0], changed)).toEqual([]);
+    expect(notShown(opened.windows[0], withLook(opened.look, { grille: "bars" }))).toEqual(["glass"]);
+    const next = saveLook(lines, opened, changed, {}).windows[0];
     expect(spec(next).glazing).toEqual({ ...GLASS, gas: "argon", triple: false });
     expect(spec(next).grilles.style).toBe("sdl");
     expect(spec(next).adders).toEqual(["Sash Reinforcement"]);

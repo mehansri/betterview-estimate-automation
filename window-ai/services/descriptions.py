@@ -135,7 +135,8 @@ def _glass_label(glazing: dict[str, Any], key: str, label: str) -> str:
 
 def tempered_text(value: Any) -> str:
     """'Tempered glass (both sides)' -- mirrors temperedText() in the frontend."""
-    return {"1": "Tempered glass (one side)", "2": "Tempered glass (both sides)"}.get(_text(value), "")
+    return {"1": "Tempered glass (one side)", "2": "Tempered glass (both sides)",
+            "3": "Tempered glass (all three panes)"}.get(_text(value), "")
 
 
 def _section_tempered(node: dict[str, Any], whole: Any) -> str:

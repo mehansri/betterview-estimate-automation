@@ -150,7 +150,7 @@ function glassLabel(glazing: Record<string, unknown>, key: string, label: string
 
 /** "Tempered glass (both sides)" -- mirrors services/descriptions.py tempered_text. */
 export function temperedText(value: unknown): string {
-  return ({ "1": "Tempered glass (one side)", "2": "Tempered glass (both sides)" } as Record<string, string>)[text(value)] || "";
+  return ({ "1": "Tempered glass (one side)", "2": "Tempered glass (both sides)", "3": "Tempered glass (all three panes)" } as Record<string, string>)[text(value)] || "";
 }
 
 /** A section's own tempered glass, "" when it is the same as the whole unit's. */

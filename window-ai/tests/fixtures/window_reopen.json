@@ -259,7 +259,7 @@
   {
    "id": "f",
    "location": "Room f",
-   "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 60 x 48 in - Casement (left) | Casement (right) - Sections: Casement (left) 30 x 48, Casement (right) 30 x 48 - Exterior colour: black - LoE 180 - Triple pane - Tempered glass (both sides) - 90/5 gas - 5 1/2\" primed wood jamb",
+   "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 60 x 48 in - Casement (left) | Casement (right) - Sections: Casement (left) 30 x 48, Casement (right) 30 x 48 - Exterior colour: black - LoE 180 - Triple pane - Tempered glass (all three panes) - 90/5 gas - 5 1/2\" primed wood jamb",
    "spec": {
     "type": "unit",
     "series": "classic",
@@ -274,7 +274,7 @@
      "triple": true,
      "tri_pane_lami": false,
      "frost_tint": false,
-     "tempered": 2
+     "tempered": 3
     },
     "accessories": [
      {
@@ -320,7 +320,7 @@
   {
    "id": "h",
    "location": "Room h",
-   "description": "Classic 3 1/4\" (WC-100 series) fixed window - 60 x 48 in - Exterior colour: black - LoE 180 - Tri-pane laminated - argon gas - 5 1/2\" primed wood jamb",
+   "description": "Classic 3 1/4\" (WC-100 series) fixed window - 60 x 48 in - Exterior colour: black - LoE 180 - Laminated glass - argon gas - 5 1/2\" primed wood jamb",
    "spec": {
     "type": "unit",
     "series": "classic",
@@ -333,7 +333,8 @@
      "i89": false,
      "gas": "argon",
      "triple": false,
-     "tri_pane_lami": true,
+     "tri_pane_lami": false,
+     "laminated": true,
      "frost_tint": false
     },
     "accessories": [
@@ -637,7 +638,7 @@
     {
      "id": "f",
      "location": "Room f",
-     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 60 x 48 in - Casement (left) | Casement (right) - Sections: Casement (left) 30 x 48, Casement (right) 30 x 48 - Exterior colour: white - LoE 180 - Triple pane - Tempered glass (both sides) - 90/5 gas - 5 1/2\" primed wood jamb",
+     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 60 x 48 in - Casement (left) | Casement (right) - Sections: Casement (left) 30 x 48, Casement (right) 30 x 48 - Exterior colour: white - LoE 180 - Triple pane - Tempered glass (all three panes) - 90/5 gas - 5 1/2\" primed wood jamb",
      "spec": {
       "type": "unit",
       "series": "classic",
@@ -652,7 +653,7 @@
        "triple": true,
        "tri_pane_lami": false,
        "frost_tint": false,
-       "tempered": 2
+       "tempered": 3
       },
       "accessories": [
        {
@@ -698,7 +699,7 @@
     {
      "id": "h",
      "location": "Room h",
-     "description": "Classic 3 1/4\" (WC-100 series) fixed window - 60 x 48 in - Exterior colour: white - LoE 180 - Tri-pane laminated - argon gas - 5 1/2\" primed wood jamb",
+     "description": "Classic 3 1/4\" (WC-100 series) fixed window - 60 x 48 in - Exterior colour: white - LoE 180 - Laminated glass - argon gas - 5 1/2\" primed wood jamb",
      "spec": {
       "type": "unit",
       "series": "classic",
@@ -711,7 +712,8 @@
        "i89": false,
        "gas": "argon",
        "triple": false,
-       "tri_pane_lami": true,
+       "tri_pane_lami": false,
+       "laminated": true,
        "frost_tint": false
       },
       "accessories": [
@@ -760,7 +762,7 @@
      {
       "id": "warm-1",
       "line_ids": [
-       "h"
+       "f"
       ],
       "overrides": {
        "colour_ext": "sandstone",
@@ -770,7 +772,8 @@
         "i89": true,
         "gas": "argon",
         "triple": false,
-        "tri_pane_lami": true
+        "tri_pane_lami": false,
+        "tempered": 2
        }
       }
      }
@@ -1100,7 +1103,7 @@
     {
      "id": "h",
      "location": "Room h",
-     "description": "Classic 3 1/4\" (WC-100 series) fixed window - 60 x 48 in - Exterior colour: sandstone - LoE 180 - i89 - Tri-pane laminated - argon gas - 5 1/2\" primed wood jamb",
+     "description": "Classic 3 1/4\" (WC-100 series) fixed window - 60 x 48 in - Exterior colour: sandstone - LoE 180 - i89 - Laminated glass - argon gas - 5 1/2\" primed wood jamb",
      "spec": {
       "type": "unit",
       "series": "classic",
@@ -1113,7 +1116,8 @@
        "i89": true,
        "gas": "argon",
        "triple": false,
-       "tri_pane_lami": true,
+       "tri_pane_lami": false,
+       "laminated": true,
        "frost_tint": false
       },
       "accessories": [
@@ -1505,7 +1509,7 @@
     {
      "id": "f",
      "location": "Room f",
-     "description": "Heritage Maximum (HC-400 series) 2-section window unit - 60 x 48 in - Casement (left) | Casement (right) - Sections: Casement (left) 30 x 48, Casement (right) 30 x 48 - Exterior colour: charcoal - LoE 180 - Triple pane - Tempered glass (both sides) - 90/5 gas - 5 1/2\" primed wood jamb - Simulated divided lite grilles 2 x 3, two-tone",
+     "description": "Heritage Maximum (HC-400 series) 2-section window unit - 60 x 48 in - Casement (left) | Casement (right) - Sections: Casement (left) 30 x 48, Casement (right) 30 x 48 - Exterior colour: charcoal - LoE 180 - Triple pane - Tempered glass (all three panes) - 90/5 gas - 5 1/2\" primed wood jamb - Simulated divided lite grilles 2 x 3, two-tone",
      "spec": {
       "type": "unit",
       "series": "heritage_maximum",
@@ -1520,7 +1524,7 @@
        "triple": true,
        "tri_pane_lami": false,
        "frost_tint": false,
-       "tempered": 2
+       "tempered": 3
       },
       "accessories": [
        {
@@ -1573,7 +1577,7 @@
     {
      "id": "h",
      "location": "Room h",
-     "description": "Heritage Maximum (HC-400 series) fixed window - 60 x 48 in - Exterior colour: charcoal - LoE 180 - Tri-pane laminated - argon gas - 5 1/2\" primed wood jamb - Simulated divided lite grilles 5 x 3, two-tone",
+     "description": "Heritage Maximum (HC-400 series) fixed window - 60 x 48 in - Exterior colour: charcoal - LoE 180 - Laminated glass - argon gas - 5 1/2\" primed wood jamb - Simulated divided lite grilles 5 x 3, two-tone",
      "spec": {
       "type": "unit",
       "series": "heritage_maximum",
@@ -1586,7 +1590,8 @@
        "i89": false,
        "gas": "argon",
        "triple": false,
-       "tri_pane_lami": true,
+       "tri_pane_lami": false,
+       "laminated": true,
        "frost_tint": false
       },
       "accessories": [
@@ -1680,6 +1685,28 @@
      },
      {
       "id": "heritage-3",
+      "line_ids": [
+       "f"
+      ],
+      "overrides": {
+       "series": "heritage",
+       "grilles": {
+        "style": "colonial",
+        "colour": "white",
+        "fit": true
+       },
+       "glazing": {
+        "loe180": true,
+        "i89": false,
+        "gas": "argon",
+        "triple": false,
+        "tri_pane_lami": false,
+        "tempered": 2
+       }
+      }
+     },
+     {
+      "id": "heritage-4",
       "line_ids": [
        "h"
       ],
@@ -2082,7 +2109,7 @@
     {
      "id": "h",
      "location": "Room h",
-     "description": "Heritage (HC-100 series) fixed window - 60 x 48 in - Exterior colour: black - LoE 180 - Tri-pane laminated - argon gas - 5 1/2\" primed wood jamb - Colonial grilles 5 x 3, white",
+     "description": "Heritage (HC-100 series) fixed window - 60 x 48 in - Exterior colour: black - LoE 180 - Laminated glass - argon gas - 5 1/2\" primed wood jamb - Colonial grilles 5 x 3, white",
      "spec": {
       "type": "unit",
       "series": "heritage",
@@ -2095,7 +2122,8 @@
        "i89": false,
        "gas": "argon",
        "triple": false,
-       "tri_pane_lami": true,
+       "tri_pane_lami": false,
+       "laminated": true,
        "frost_tint": false
       },
       "accessories": [
@@ -2428,7 +2456,7 @@
     {
      "id": "f",
      "location": "Room f",
-     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 60 x 48 in - Casement (left) | Casement (right) - Sections: Casement (left) 30 x 48, Casement (right) 30 x 48 - Exterior colour: sandalwood - LoE 180 - Triple pane - Grey tint - Tempered glass (both sides) - 90/5 gas - 5 1/2\" primed wood jamb",
+     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 60 x 48 in - Casement (left) | Casement (right) - Sections: Casement (left) 30 x 48, Casement (right) 30 x 48 - Exterior colour: sandalwood - LoE 180 - Triple pane - Grey tint - Tempered glass (all three panes) - 90/5 gas - 5 1/2\" primed wood jamb",
      "spec": {
       "type": "unit",
       "series": "classic",
@@ -2443,7 +2471,7 @@
        "triple": true,
        "tri_pane_lami": false,
        "frost_tint": true,
-       "tempered": 2,
+       "tempered": 3,
        "tint": "grey"
       },
       "accessories": [
@@ -2490,7 +2518,7 @@
     {
      "id": "h",
      "location": "Room h",
-     "description": "Classic 3 1/4\" (WC-100 series) fixed window - 60 x 48 in - Exterior colour: sandalwood - LoE 180 - Tri-pane laminated - argon gas - 5 1/2\" primed wood jamb",
+     "description": "Classic 3 1/4\" (WC-100 series) fixed window - 60 x 48 in - Exterior colour: sandalwood - LoE 180 - Laminated glass - argon gas - 5 1/2\" primed wood jamb",
      "spec": {
       "type": "unit",
       "series": "classic",
@@ -2503,7 +2531,8 @@
        "i89": false,
        "gas": "argon",
        "triple": false,
-       "tri_pane_lami": true,
+       "tri_pane_lami": false,
+       "laminated": true,
        "frost_tint": false
       },
       "accessories": [
@@ -2844,7 +2873,7 @@
     {
      "id": "f",
      "location": "Room f",
-     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 60 x 48 in - Casement (left) | Casement (right) - Sections: Casement (left) 30 x 48, Casement (right) 30 x 48 - Exterior colour: black - Interior colour: black - LoE 272 (sun control) - Triple pane - Tempered glass (both sides) - 90/5 gas - 5 1/2\" primed wood jamb",
+     "description": "Classic 3 1/4\" (WC-100 series) 2-section window unit - 60 x 48 in - Casement (left) | Casement (right) - Sections: Casement (left) 30 x 48, Casement (right) 30 x 48 - Exterior colour: black - Interior colour: black - LoE 272 (sun control) - Triple pane - Tempered glass (all three panes) - 90/5 gas - 5 1/2\" primed wood jamb",
      "spec": {
       "type": "unit",
       "series": "classic",
@@ -2859,7 +2888,7 @@
        "triple": true,
        "tri_pane_lami": false,
        "frost_tint": false,
-       "tempered": 2,
+       "tempered": 3,
        "coating": "loe272"
       },
       "accessories": [
@@ -2907,7 +2936,7 @@
     {
      "id": "h",
      "location": "Room h",
-     "description": "Classic 3 1/4\" (WC-100 series) fixed window - 60 x 48 in - Exterior colour: black - Interior colour: black - LoE 272 (sun control) - Tri-pane laminated - argon gas - 5 1/2\" primed wood jamb",
+     "description": "Classic 3 1/4\" (WC-100 series) fixed window - 60 x 48 in - Exterior colour: black - Interior colour: black - LoE 272 (sun control) - Laminated glass - argon gas - 5 1/2\" primed wood jamb",
      "spec": {
       "type": "unit",
       "series": "classic",
@@ -2920,7 +2949,8 @@
        "i89": false,
        "gas": "argon",
        "triple": false,
-       "tri_pane_lami": true,
+       "tri_pane_lami": false,
+       "laminated": true,
        "frost_tint": false,
        "coating": "loe272"
       },

@@ -475,7 +475,7 @@ def test_option_groups_send_picked_windows_one_way_and_the_rest_another() -> Non
     taller = [_line("a1", "Stair", unit(30, 50, leaf("awning", "top")))]
     _, report = apply_tier_checked(taller, {"window_overrides": {"series": "heritage"}})
     assert report["kept"][0]["reason"] == (
-        "The HC-126 Awning isn't made 30\" × 50\" (Window City's maximum is 54\" × 48\")")
+        "The HC-126 Awning at 30\" × 50\" is over the factory's usual limit of 54\" × 48\" and needs the factory's OK")
 
 
 def test_option_window_groups_save_price_and_bake_through_the_api(tmp_path, monkeypatch) -> None:
@@ -542,3 +542,52 @@ def test_tempered_glass_on_one_section_charges_that_section_only() -> None:
     assert "Tempered glass (one side)" in alone
     # Patio door glass is tempered already.
     assert "Tempered" not in window_description({"type": "patio_sliding", "nominal_ft": 6, "glazing": {"tempered": 2}})
+
+
+def test_a_tempered_triple_is_tempered_on_all_three_panes() -> None:
+    """Window City tempers every pane of a tempered triple (order BVS0418 item 10, quote 63278 item 2)."""
+    from services.customer_estimates import apply_tier
+    from services.descriptions import window_description
+
+    triple = {**DOUBLE, "triple": True, "gas": "90/5", "tempered": 3}
+    comps = [c for c in price_unit({**unit(30, 60, leaf("fixed"), triple), "accessories": []}, load_config(), [])
+             if "Tempered" in c.label]
+    assert [(c.label, c.amount) for c in comps] == [("Tempered glass (3 sides)", 300.0)]
+    assert "Tempered glass (all three panes)" in window_description(unit(30, 60, leaf("fixed"), triple))
+    # An option that makes it double glass keeps the safety glass on both sides, as double glass can have it.
+    tree = {"split": "cols", "sizes": ["*", "*"], "children": [leaf("fixed"), {"op": "fixed", "glazing": {"tempered": 3}}]}
+    made = apply_tier([{"spec": unit(60, 60, tree, triple)}],
+                      {"window_overrides": {"glazing": {"triple": False, "gas": "argon"}}})[0]["spec"]
+    assert made["glazing"]["tempered"] == 2 and made["layout"]["children"][1]["glazing"]["tempered"] == 2
+    assert price_unit({**made, "accessories": []}, load_config(), [])
+
+
+def test_size_reasons_name_no_maker() -> None:
+    """The window walkthrough shows these to the customer (services/window_compare.py)."""
+    from services.customer_estimates import friendly_reason
+
+    reasons = [
+        "WC-175 96x70: Window City's maximum is 72\" wide and 72\" tall — divide the opening",
+        "HC-476 94x70: 45.7 sqft exceeds the 35 sqft triple-pane glass limit — confirm with Window City",
+        "WC-201 41x60: outside the printed double range (12-40\" wide x 12-72\" tall, book p.95). Cantor takes it, "
+        "but Window City gives no warranty past the recommended size",
+        "WC-125 60x42: over Cantor's maximum of 54\" wide x 48\" tall. Cantor asks before accepting it",
+    ]
+    said = [friendly_reason(reason) for reason in reasons]
+    assert not [text for text in said if "Window City" in text or "Cantor" in text]
+    assert said[0].endswith("isn't made 96\" × 70\" in one frame (up to 72\" × 72\"); divide the opening")
+    assert said[1].endswith("is over 35 sq ft of triple glass and needs the factory's OK")
+    assert said[2].endswith("at 41\" × 60\" is past the factory's recommended size and has no warranty")
+    assert said[3].endswith("at 60\" × 42\" is over the factory's usual limit of 54\" × 48\" and needs the factory's OK")
+    # WC-175 past 72" x 72": Cantor refuses it when entered, yet Window City made a 96x70 (order 125401163).
+    unit96 = {"type": "unit", "series": "classic", "width": 96, "height": 70, "colour_ext": "white",
+              "glazing": {"loe180": True, "gas": "argon"}, "layout": {"op": "fixed"}}
+    big = [m["message"] for m in price_quote({"lines": [unit96]})["warnings"] if "maximum is" in m["message"]]
+    assert len(big) == 1 and "order 125401163" in big[0] and "ask them to enter it, or divide the opening" in big[0]
+    assert friendly_reason(big[0]).endswith("at 96\" × 70\" is over the factory's usual single frame of 72\" × 72\" "
+                                            "and needs the factory's OK, or two frames")
+    assert price_quote({"lines": [{**unit96, "width": 72, "height": 72}]})["warnings"] == []
+    hung = friendly_reason("WC-201 44x60: over Cantor's maximum of 42\" wide. Cantor asks before accepting it; "
+                           "Window City gives no warranty on a single hung past its recommended size")
+    assert hung.endswith("at 44\" × 60\" is over the factory's usual limit of 42\" wide, needs the factory's OK "
+                         "and has no warranty")

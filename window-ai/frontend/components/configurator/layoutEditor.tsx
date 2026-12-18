@@ -4,7 +4,7 @@ import { ReactNode, useEffect, useMemo, useState } from "react";
 import type { NumericInputValue } from "@/lib/numericInput";
 import WindowUnitDrawing from "@/components/WindowUnitDrawing";
 import { ChipGroup, OptionCard, SectionTitle } from "@/components/configurator/parts";
-import { grillesSpec, TEMPERED_CHOICES, temperedSides, type FinishOptions } from "@/lib/productOptions";
+import { grillesSpec, TEMPERED_CHOICES, temperedChoices, temperedSides, type FinishOptions } from "@/lib/productOptions";
 import {
   DivisionSize,
   dragJoint,
@@ -169,7 +169,7 @@ export function PresetGrid({ groups, activeId, colour, onPick }: { groups: Array
 }
 
 /** Which section is selected, and the product palette for it. */
-export function SectionPalette({ editor, operations, colour, seriesNote, tools, frost = true, wholeTempered = 0, noun = "section" }: { editor: LayoutEditor; operations: Set<WindowOperation>; colour: string; seriesNote?: string; tools?: ReactNode; frost?: boolean; /** Sides tempered on the whole window, from Glass & finish. */ wholeTempered?: number; noun?: string }) {
+export function SectionPalette({ editor, operations, colour, seriesNote, tools, frost = true, wholeTempered = 0, triple = false, noun = "section" }: { editor: LayoutEditor; operations: Set<WindowOperation>; colour: string; seriesNote?: string; tools?: ReactNode; frost?: boolean; /** Sides tempered on the whole window, from Glass & finish. */ wholeTempered?: number; /** Triple glass, which can have all three panes tempered. */ triple?: boolean; noun?: string }) {
   const { resolved, selectedSections, primary } = editor;
   const tempered = selectedSections.map((section) => temperedSides(section.node.glazing?.tempered));
   const whole = TEMPERED_CHOICES.find((choice) => choice.id && choice.id === wholeTempered);
@@ -215,7 +215,7 @@ export function SectionPalette({ editor, operations, colour, seriesNote, tools, 
         <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
           <ChipGroup
             label="Tempered (safety) glass"
-            options={whole ? [{ id: 0, label: `Like the whole window (${whole.label.toLowerCase()})` }, ...TEMPERED_CHOICES.slice(1)] : TEMPERED_CHOICES}
+            options={whole ? [{ id: 0, label: `Like the whole window (${whole.label.toLowerCase()})` }, ...temperedChoices(triple).slice(1)] : temperedChoices(triple)}
             value={tempered.length && tempered.every((sides) => sides === tempered[0]) ? tempered[0] : -1}
             onChange={editor.setTempered}
           />

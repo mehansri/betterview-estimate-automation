@@ -570,11 +570,13 @@ def _check_limits(s: dict, w: float, h: float, gl: dict, warnings: list[str],
             f"{s['code']} {w:g}x{h:g}: casement sashes max out at {float(cap):g}\" tall — "
             "divide the opening (e.g. add a fixed transom)")
         return
-    max_w, max_h = (((cfg or {}).get("engine") or {}).get("max_size_in") or {}).get(s["code"], (None, None))
+    largest = (((cfg or {}).get("engine") or {}).get("max_size_in") or {}).get(s["code"]) or (None, None)
+    max_w, max_h = largest.get("max", (None, None)) if isinstance(largest, dict) else largest
     if (max_w and w > max_w + layout.EPS) or (max_h and h > max_h + layout.EPS):
+        advice = (largest.get("advice") if isinstance(largest, dict) else None) or "divide the opening"
         warnings.append(f"{s['code']} {w:g}x{h:g}: Window City's maximum is "
                         + " and ".join(f"{v:g}\" {side}" for v, side in ((max_w, "wide"), (max_h, "tall")) if v)
-                        + " — divide the opening")
+                        + f" in one frame when entered in Cantor — {advice}")
         return
     # Sizes past which Cantor asks "continue anyway?" (awnings, single hungs): a review, not a refusal.
     prompt = (((cfg or {}).get("engine") or {}).get("cantor_prompt_size_in") or {}).get(s["code"])

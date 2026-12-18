@@ -20,7 +20,7 @@ import { tierLineOverrides } from "@/lib/tierOverrides";
 import { defaultHardware, defaultScreen } from "@/lib/windowDetails";
 import { fmt, isSplit, type LayoutLeaf, type LayoutNode, OPERATION_LABELS, resolveLayout, SERIES_SHORT_LABELS, tryResolveLayout } from "@/lib/windowLayout";
 import {
-  asUnit, changesSomething, designFor, fitGrilles, FRAME_SERIES, grilleOf, layoutOf, lineFor, type Look, LOOK_KEYS, type LookFrame, type LookKey, lookLine, operationsOf, optionLine, optionLineWith,
+  asUnit, changesSomething, designFor, fitGrilles, FRAME_SERIES, grilleOf, layoutOf, lineFor, type Look, LOOK_KEYS, type LookFrame, type LookKey, lookLine, lookOn, operationsOf, optionLine, optionLineWith,
   overridesBetween, settleLook, specFor, START_LOOK, tierBetween, type WalkShape, type WalkTrim, type WalkWindow, withLook,
 } from "@/lib/windowWalkthrough";
 
@@ -64,7 +64,8 @@ function readLook(spec: QuoteLineInput, win: Pick<WalkWindow, "type" | "shape">)
   if (inside !== "white" && inside !== "black") return { why: `it’s ${inside} inside, a colour the designer doesn’t have` };
 
   const glass = record(line.glazing);
-  const lam = Boolean(glass.tri_pane_lami);
+  // Laminated glass: a laminated inside pane (December 2026 on), or `tri_pane_lami` on a line from before.
+  const lam = Boolean(glass.laminated || glass.tri_pane_lami);
   const triple = Boolean(glass.triple) && !lam;
   const tint = glass.tint === "grey" || glass.tint === "bronze" ? glass.tint : "clear";
   const frosted = !lam && (glass.tint === "frosted" || (Boolean(glass.frost_tint) && !glass.tint)); // older lines don't say which
@@ -449,14 +450,18 @@ export function savedEstimate(
 }
 
 /** The parts of a window the picture isn't exact about. They stay on its line until they're changed here. */
-export function notShown(win: WalkWindow): string[] {
+export function notShown(win: WalkWindow, now?: Look): string[] {
   if (!win.from) return [];
   const { line, look } = win.from;
-  const made = asUnit(specFor(withLook(look, {}), { ...win, ...win.from.was, shape: win.from.was.shape, from: undefined }, { brickmould: false, jamb_depth: "" }, null)) as Line;
-  const own = asUnit(line.spec) as Line;
+  // The line as it will be saved in the look picked now, against the window the designer draws in this window's own
+  // look; the line as it was opened when no look is given.
+  const item = now ? win : { ...win, ...win.from.was, shape: win.from.was.shape };
+  const trim: WalkTrim = { brickmould: null, jamb_depth: null };
+  const made = asUnit(specFor(withLook(now ? lookOn(now, win) : look, {}), { ...item, from: undefined }, trim, null)) as Line;
+  const own = asUnit(now ? specFor(now, win, trim, null) : line.spec) as Line;
   const glass = (spec: Line) => {
     const g = record(spec.glazing);
-    return [g.loe180 !== false, Boolean(g.i89), String(g.gas || "argon").toLowerCase(), Boolean(g.triple), Boolean(g.tri_pane_lami), String(g.coating || "loe180"), Boolean(g.frost_tint), String(g.tint || ""), temperedSides(g.tempered)];
+    return [g.loe180 !== false, Boolean(g.i89), String(g.gas || "argon").toLowerCase(), Boolean(g.triple), Boolean(g.tri_pane_lami), Boolean(g.laminated), String(g.coating || "loe180"), Boolean(g.frost_tint), String(g.tint || ""), temperedSides(g.tempered)];
   };
   const leaves = (node: unknown): LayoutLeaf[] => (!node ? [] : isSplit(node as LayoutNode) ? (node as { children: LayoutNode[] }).children.flatMap(leaves) : [node as LayoutLeaf]);
   const squares = (spec: Line) => leaves(spec.layout).map((leaf) => { const g = record(leaf.grilles || spec.grilles); return [g.style, g.colour, g.across, g.down]; });

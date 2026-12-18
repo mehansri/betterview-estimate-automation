@@ -299,11 +299,11 @@ def _white_interior(spec: dict[str, Any]) -> dict[str, Any]:
 
 def _apply_glazing(spec: dict[str, Any], glazing: dict[str, Any]) -> dict[str, Any]:
     out = copy.deepcopy(spec)
-    out["glazing"] = {**(out.get("glazing") or {}), **glazing}
+    out["glazing"] = window_catalog.tempered_fits({**(out.get("glazing") or {}), **glazing})
     if isinstance(out.get("lites"), list):
         out["lites"] = [_apply_glazing(lite, glazing) if isinstance(lite, dict) else lite for lite in out["lites"]]
     if isinstance(out.get("layout"), dict):
-        _override_section_glazing(out["layout"], glazing)
+        _override_section_glazing(out["layout"], glazing, out["glazing"])
     return out
 
 
@@ -366,21 +366,24 @@ class _LineChecker:
         return self._cache[key]
 
 
-def _override_section_glazing(node: dict[str, Any], glazing: dict[str, Any]) -> None:
+def _override_section_glazing(node: dict[str, Any], glazing: dict[str, Any],
+                              whole: dict[str, Any] | None = None) -> None:
     """A tier's glazing upgrade also replaces per-section glazing overrides."""
     if isinstance(node.get("glazing"), dict):
-        node["glazing"] = {**node["glazing"], **glazing}
+        node["glazing"] = window_catalog.tempered_fits({**node["glazing"], **glazing}, whole)
     for child in node.get("children") or []:
         if isinstance(child, dict):
-            _override_section_glazing(child, glazing)
+            _override_section_glazing(child, glazing, whole)
 
 
 _COLOUR_ERROR = re.compile(r"colour '([^']+)' \(interior_too=\w+\) not offered for ([\w-]+)")
 _INTERIOR_ERROR = re.compile(r"(\w[\w ]*?) interior is not offered on ([\w-]+)")
-_RANGE_WARNING = re.compile(r"([\w-]+) ([\d.]+)x([\d.]+) outside printed (double|triple) range")
+_RANGE_WARNING = re.compile(r"([\w-]+) ([\d.]+)x([\d.]+):? outside (?:the )?printed (double|triple) range")
 _SIZE_ERROR = re.compile(r"no tier for ([\d.]+) sqft in ([\w-]+)")
 _CANTOR_PROMPT = re.compile(
-    r"([\w-]+) ([\d.]+)x([\d.]+): (?:over|under) Cantor's (maximum|minimum) of ([\d.]+)\" wide(?: x ([\d.]+)\" tall)?")
+    r"([\w-]+) ([\d.]+)x([\d.]+): (over|under) Cantor's (?:maximum|minimum) of ([\d.]+)\" wide(?: x ([\d.]+)\" tall)?")
+_LARGEST_FRAME = re.compile(r"([\w-]+) ([\d.]+)x([\d.]+): Window City's maximum is (.+?)(?: in one frame when entered in Cantor)? — (.+)$")
+_TRIPLE_GLASS_LIMIT = re.compile(r"([\w-]+) ([\d.]+)x([\d.]+): [\d.]+ sqft exceeds the ([\d.]+) sqft triple-pane glass limit")
 
 
 def _style_label(code: str) -> str:
@@ -392,7 +395,11 @@ def _style_label(code: str) -> str:
 
 
 def friendly_reason(reason: str) -> str:
-    """Salesperson wording for a price-book rejection (no page refs or raw rows)."""
+    """Plain wording for a price-book rejection (no page refs or raw rows).
+
+    The window walkthrough shows it to the customer too, so it names no maker: the
+    supplier is "the factory".
+    """
     if match := _COLOUR_ERROR.search(reason):
         colour, code = match.groups()
         try:
@@ -408,12 +415,32 @@ def friendly_reason(reason: str) -> str:
     if match := _RANGE_WARNING.search(reason):
         code, width, height, panes = match.groups()
         glass = " in triple pane" if panes == "triple" else ""
+        if "no warranty" in reason:  # made past the printed size, but not covered (single hung to 42")
+            return (f"The {_style_label(code)} at {width}\" × {height}\"{glass} is past the factory's recommended "
+                    "size and has no warranty")
         return f"The {_style_label(code)} isn't made {width}\" × {height}\"{glass}"
     if match := _CANTOR_PROMPT.search(reason):
-        code, width, height, limit, limit_w, limit_h = match.groups()
+        # Cantor asks before taking these sizes; Better View has ordered bigger awnings
+        # with sash steel, so they need the factory's OK rather than being refused.
+        code, width, height, side, limit_w, limit_h = match.groups()
         size = f"{limit_w}\" × {limit_h}\"" if limit_h else f"{limit_w}\" wide"
-        return (f"The {_style_label(code)} isn't made {width}\" × {height}\" "
-                f"(Window City's {limit} is {size})")
+        warranty = ", needs the factory's OK and has no warranty" if "no warranty" in reason else \
+            " and needs the factory's OK"
+        return (f"The {_style_label(code)} at {width}\" × {height}\" is {side} the factory's usual "
+                f"{'limit' if side == 'over' else 'minimum'} of {size}{warranty}")
+    if match := _LARGEST_FRAME.search(reason):
+        code, width, height, limit, advice = match.groups()
+        size = limit.replace("\" wide and ", "\" × ").replace("\" tall", "\"").replace(" wide", "").replace(" tall", "")
+        if advice.strip() == "divide the opening":
+            return (f"The {_style_label(code)} isn't made {width}\" × {height}\" in one frame (up to {size}); "
+                    "divide the opening")
+        # Made bigger before, on request: it needs the factory's OK, or two frames.
+        return (f"The {_style_label(code)} at {width}\" × {height}\" is over the factory's usual single frame of "
+                f"{size} and needs the factory's OK, or two frames")
+    if match := _TRIPLE_GLASS_LIMIT.search(reason):
+        code, width, height, limit = match.groups()
+        return (f"The {_style_label(code)} at {width}\" × {height}\" is over {float(limit):g} sq ft of triple "
+                "glass and needs the factory's OK")
     if match := _SIZE_ERROR.search(reason):
         sqft, code = match.groups()
         return f"The {_style_label(code)} isn't made this large ({float(sqft):.1f} sq ft)"
