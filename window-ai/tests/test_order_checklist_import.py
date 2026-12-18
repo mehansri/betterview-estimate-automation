@@ -351,3 +351,107 @@ def test_panels_stacked_inside_a_column_are_left_out_with_a_warning() -> None:
     result = lines_from_text(SYNTHETIC_HEAD + LIFT_OUT + NESTED)
     assert [line["details"]["tag"] for line in result["windows"]] == ["1"]
     assert any("Item 3" in w and "by hand" in w for w in result["warnings"])
+
+
+# Read in Cantor 2026-12-17: vinyl jamb EP112 (125401056, 125401021), custom
+# exterior paint (125401163), Roto Modern 13" key lock (125401025).
+PAINTED_SLIDER = """6 1 W6
+VS1 or VSL1 - Single Slider (left hand) SINGLE FRAME xo
+3.25" Frame - Classic Collection WC-200
+Frame Size W: 36.0000 x H: 26.0000 inch
+Color: outside: {colour} / inside: White ww
+1" Low E 180 3 mm / Clear 3 mm
+-vinyl jamb _vjamb
+depth {depth}'' color White,10.33 ft., *Prof#1 : EP112
+> vinyl jamb extension , 4.5000'' vjamb4
+-custom painted Exterior custcolex
+outside: WCP07 - Dark Bronze sqft: 6.50
+{extra}-Low E 180 Glass exterior pane, LOE
+-Gas Option - 92% Argon Gas filled GAS
+"""
+
+
+def _painted(colour="White", depth="4.50", extra="") -> tuple[dict, list[str]]:
+    result = lines_from_text(SYNTHETIC_HEAD + PAINTED_SLIDER.format(colour=colour, depth=depth, extra=extra))
+    return _by_tag(result, "6")["spec"], result["warnings"]
+
+
+def test_vinyl_jamb_and_custom_exterior_paint_are_imported_and_priced() -> None:
+    spec, warnings = _painted()
+    assert warnings == []
+    assert spec["accessories"] == [{"kind": "pvc_jamb", "name": '4 1/2" PVC jamb'}]
+    assert spec["custom_paint_exterior"] is True
+    labels = [c["label"] for c in price_quote({"lines": [spec]})["lines"][0]["components"]]
+    assert any(label.startswith('4 1/2" PVC jamb') for label in labels)
+    assert any(label.startswith("Custom painted exterior") for label in labels)
+
+
+def test_other_custom_paint_and_odd_vinyl_jambs_still_ask_for_a_hand_entry() -> None:
+    spec, warnings = _painted(depth="5.25", extra="-custom painted Brickmould custcolbm\n")
+    assert spec["accessories"] == []
+    assert any('5 1/4" vinyl jamb has no stock price' in w for w in warnings)
+    assert any("the order has custom paint; not priced here" in w for w in warnings)
+
+
+def test_sandlewood_reads_as_sandalwood() -> None:
+    assert _painted(colour="Sandlewood")[0]["colour_ext"] == "sandalwood"
+
+
+def test_roto_modern_key_lock_is_read_and_without_it_is_flagged() -> None:
+    door = TEXT[TEXT.index("\n11 1 "):]
+    door = door[:door.index("Total Qty")]
+    keyed = door.replace('CLASSIC-10"  with No Key Lock', 'ROTO MODERN-13" with Key Lock')
+    result = lines_from_text(SYNTHETIC_HEAD + keyed.lstrip("\n"))
+    assert _by_tag(result, "11")["spec"]["handle"] == "roto modern-13 key lock"
+    plain = door.replace('CLASSIC-10"  with No Key Lock', 'ROTO MODERN-13" with No Key Lock')
+    result = lines_from_text(SYNTHETIC_HEAD + plain.lstrip("\n"))
+    assert "handle" not in _by_tag(result, "11")["spec"]
+    assert any("Roto Modern handle without a key lock" in w for w in result["warnings"])
+
+
+# 125401086 item 5, read in Cantor 2026-12-17: unit 3,645.52 net (steel mullion
+# 240 + 4 1/2" jamb 171.67 at the unit, then the door and the sidelite).
+DOOR_AND_SIDELITE = """5 1 Patio
+Patio Door Non Standard (OX) + Fix OX-F
+mulled units 5 3/4" frame
+Frame Size W: 110.0000 x H: 95.5000 inch
+Division 38.3750:71.6250 inch
+Color: outside: Jet Black / inside: White jw
+Vertical PVC Mullion with Steel Reinforcement , 1'' , Vreinf1
+EP555, 1 piece(s)
+-wood jamb 4.50'' , color: PrimedWood, 25.17 ft. _wjamb
+> wood jamb extension , 4.5000'' wjamb4
+-mulled elements assembled mac
+5.1 1 Patio Door (non-standard size) OX-
+5.75" Frame - Sliding Collection WC-500
+Frame Size W: 71.1088 x H: 95.5000 inch
+Division 35.5544:35.5543 inch
+Color: outside: Jet Black / inside: White jw
+13/16" Low E 180 4 mm / Clear 4 mm
+-patio hardware upcharge phardware
+Twin Point CLASSIC-10" with No Key Lock outside: Jet
+-assembled --1 ac
+-Low E 180 glass -, Tempered exterior pane, LOE
+-Glazing Option : Double Pane
+- GAS Option - 92% Argon Gas filled GAS
+5.2 1 Fixed Sidelite (WC-550) O5
+5.75" Frame - WC-550
+Frame Size W: 37.8588 x H: 95.5000 inch
+Color: outside: Jet Black / inside: White jw
+1" Clear 6 mm / Low E 180 6 mm
+fixed fixed
+-Low E 180 Glass , Tempered interior pane LOE
+-Gas Option - 92% Argon Gas filled GAS
+Total Qty (items): 5
+"""
+
+
+def test_a_door_mulled_to_a_sidelite_prices_like_cantor() -> None:
+    result = lines_from_text(SYNTHETIC_HEAD + DOOR_AND_SIDELITE)
+    assert result["warnings"] == []
+    door, lite = result["windows"]
+    assert (door["spec"]["width"], door["spec"]["mulled_frame"]) == (71.1088, {"width": 110, "height": 95.5})
+    assert (lite["spec"]["type"], lite["spec"]["width"], lite["spec"]["glazing"]["thickness_mm"]) == \
+        ("patio_lite", 37.8588, 6)
+    priced = price_quote({"lines": [door["spec"], lite["spec"]]})
+    assert priced["totals"]["dealer_cost"] == pytest.approx(3645.52, abs=0.05)

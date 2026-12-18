@@ -62,9 +62,14 @@ SEALED_UNIT = re.compile(r'^\d[\d /]*"\s*.*?(\d+)\s*mm\*?\s*/\s*.*?\d+\s*mm', re
 TINT_LINES = (("frosted", r"frosted"), ("grey", r"gr[ea]y"), ("glue_chip", r"glue\s*chip"),
               ("sandblasted", r"sand\s*blast"), ("delta", r"delta"), ("bronze", r"bronze"),
               ("black_painted", r"black glass"))
-# Charges the importer reads but the engine has no confirmed price for.
-UNPRICED = (("custom paint", r"^-\s*custom painted"),
-            ("a vinyl jamb", r"^-\s*vinyl jamb"))
+# Charges the importer reads but the engine has no confirmed price for
+# (custom exterior paint is priced on windows; see _unpriced).
+UNPRICED = (("custom paint", r"^-\s*custom painted (?!exterior\b)"),)
+PAINT_EXTERIOR = re.compile(r"^-\s*custom painted exterior\b", re.I | re.M)
+# "-vinyl jamb _vjamb" / "depth 4.50'' color White,17.67 ft., *Prof#1 : EP112"
+VINYL_JAMB = re.compile(r"^-\s*vinyl jamb\b.*\n\s*depth\s+([\d.]+)''", re.I | re.M)
+VINYL_JAMB_ROWS = {1.25: '1 1/4" PVC jamb', 2.5: '2 1/2" PVC jamb', 3.375: '3 3/8" PVC jamb',
+                   4.5: '4 1/2" PVC jamb'}
 # Sections per row, top down: "4 Panel [1/3]", or unbracketed "4 Panel 1/2/1"
 # (125401068) and "5 Panel 2/1/2" (125400849).
 PANEL_UNIT = re.compile(r"^\d Panel (?:\[([\d/]+)\]|(\d+(?:/\d+)+)\b)")
@@ -182,7 +187,10 @@ def _colours(text: str) -> tuple[str, str]:
     m = COLOUR.search(text)
     if not m:
         return "white", "white"
-    return m.group(1).strip().lower(), m.group(2).strip().lower()
+    # Cantor also spells it "Sandlewood" (125400658).
+    fix = {"sandlewood": "sandalwood"}
+    outside, inside = m.group(1).strip().lower(), m.group(2).strip().lower()
+    return fix.get(outside, outside), fix.get(inside, inside)
 
 
 TWO_SASH_OPS = ("single_hung", "double_hung", "single_slider", "double_slider")
@@ -274,8 +282,12 @@ def _shape(text: str, warnings: list[str], tag: str) -> dict[str, str] | None:
     return {"family": known[0], "name": known[1]}
 
 
-def _unpriced(text: str, warnings: list[str], tag: str) -> None:
+def _unpriced(text: str, warnings: list[str], tag: str, *, paint_priced: bool = False) -> None:
+    """Warn about charges left for a hand entry. ``paint_priced``: the line
+    carries custom exterior paint itself (a window, not a door)."""
     found = [name for name, pattern in UNPRICED if re.search(pattern, text, re.I | re.M)]
+    if not paint_priced and PAINT_EXTERIOR.search(text):
+        found.insert(0, "custom exterior paint")
     if found:
         warnings.append(f"Item {tag}: the order has {' and '.join(found)}; not priced here, add it by hand")
 
@@ -304,6 +316,18 @@ def _accessories(text: str, *, patio: bool, warnings: list[str], tag: str) -> li
         finish = "primed" if jamb.group(2).lower().startswith("primed") else "unfinished"
         accessories.append({"kind": "wood_jamb", "name": f'{_fraction(depth)}"', "depth_in": _number(jamb.group(1)),
                             "finish": finish})
+    if vinyl := VINYL_JAMB.search(text):
+        depth = float(vinyl.group(1))
+        row = next((name for size, name in VINYL_JAMB_ROWS.items() if abs(size - depth) < 0.01), None)
+        if patio:
+            warnings.append(f"Item {tag}: a vinyl jamb on a patio door is not priced here; add it by hand")
+        elif row is None:
+            warnings.append(f"Item {tag}: a {_fraction(depth)}\" vinyl jamb has no stock price; add it by hand")
+        else:
+            # Cantor bills EP112 at the book's 4 1/2" rate, 6.00/lf (125401056).
+            accessories.append({"kind": "pvc_jamb", "name": row})
+    elif re.search(r"^-\s*vinyl jamb\b", text, re.I | re.M):
+        warnings.append(f"Item {tag}: vinyl jamb depth not readable; add it by hand")
     if re.search(r"-\s*nailing flange\b", text, re.I):
         # "-nailing flange , lenght 23 ft. nail_flang" (order 125401151)
         accessories.append({"kind": "misc", "name": "Nailing Flange"})
@@ -599,7 +623,8 @@ def _window_line(item: Item, sections: list[Item], warnings: list[str]) -> dict[
         glazing["tempered"] = tempered
     elif mulled and not sections and "tempered" in text.lower():
         warnings.append(f"Item {item.number}: the order mentions tempered glass; choose the sections by hand")
-    _unpriced("\n".join([text, *(s.text for s in sections)]), warnings, item.number)
+    all_text = "\n".join([text, *(s.text for s in sections)])
+    _unpriced(all_text, warnings, item.number, paint_priced=True)
     colour_ext, colour_int = _colours(text)
     spec = {
         "type": "unit",
@@ -613,6 +638,8 @@ def _window_line(item: Item, sections: list[Item], warnings: list[str]) -> dict[
         "accessories": _accessories(text, patio=False, warnings=warnings, tag=item.number),
         "layout": tree,
     }
+    if PAINT_EXTERIOR.search(all_text):
+        spec["custom_paint_exterior"] = True
     try:
         layout.resolve(tree, width, height)
     except layout.CatalogError as exc:
@@ -621,7 +648,6 @@ def _window_line(item: Item, sections: list[Item], warnings: list[str]) -> dict[
                                   f"read ({exc}); add it by hand") from exc
     if mulled:
         # Bill the steel mullions the order lists, not the rule's guess.
-        all_text = "\n".join([text, *(s.text for s in sections)])
         found = sorted({m.group(1)[0].lower() for m in STEEL_MULLION.finditer(all_text)})
         spec["steel"] = found or False
     shape = _shape(text, warnings, item.number)
@@ -686,6 +712,30 @@ def _door_over_line(item: Item, sections: list[Item], warnings: list[str]) -> di
     return line
 
 
+def _door_side_lines(item: Item, sections: list[Item], warnings: list[str]) -> list[dict[str, Any]]:
+    """'Patio Door Non Standard (OX) + Fix': a sliding door mulled beside a
+    WC-550 sidelite. Each is priced on its own frame; the door line carries
+    the steel mullion and the trim round the whole unit (125401086 item 5)."""
+    ordered = sorted(sections, key=lambda s: float(s.number))
+    doors = [s for s in ordered if "WC-500" in s.text]
+    lites = [s for s in ordered if "WC-550" in s.text]
+    size = FRAME_SIZE.search(item.text)
+    if len(doors) != 1 or len(lites) != 1 or not size:
+        raise OrderChecklistError(f"Item {item.number}: door and sidelite sections not readable; add them by hand")
+    door = _patio_line(doors[0], warnings)
+    door_size = FRAME_SIZE.search(doors[0].text)
+    door["spec"].pop("nominal_ft", None)
+    door["spec"].update(width=_number(door_size.group(1)), height=_number(door_size.group(2)), qty=item.qty,
+                        mulled_frame={"width": _number(size.group(1)), "height": _number(size.group(2))},
+                        accessories=_patio_accessories(item.text, warnings, item.number))
+    door.update(location=item.room, details=_details(Item(item.number, item.qty, item.room,
+                                                          [*item.lines, *doors[0].lines]), notes=[]))
+    lite = _lite_line(lites[0], warnings)
+    lite["spec"]["qty"] = item.qty
+    lite["location"] = item.room
+    return [door, lite]
+
+
 def _patio_grilles(text: str, warnings: list[str], tag: str) -> dict[str, Any] | None:
     if not re.search(r"^-\s*grill\b", text, re.I | re.M):
         return None
@@ -712,8 +762,10 @@ def _patio_line(item: Item, warnings: list[str]) -> dict[str, Any]:
         glazing["blinds"] = True
     accessories = _patio_accessories(text, warnings, item.number)
     _unpriced(text, warnings, item.number)
-    if re.search(r"ROTO MODERN", text, re.I):
-        warnings.append(f"Item {item.number}: the Roto Modern handle has no confirmed price; add it by hand")
+    roto_key_lock = re.search(r"ROTO MODERN-13\"?\s+with Key Lock", text, re.I)
+    if re.search(r"ROTO MODERN", text, re.I) and not roto_key_lock:
+        warnings.append(f"Item {item.number}: the Roto Modern handle without a key lock has no confirmed "
+                        "price; add it by hand")
     notes = []
     size = FRAME_SIZE.search(text)
     if size:
@@ -738,6 +790,8 @@ def _patio_line(item: Item, warnings: list[str]) -> dict[str, Any]:
         spec["handle"] = "classic-14"
     elif re.search(r"CLASSIC-10\"?\s+with Key Lock", text, re.I):
         spec["handle"] = "classic-10 key lock"
+    elif roto_key_lock:
+        spec["handle"] = "roto modern-13 key lock"
     if grilles := _patio_grilles(text, warnings, item.number):
         spec["grilles"] = grilles
     return {"location": item.room, "description": "", "spec": spec, "details": _details(item, notes=notes)}
@@ -763,6 +817,8 @@ def lines_from_text(text: str) -> dict[str, Any]:
         try:
             if item.config.lower().startswith("fix over patio door"):
                 windows.append(_door_over_line(item, sections.get(item.number, []), warnings))
+            elif re.match(r"patio door\b.*\+\s*fix\b", item.config, re.I):
+                windows.extend(_door_side_lines(item, sections.get(item.number, []), warnings))
             elif PATIO_LITE.search(item.config):
                 windows.append(_lite_line(item, warnings))
             elif item.config.lower().startswith("patio door") or "WC-500" in item.text:

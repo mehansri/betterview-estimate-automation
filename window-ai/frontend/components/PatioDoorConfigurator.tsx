@@ -65,6 +65,7 @@ const HANDLE_LABELS: Record<string, string> = {
   "classic-10": "Classic 10″ (included)",
   "classic-10 key lock": "Classic 10″ with key lock",
   "classic-14": "Classic 14″",
+  "roto modern-13 key lock": "Roto Modern 13″ with key lock",
 };
 
 export default function PatioDoorConfigurator({ catalog, value, onChange, colours, price, location, onLocationChange, primaryAction, editingLabel }: Props) {

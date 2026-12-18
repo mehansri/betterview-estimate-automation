@@ -457,7 +457,7 @@ def test_custom_sliding_door_bases_up_to_108_tall(width, height, operation, base
 
 
 @pytest.mark.parametrize(("width", "height", "operation", "limit"), [
-    (193, 100, "OXXO", "192\""), (96.125, 100, "OX", "96\""), (70, 108.125, "OX", "108\""),
+    (193, 100, "OXXO", "192\""), (102.125, 100, "OX", "96\""), (70, 108.125, "OX", "108\""),
 ])
 def test_custom_sliding_doors_past_window_city_limits_are_refused(width, height, operation, limit) -> None:
     with pytest.raises(Exception, match=f"maximum is {limit}"):
@@ -579,3 +579,64 @@ def test_a_plain_heritage_casement_in_double_is_not_energy_star() -> None:
     rating = catalog.energy_rating("HC-101", DOUBLE)
     assert rating["er"] == 32 and rating["energy_star"] is None
     assert "source" not in rating
+
+
+# Custom exterior paint (Cantor custcolex), read 2026-12-17 on unsaved TEST rows
+# and order 125401163: a per-style rate x frame sqft / 6 rounded up, 2 to 4 times.
+@pytest.mark.parametrize(("style", "width", "height", "paint"), [
+    ("WC-200", 36, 26, 250), ("WC-200", 36, 16, 250), ("WC-200", 48, 36, 250), ("WC-200", 48, 40, 375),
+    ("WC-200", 48, 48, 375), ("WC-200", 60, 48, 500), ("WC-200", 72, 48, 500),
+    ("WC-175", 36, 26, 100), ("WC-175", 48, 48, 150), ("WC-175", 60, 60, 200), ("WC-175", 72, 72, 200),
+    ("WC-100", 36, 60, 180),
+])
+def test_custom_exterior_paint_matches_cantor(style, width, height, paint) -> None:
+    spec = {"type": "window", "style": style, "width": width, "height": height, "glazing": LOE,
+            "custom_paint_exterior": True}
+    line = price_quote({"lines": [spec]})["lines"][0]
+    charged = [c for c in line["components"] if c["label"].startswith("Custom painted exterior")]
+    assert [c["list"] for c in charged] == [paint]
+    assert charged[0]["dealer"] == pytest.approx(paint * 0.77)
+
+
+def test_custom_exterior_paint_on_an_unread_style_is_left_for_a_hand_entry() -> None:
+    spec = {"type": "window", "style": "WC-250", "width": 44, "height": 40, "glazing": LOE,
+            "custom_paint_exterior": True}
+    quote = price_quote({"lines": [spec]})
+    assert not any("Custom painted" in c["label"] for c in quote["lines"][0]["components"])
+    assert any("custom exterior paint has no confirmed price" in w for w in quote["warnings"])
+
+
+JAMB_55 = {"kind": "wood_jamb", "name": '5 1/2"', "depth_in": 5.5, "finish": "primed"}
+DOOR_JAMB_45 = {"kind": "wood_jamb", "depth_in": 4.5, "finish": "primed"}
+
+
+@pytest.mark.parametrize(("spec", "net"), [
+    # 125401163 items 15/16: WC-200 sliders painted WCP07 Dark Bronze, triple, 5 1/2" jamb.
+    ({"type": "unit", "series": "classic", "width": 36, "height": 26, "glazing": TRIPLE,
+      "accessories": [JAMB_55], "layout": {"op": "single_slider"}, "custom_paint_exterior": True}, 453.39),
+    ({"type": "unit", "series": "classic", "width": 36, "height": 16, "glazing": TRIPLE,
+      "accessories": [JAMB_55], "layout": {"op": "single_slider"}, "custom_paint_exterior": True}, 433.72),
+    # 125401173 item 15: a 101" OX door, black/black, i89 (192 a panel past 8'), trim.
+    (_door(101, 82, "black", "black", {**LOE, "i89": True}, assembled=True, kick_lock=True,
+           accessories=[{"kind": "brickmould", "name": "Brickmould EP326 installed"}, DOOR_JAMB_45]), 4170.82),
+    # 125401025 item 1: 5' XO sandstone, laminated, Roto Modern 13" with key lock (380).
+    ({"type": "patio_sliding", "nominal_ft": 5, "operation": "XO", "colour_ext": "sandstone",
+      "colour_int": "white", "glazing": LAMINATED, "assembled": True, "kick_lock": True,
+      "accessories": [DOOR_JAMB_45], "handle": "roto modern-13 key lock"}, 2008.11),
+])
+def test_last_cantor_pass_orders_match(spec, net) -> None:
+    assert _dealer(spec) == pytest.approx(net, abs=0.01)
+
+
+def test_a_two_panel_door_past_96_is_priced_with_a_warning() -> None:
+    quote = price_quote({"lines": [_door(101, 82)]})
+    assert quote["lines"][0]["components"][0]["list"] == 2770
+    assert any("wider than Window City's 96\" maximum" in w for w in quote["warnings"])
+
+
+def test_a_vinyl_jamb_bills_the_book_rate() -> None:
+    # 125401056 item 1: 35 x 69.7, EP112 4 1/2" vinyl jamb, 17.67 ft -> 106.00 list.
+    spec = {"type": "window", "style": "WC-175", "width": 35, "height": 69.7, "glazing": LOE,
+            "accessories": [{"kind": "pvc_jamb", "name": '4 1/2" PVC jamb'}]}
+    jamb = [c for c in price_quote({"lines": [spec]})["lines"][0]["components"] if "PVC jamb" in c["label"]]
+    assert [c["list"] for c in jamb] == [pytest.approx(106.0, abs=0.01)]

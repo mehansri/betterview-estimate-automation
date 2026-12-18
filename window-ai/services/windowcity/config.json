@@ -77,7 +77,8 @@
         "classic-10": 0.0,
         "classic-10 key lock": 40.0,
         "classic-14": 140.0,
-        "roto modern-13": null
+        "roto modern-13": null,
+        "roto modern-13 key lock": 380.0
       },
       "laminated_per_panel": {
         "5": 231.0,
@@ -93,6 +94,7 @@
       "custom": {
         "max_height_in": 108,
         "max_width_2_panel_in": 96,
+        "priced_max_width_2_panel_in": 102,
         "height_bands_in": [
           84,
           95.625,
@@ -148,6 +150,8 @@
           "two_tone": 836.0,
           "black_in_out": 1272.0,
           "loe180_per_panel": 126.0,
+          "i89_per_panel": 163.0,
+          "i89_per_panel_over_96": 192.0,
           "triple_upcharge_per_panel": 234.0,
           "laminated_per_panel": 231.0
         }
@@ -169,8 +173,20 @@
         "6": 650.0,
         "8": 650.0
       },
-      "_handles_list": "List price per handle set. Classic-10 with no key lock is standard (its dummy set on a 4-panel door is free, 125401186); with a key lock Cantor bills 40 per set, the dummy set included (125401099: OXXO 2 x 40, OX 40)."
+      "_handles_list": "List price per handle set. Classic-10 with no key lock is standard (its dummy set on a 4-panel door is free, 125401186); with a key lock Cantor bills 40 per set, the dummy set included (125401099: OXXO 2 x 40, OX 40). Roto Modern 13in with a key lock is a 380 hardware upcharge (125401025, read 2026-12-17); without a key lock it has not been read.",
+      "_custom_over_96": "A 2-panel door wider than 96in gets a 'continue anyway?' prompt in Cantor, not a refusal; a 101in door (125401173) was built and billed at the over_8ft rates, except i89 at 192 a panel; the same door set to 96in bills i89 at 163 (read 2026-12-17). Up to priced_max_width_2_panel_in it is priced that way with a warning; wider is refused."
     },
+    "custom_paint_exterior": {
+      "step_sqft": 6.0,
+      "min_steps": 2,
+      "max_steps": 4,
+      "rate_per_step": {
+        "WC-100": 60.0,
+        "WC-175": 50.0,
+        "WC-200": 125.0
+      }
+    },
+    "_custom_paint_exterior": "Cantor 'custom painted Exterior' (custcolex, any WCP colour): rate x steps, steps = frame sqft (W x H / 144, before rounding) / 6 rounded up, at least 2 and at most 4; normal discount. Read 2026-12-17 on unsaved TEST rows and orders 125401163 (WC-200 36x26 and 36x16: 250). Only the styles listed have been read; others are left for a hand entry.",
     "large_unit": {
       "threshold_sqft": 35,
       "base_add_sqft": [
@@ -254,7 +270,7 @@
     "vent_latches_set": 2.0
   },
   "_engine": "Rules the book leaves ambiguous, read off Cantor's own Price Report (the list price and discount of every charge) in December 2026 and checked against the dealer price printed on 2025-2026 orders (tests/test_cantor_prices.py). sqft_rounding even_inch: width and height, each including the brickmould on both sides, round UP to an even inch; that size sets both the billed area and the trim footage. Mulled sections take their share of the outer size: each joint takes 0.025in off the sections beside it, 0.5162in where the joint is a steel mullion. colour: 15% of the base column for every exterior colour, 35% for black in / black out. Trim per lineal ft: brickmould EP326 4.00 (4.60 coloured), 4 1/2in jamb 5.00, 5 1/2in jamb 6.00, nailing flange 2.00. A flush 'Classic BM - 0 inch' brickmould bills at the same rate. large_unit.base_add_sqft: base rate +5.00/sqft above 35 sqft and +7.50 above 45. glass.thickness_sqft: per pane, for 4mm glass the size does not call for (classic sizes from 19.3 sqft and heritage from 18 carry 4mm free) and for 6mm on sizes up to thickness_6mm_free_over_sqft. max_size_in: Cantor refuses a larger single frame [width, height]. cantor_prompt_size_in: past these sizes Cantor asks 'continue anyway?' (awnings, read 2026-12-17); bigger ones have been ordered with sash steel, so the estimator asks for review instead of refusing, and only notes a size between the printed range and these. mullion: steel in a vertical joint longer than 66in, or from 62in when the glass either side adds up to 40in or more; in a horizontal joint from 70in wide, or 108in where it crosses a vertical joint. On those four-panel units the vertical joint takes steel only from 100in wide or 120in long (crossed_vertical_min_*; Window City steeled 3 of 19 since July 2025, decided 2026-12-17); below that a note gives the cost. Horizontal and vertical steel are both billed as 1in EP-155 at 22.00/lf; a heritage 4 1/2in frame adds heritage_vertical_each to every vertical steel mullion. Argon on triple is free (item_discounts.argon_triple 0.0): Window City lists it but discounts all of it (Cantor 125401103 item 8; order 125401151's triple sliders). Decided by the user 2026-12-17 to match Cantor.",
-  "_engine_patio": "WC-500 sliding doors, from Cantor price reports (December 2026). Door, colour, glass, hardware, assembly, kick lock and grilles are billed at 0.81 of list; grey/bronze tint at full list; brickmould, jamb and other trim at the normal discount. Footage = W + 2H on the size rounded up to even inches with brickmould. custom: non-standard sizes price by the next standard width up and a height band; colour and glass use the same width's standard rates, and triple adds 400 a panel. over_8ft: a 2-panel door wider than 95 5/8in (up to 96in) has its own base, two-tone (836), black/black (1272), LoE (126 a pane), triple upcharge (234 a panel, plus the 400 custom charge) and laminated (231 a panel, the 5' rate) - all read in Cantor 2026-12-17. Height bands cut at exactly 84, 95 5/8 and 107 1/2in: 107 5/8in and up (to the 108in maximum) is a fourth band, read in Cantor 2026-12-17 for every width (5ft +500, 6ft +500, 8ft +900, over-8ft +1200, 10ft and 12ft +1200, 16ft +1800 over the third band). LoE 272 is not made for sliding doors. Wider than 96in (2 panel) or taller than 108in is refused. Brickmould or a wood jamb makes the door assembled (and charged for it); a nailing flange alone does not. blinds_per_panel: blinds between the glass, double pane only. black_interior_hardware_list: black/black handle set, per operating panel; the kick lock is separate. lites: WC-550 sidelites and WC-551 transoms at 26.00/sqft on the frame rounded to even inches (no brickmould), 0.81 of list like the door, glass at the normal discount on the size with brickmould. transom_mullion_lf: steel mullion between a door and the transom above it.",
+  "_engine_patio": "WC-500 sliding doors, from Cantor price reports (December 2026). Door, colour, glass, hardware, assembly, kick lock and grilles are billed at 0.81 of list; grey/bronze tint at full list; brickmould, jamb and other trim at the normal discount. Footage = W + 2H on the size rounded up to even inches with brickmould. custom: non-standard sizes price by the next standard width up and a height band; colour and glass use the same width's standard rates, and triple adds 400 a panel. over_8ft: a 2-panel door wider than 95 5/8in (up to 96in) has its own base, two-tone (836), black/black (1272), LoE (126 a pane), triple upcharge (234 a panel, plus the 400 custom charge) and laminated (231 a panel, the 5' rate) - all read in Cantor 2026-12-17. Height bands cut at exactly 84, 95 5/8 and 107 1/2in: 107 5/8in and up (to the 108in maximum) is a fourth band, read in Cantor 2026-12-17 for every width (5ft +500, 6ft +500, 8ft +900, over-8ft +1200, 10ft and 12ft +1200, 16ft +1800 over the third band). LoE 272 is not made for sliding doors. Wider than 96in (2 panel) is priced at the over_8ft rates with a warning up to priced_max_width_2_panel_in, refused past it; taller than 108in is refused. Brickmould or a wood jamb makes the door assembled (and charged for it); a nailing flange alone does not. blinds_per_panel: blinds between the glass, double pane only. black_interior_hardware_list: black/black handle set, per operating panel; the kick lock is separate. lites: WC-550 sidelites and WC-551 transoms at 26.00/sqft on the frame rounded to even inches (no brickmould), 0.81 of list like the door, glass at the normal discount on the size with brickmould. transom_mullion_lf: steel mullion between a door and the transom above it.",
   "defaults": {
     "wood_jamb": "5 1/2\"",
     "patio_wood_jamb": "4 1/2\"",

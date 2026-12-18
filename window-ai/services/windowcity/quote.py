@@ -22,6 +22,7 @@ Spec shape (JSON):
      "accessories": [{"kind": "brickmould", "name": "1\" brickmould (classic)"},
                       {"kind": "pvc_jamb", "name": "3 3/8\""}],
      "shape": {"family": "architectural", "name": "half round"},
+     "custom_paint_exterior": false,             # Window City custom paint (WCP colours)
      "mull": {"cols": 2, "rows": 1}},            # this line is one lite of a
                                                   # combination? no — see below
     {"type": "combination", "layout": {"cols": 2, "rows": 1},
@@ -34,6 +35,8 @@ Spec shape (JSON):
     {"type": "patio_sliding", "nominal_ft": 6, "assembled": true, ...},
     {"type": "patio_sliding", "width": 70, "height": 94, "operation": "OX",
      "transom_height": 12},                      # non-standard size; transom optional
+    # "mulled_frame": {"width": 110, "height": 95.5} on a door mulled beside a
+    # patio_lite sidelite line: steel mullion, and trim round the whole frame
     {"type": "patio_lite", "kind": "sidelite", "width": 42, "height": 79.5, ...},
     {"type": "patio_swing", "kind": "single", "width": 34, "height": 82, ...},
     {"type": "bay_bow", "style": "bay", "series": "classic", "width": 94, "height": 60,
@@ -403,11 +406,29 @@ def price_window(line: dict, cfg: dict, warnings: list[str],
                                sh["charges"]["vinyl_frame"]))
         comps += _shaped_trim(line)
 
+    if line.get("custom_paint_exterior"):
+        comps += _custom_paint_exterior(s, w, h, cfg, warnings)
+
     if end_vent:
         _check_end_vent_limits(s, w, h, warnings)
     else:
         _check_limits(s, w, h, gl, warnings, cfg)
     return comps
+
+
+def _custom_paint_exterior(s: dict, w: float, h: float, cfg: dict,
+                           warnings: list[str]) -> list[Component]:
+    """Window City's custom exterior paint (any WCP colour): a per-style rate
+    times frame sqft / 6 rounded up, from 2 to 4 times (Cantor 2026-12-17)."""
+    pc = cfg["engine"]["custom_paint_exterior"]
+    rate = pc["rate_per_step"].get(s["code"])
+    if rate is None:
+        warnings.append(f"{s['code']} {w:g}x{h:g}: custom exterior paint has no confirmed price on "
+                        "this style; add it by hand")
+        return []
+    sqft = w * h / 144.0
+    steps = min(max(math.ceil(sqft / pc["step_sqft"] - 1e-9), pc["min_steps"]), pc["max_steps"])
+    return [Component(f"Custom painted exterior ({sqft:.2f} sqft: {steps} x {rate:g})", rate * steps)]
 
 
 END_VENT_MIN_SQFT = 18.0
@@ -828,9 +849,13 @@ def price_unit(line: dict, cfg: dict, warnings: list[str]) -> list[Component]:
         # A one-section unit is exactly a single-frame window.
         single = {**section_lines[0],
                   "accessories": line.get("accessories") or [],
-                  **({"shape": line["shape"]} if line.get("shape") else {})}
+                  **({"shape": line["shape"]} if line.get("shape") else {}),
+                  **({"custom_paint_exterior": True} if line.get("custom_paint_exterior") else {})}
         return price_window(single, cfg, warnings)
 
+    if line.get("custom_paint_exterior"):
+        warnings.append(f"Unit {resolved.width:g}x{resolved.height:g}: custom exterior paint on a mulled "
+                        "unit has no confirmed price; add it by hand")
     comps: list[Component] = []
     assembly_bm = _brickmould_width(line.get("accessories") or [])
     total = (resolved.width, resolved.height)
@@ -1003,8 +1028,13 @@ def patio_size(line: dict, cfg: dict) -> dict:
             return {**size, "row": row, "band": None}
     custom = cfg["engine"]["patio"]["custom"]
     max_w = custom["max_width_2_panel_in"] * panels / 2
-    if width > max_w + layout.EPS:
-        raise CatalogError(f"{panels}-panel sliding door {width:g}\" wide: Window City's maximum is {max_w:g}\"")
+    # Past 96" Cantor asks "continue anyway?" on a 2-panel door rather than
+    # refusing it, and bills the over-8' rates (125401173: 101" wide).
+    priced_w = custom.get("priced_max_width_2_panel_in", max_w) if panels == 2 else max_w
+    if width > max(max_w, priced_w) + layout.EPS:
+        limit = (f"Window City's maximum is {max_w:g}\""
+                 + (f" ({priced_w:g}\" has been built and priced)" if priced_w > max_w else ""))
+        raise CatalogError(f"{panels}-panel sliding door {width:g}\" wide: {limit}; get a price from Window City")
     if door_height > custom["max_height_in"] + layout.EPS:
         raise CatalogError(f"sliding door {door_height:g}\" tall: Window City's maximum is "
                            f"{custom['max_height_in']:g}\"")
@@ -1013,7 +1043,9 @@ def patio_size(line: dict, cfg: dict) -> dict:
     if over:
         # Past the standard 8' (95 5/8") a 2-panel door has its own colour and LoE rates.
         wide = custom["over_8ft"]
-        i89 = row["loe180_i89_argon_add"] - row["loe180_add"]
+        # i89 is 163 a panel to 96" wide, 192 past it (125401173 at 96" and 101").
+        past_96 = width > custom["max_width_2_panel_in"] + layout.EPS
+        i89 = wide["i89_per_panel_over_96" if past_96 else "i89_per_panel"] * panels
         row = {**row, "two_tone_capstock_add": wide["two_tone"], "black_in_out_add": wide["black_in_out"],
                "loe180_add": wide["loe180_per_panel"] * panels,
                "loe180_i89_argon_add": wide["loe180_per_panel"] * panels + i89,
@@ -1170,6 +1202,12 @@ def price_patio_sliding(line: dict, cfg: dict, warnings: list[str]) -> list[Comp
             warnings.append(Advisory(
                 f"{name}: wider than the standard 16' frame ({r['frame_width']}); this is priced "
                 "at 16' rates, but Window City's price there has not been checked, so confirm it"))
+        max_w = pcfg["custom"]["max_width_2_panel_in"]
+        if panels == 2 and width > max_w + layout.EPS:
+            warnings.append(Advisory(
+                f"{name}: wider than Window City's {max_w:g}\" maximum for a 2-panel door. Cantor asks "
+                "to confirm it, and a 101\" door was built and billed at these over-8' rates, but "
+                "check with Window City before ordering"))
     else:
         name = f"{nominal}' sliding door"
         comps = [Component(f"WC-500 sliding {nominal}' {operation} "
@@ -1231,7 +1269,20 @@ def price_patio_sliding(line: dict, cfg: dict, warnings: list[str]) -> list[Comp
         lf = billed_inches(width, cfg) / 12.0
         comps.append(Component(f"Steel mullion between door and transom {lf:.2f} lf",
                                lf * pcfg["transom_mullion_lf"]))
-    comps += _patio_accessories(line, width, height, bool(colour), cfg, all_round=bool(size["transom"]))
+    mulled = line.get("mulled_frame")
+    if mulled:
+        # Mulled beside a WC-550 sidelite (priced as its own line): a steel
+        # mullion the door's height, and the trim round the whole frame
+        # (Cantor 125401086 item 5: 96 in -> 8 lf x 30; 4 1/2" jamb 34.33 lf).
+        if size["transom"]:
+            raise CatalogError(f"{name}: a door with both a transom and a mulled sidelite is not priced here")
+        lf = billed_inches(size["door_height"], cfg) / 12.0
+        comps.append(Component(f"Steel mullion between door and sidelite {lf:.2f} lf",
+                               lf * pcfg["transom_mullion_lf"]))
+        comps += _patio_accessories(line, float(mulled["width"]), float(mulled["height"]), bool(colour), cfg,
+                                    all_round=True)
+    else:
+        comps += _patio_accessories(line, width, height, bool(colour), cfg, all_round=bool(size["transom"]))
     return comps
 
 
