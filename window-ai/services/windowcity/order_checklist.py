@@ -63,9 +63,12 @@ TINT_LINES = (("frosted", r"frosted"), ("grey", r"gr[ea]y"), ("glue_chip", r"glu
               ("sandblasted", r"sand\s*blast"), ("delta", r"delta"), ("bronze", r"bronze"),
               ("black_painted", r"black glass"))
 # Charges the importer reads but the engine has no confirmed price for
-# (custom exterior paint is priced on windows; see _unpriced).
-UNPRICED = (("custom paint", r"^-\s*custom painted (?!exterior\b)"),)
-PAINT_EXTERIOR = re.compile(r"^-\s*custom painted exterior\b", re.I | re.M)
+# (painted grilles, "custom painted SDL interior").
+UNPRICED = (("custom paint", r"^-\s*custom painted (?!(?:exterior|interior|brickmould)\b)"),)
+# Custom paint the engine prices: "-custom painted Exterior custcolex".
+PAINT_LINES = (("custom_paint_exterior", re.compile(r"^-\s*custom painted exterior\b", re.I | re.M)),
+               ("custom_paint_interior", re.compile(r"^-\s*custom painted interior\b", re.I | re.M)),
+               ("custom_paint_brickmould", re.compile(r"^-\s*custom painted brickmould\b", re.I | re.M)))
 # "-vinyl jamb _vjamb" / "depth 4.50'' color White,17.67 ft., *Prof#1 : EP112"
 VINYL_JAMB = re.compile(r"^-\s*vinyl jamb\b.*\n\s*depth\s+([\d.]+)''", re.I | re.M)
 VINYL_JAMB_ROWS = {1.25: '1 1/4" PVC jamb', 2.5: '2 1/2" PVC jamb', 3.375: '3 3/8" PVC jamb',
@@ -282,12 +285,14 @@ def _shape(text: str, warnings: list[str], tag: str) -> dict[str, str] | None:
     return {"family": known[0], "name": known[1]}
 
 
-def _unpriced(text: str, warnings: list[str], tag: str, *, paint_priced: bool = False) -> None:
-    """Warn about charges left for a hand entry. ``paint_priced``: the line
-    carries custom exterior paint itself (a window, not a door)."""
+def _paint(text: str, keys: tuple[str, ...] = tuple(k for k, _ in PAINT_LINES)) -> dict[str, bool]:
+    """The custom paint lines in ``text``, as spec flags."""
+    return {key: True for key, pattern in PAINT_LINES if key in keys and pattern.search(text)}
+
+
+def _unpriced(text: str, warnings: list[str], tag: str) -> None:
+    """Warn about charges left for a hand entry."""
     found = [name for name, pattern in UNPRICED if re.search(pattern, text, re.I | re.M)]
-    if not paint_priced and PAINT_EXTERIOR.search(text):
-        found.insert(0, "custom exterior paint")
     if found:
         warnings.append(f"Item {tag}: the order has {' and '.join(found)}; not priced here, add it by hand")
 
@@ -559,6 +564,8 @@ def _window_line(item: Item, sections: list[Item], warnings: list[str]) -> dict[
                 leaf["glazing"] = own
             if shape := _shape(section.text, warnings, section.number):
                 leaf["shape"] = shape
+            # Paint is listed on each section it covers.
+            leaf.update(_paint(section.text, ("custom_paint_exterior", "custom_paint_interior")))
             # A Heritage arch over a Classic awning: the odd one out names its style.
             found = STYLE_CODE.search(section.text)
             if found and found.group(1) in STYLE_OPS and STYLE_OPS[found.group(1)][0] != series:
@@ -624,7 +631,7 @@ def _window_line(item: Item, sections: list[Item], warnings: list[str]) -> dict[
     elif mulled and not sections and "tempered" in text.lower():
         warnings.append(f"Item {item.number}: the order mentions tempered glass; choose the sections by hand")
     all_text = "\n".join([text, *(s.text for s in sections)])
-    _unpriced(all_text, warnings, item.number, paint_priced=True)
+    _unpriced(all_text, warnings, item.number)
     colour_ext, colour_int = _colours(text)
     spec = {
         "type": "unit",
@@ -638,8 +645,10 @@ def _window_line(item: Item, sections: list[Item], warnings: list[str]) -> dict[
         "accessories": _accessories(text, patio=False, warnings=warnings, tag=item.number),
         "layout": tree,
     }
-    if PAINT_EXTERIOR.search(all_text):
-        spec["custom_paint_exterior"] = True
+    # The unit's own paint covers every section; brickmould paint is the unit's.
+    spec.update(_paint(text))
+    if _paint(all_text, ("custom_paint_brickmould",)):
+        spec["custom_paint_brickmould"] = True
     try:
         layout.resolve(tree, width, height)
     except layout.CatalogError as exc:
@@ -683,7 +692,7 @@ def _lite_line(item: Item, warnings: list[str]) -> dict[str, Any]:
     _unpriced(text, warnings, item.number)
     spec = {"type": "patio_lite", "kind": kind, "width": _number(size.group(1)), "height": _number(size.group(2)),
             "qty": item.qty, "colour_ext": colour_ext, "colour_int": colour_int, "glazing": glazing,
-            "accessories": _patio_accessories(text, warnings, item.number)}
+            "accessories": _patio_accessories(text, warnings, item.number), **_paint(text)}
     return {"location": item.room, "description": "", "spec": spec, "details": _details(item, notes=[])}
 
 
@@ -701,7 +710,7 @@ def _door_over_line(item: Item, sections: list[Item], warnings: list[str]) -> di
     # Trim wraps the whole frame, so it is listed on the unit, not the door.
     spec.update(width=_number(size.group(1)), height=_number(size.group(2)), qty=item.qty,
                 transom_height=_number(division.group(1).split(":")[0].strip()),
-                accessories=_patio_accessories(item.text, warnings, item.number))
+                accessories=_patio_accessories(item.text, warnings, item.number), **_paint(item.text))
     glass = _glazing(transom.text)
     if tempered := _tempered(transom.text, warnings, transom.number):
         glass["tempered"] = tempered
@@ -727,7 +736,7 @@ def _door_side_lines(item: Item, sections: list[Item], warnings: list[str]) -> l
     door["spec"].pop("nominal_ft", None)
     door["spec"].update(width=_number(door_size.group(1)), height=_number(door_size.group(2)), qty=item.qty,
                         mulled_frame={"width": _number(size.group(1)), "height": _number(size.group(2))},
-                        accessories=_patio_accessories(item.text, warnings, item.number))
+                        accessories=_patio_accessories(item.text, warnings, item.number), **_paint(item.text))
     door.update(location=item.room, details=_details(Item(item.number, item.qty, item.room,
                                                           [*item.lines, *doors[0].lines]), notes=[]))
     lite = _lite_line(lites[0], warnings)
@@ -783,6 +792,7 @@ def _patio_line(item: Item, warnings: list[str]) -> dict[str, Any]:
                       or any(a["kind"] in ("brickmould", "wood_jamb") for a in accessories)),
         "kick_lock": bool(re.search(r"kick lock", text, re.I)),
         "accessories": accessories,
+        **_paint(text),
     }
     if re.search(r"security bar", text, re.I):
         spec["security_bar"] = True

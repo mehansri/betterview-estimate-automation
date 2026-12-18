@@ -62,7 +62,35 @@ type Props = {
   tints?: string[];
   /** Offer frost or tint on one sash only (a single hung window or slider). */
   oneSashTint?: boolean;
+  /** Offer Window City's custom paint; `interior` is null where it is not made, with the reason. */
+  paint?: { exterior: string; interior: string | null; interiorUnavailable?: string; brickmould: string } | null;
 };
+
+/** Custom paint choices: what each one costs, as the product's note says. */
+function PaintChoices({ paint, value, set }: { paint: NonNullable<Props["paint"]>; value: FinishOptions; set: (patch: Partial<FinishOptions>) => void }) {
+  const choices = [
+    { key: "custom_paint_exterior" as const, title: "Exterior", detail: paint.exterior, disabled: "" },
+    { key: "custom_paint_interior" as const, title: "Interior", detail: paint.interior || "", disabled: paint.interior ? "" : paint.interiorUnavailable || "Not offered" },
+    { key: "custom_paint_brickmould" as const, title: "Brickmould", detail: paint.brickmould, disabled: value.brickmould ? "" : "Add the brickmould first" },
+  ];
+  return (
+    <div>
+      <SectionTitle>Custom paint</SectionTitle>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {choices.map((choice) => {
+          const off = Boolean(choice.disabled) && !value[choice.key];
+          return (
+            <OptionCard key={choice.key} active={Boolean(value[choice.key])} disabled={off} onClick={() => set({ [choice.key]: !value[choice.key] } as Partial<FinishOptions>)} className="p-3">
+              <p className="pr-6 text-sm font-semibold text-slate-900">{choice.title}</p>
+              <p className="text-[11px] text-slate-500">{choice.disabled || choice.detail}</p>
+            </OptionCard>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-[11px] text-slate-500">Any colour, painted by Window City over the frame colour picked above (usually white). Allow extra lead time.</p>
+    </div>
+  );
+}
 
 function Swatch({ colour, active, onClick, disabled, title }: { colour: string; active: boolean; onClick: () => void; disabled?: boolean; title?: string }) {
   const swatch = FRAME_SWATCHES[colour] || FRAME_SWATCHES.white;
@@ -75,7 +103,7 @@ function Swatch({ colour, active, onClick, disabled, title }: { colour: string; 
 }
 
 /** Glass & finish: the same colours, glass and trim fields, in the same order, for every product. */
-export default function FinishStep({ catalog, value, onChange, colours, glass, unavailableGlass = {}, gases, flags, interiorUnavailable, lead, brickmould, extraTrim, glassNote, jambProduct = "window", grilles = false, grilleNote, tempered, coatings = Object.keys(GLASS_COATINGS), tints = Object.keys(GLASS_TINTS), oneSashTint = false }: Props) {
+export default function FinishStep({ catalog, value, onChange, colours, glass, unavailableGlass = {}, gases, flags, interiorUnavailable, lead, brickmould, extraTrim, glassNote, jambProduct = "window", grilles = false, grilleNote, tempered, coatings = Object.keys(GLASS_COATINGS), tints = Object.keys(GLASS_TINTS), oneSashTint = false, paint = null }: Props) {
   const set = (patch: Partial<FinishOptions>) => onChange(withColourRules(value, patch));
   const current = activeGlass(glass, value);
   const depths = jambDepthOptions(catalog, jambProduct);
@@ -171,7 +199,7 @@ export default function FinishStep({ catalog, value, onChange, colours, glass, u
         <SectionTitle>Trim</SectionTitle>
         <div className="grid gap-2 sm:grid-cols-2">
           {brickmould ? (
-            <OptionCard active={value.brickmould} onClick={() => set({ brickmould: !value.brickmould })} className="p-3">
+            <OptionCard active={value.brickmould} onClick={() => set({ brickmould: !value.brickmould, ...(value.brickmould ? { custom_paint_brickmould: false } : {}) })} className="p-3">
               <p className="pr-6 text-sm font-semibold text-slate-900">{brickmould.title}</p>
               <p className="text-[11px] text-slate-500">{brickmould.detail}</p>
             </OptionCard>
@@ -238,6 +266,8 @@ export default function FinishStep({ catalog, value, onChange, colours, glass, u
         ) : null}
         {extraTrim ? <div className="mt-3">{extraTrim}</div> : null}
       </div>
+
+      {paint ? <PaintChoices paint={paint} value={value} set={set} /> : null}
     </div>
   );
 }

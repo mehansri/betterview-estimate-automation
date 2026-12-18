@@ -176,17 +176,32 @@
       "_handles_list": "List price per handle set. Classic-10 with no key lock is standard (its dummy set on a 4-panel door is free, 125401186); with a key lock Cantor bills 40 per set, the dummy set included (125401099: OXXO 2 x 40, OX 40). Roto Modern 13in with a key lock is a 380 hardware upcharge (125401025, read 2026-12-17); without a key lock it has not been read.",
       "_custom_over_96": "A 2-panel door wider than 96in gets a 'continue anyway?' prompt in Cantor, not a refusal; a 101in door (125401173) was built and billed at the over_8ft rates, except i89 at 192 a panel; the same door set to 96in bills i89 at 163 (read 2026-12-17). Up to priced_max_width_2_panel_in it is priced that way with a warning; wider is refused."
     },
-    "custom_paint_exterior": {
+    "custom_paint": {
       "step_sqft": 6.0,
       "min_steps": 2,
       "max_steps": 4,
-      "rate_per_step": {
-        "WC-100": 60.0,
-        "WC-175": 50.0,
-        "WC-200": 125.0
-      }
+      "groups": [
+        {"name": "casement / awning", "styles": ["WC-100", "WC-125", "WC-400", "WC-425", "HC-101", "HC-126", "HC-401", "HC-426"],
+         "exterior_per_step": 60.0, "interior_per_step": 90.0},
+        {"name": "fixed", "styles": ["WC-150", "WC-175", "WC-450", "WC-475", "HC-151", "HC-176", "HC-451", "HC-476"],
+         "exterior_per_step": 50.0, "interior_per_step": 50.0},
+        {"name": "single slider / single hung", "styles": ["WC-200", "WC-201", "WC-300", "WC-325"],
+         "exterior_per_step": 125.0, "interior_flat": 500.0},
+        {"name": "double slider / double hung", "styles": ["WC-250", "WC-251", "WC-350"],
+         "exterior_per_step": 150.0, "interior_flat": 600.0}
+      ],
+      "not_read_in_cantor": ["WC-300", "WC-325", "WC-350"],
+      "brickmould_per_unit": 100.0,
+      "patio_door_exterior": [
+        {"panels": 2, "up_to_ft": 5, "list": 600.0},
+        {"panels": 2, "up_to_ft": 6, "list": 640.0},
+        {"panels": 2, "up_to_ft": 8, "list": 700.0},
+        {"panels": 4, "up_to_ft": 10, "list": 1200.0},
+        {"panels": 4, "up_to_ft": 12, "list": 1280.0},
+        {"panels": 4, "up_to_ft": 16, "list": 1400.0}
+      ]
     },
-    "_custom_paint_exterior": "Cantor 'custom painted Exterior' (custcolex, any WCP colour): rate x steps, steps = frame sqft (W x H / 144, before rounding) / 6 rounded up, at least 2 and at most 4; normal discount. Read 2026-12-17 on unsaved TEST rows and orders 125401163 (WC-200 36x26 and 36x16: 250). Only the styles listed have been read; others are left for a hand entry.",
+    "_custom_paint": "Window City custom paint (any WCP colour), Cantor class 897, normal discount. Exterior (custcolex) and the per-step interior (custcolin) = rate x steps, steps = frame sqft (W x H / 144, before rounding) / 6 rounded up, at least 2 and at most 4 - the book's 0-12 / 12-18 / over-18 sqft bands (p.17). Read in Cantor 2026-12-17 on unsaved TEST rows: casement 60, awning 60 ext / 90 int, fixed 50, single slider and single hung 125, double slider and double hung 150 ext; interior flat 500 on single sliders/hungs and 600 on doubles at every size read. Fixed interior is the book's (100/150/200). Lift-outs (not_read_in_cantor) take the tilt model's rates. A mulled unit is painted section by section (the orders list a paint line per section). Painted brickmould or vinyl jamb (custcolbm): 100 a unit ('per box' in the book, 'per piece' in Cantor). patio_door_exterior: the book's door table (exterior only), at the door's factor; Cantor refused custcolex/custcolbm on WC-500 doors in Dec 2026, so door paint is a book price to confirm.",
     "large_unit": {
       "threshold_sqft": 35,
       "base_add_sqft": [
@@ -231,7 +246,15 @@
       ]
     },
     "cantor_prompt_size_in": {
-      "_note": "Cantor 2026-12-17 (unsaved TEST rows): past these sizes it asks 'exceeds maximum ... Continue anyway?' (or 'falls short of the minimum'). It is a prompt, not a refusal: Better View orders include Classic awnings to 67x24 and 38x65 and Heritage to 63x22 and 47x58, all with sash steel. Between the printed range and these sizes Cantor takes the awning without a restriction (44x44 and 54x48 Classic, triple and double + i89; 54x48 Heritage HC-126 triple, read the same day).",
+      "_note": "Cantor 2026-12-17 (unsaved TEST rows): past these sizes it asks 'exceeds maximum ... Continue anyway?' (or 'falls short of the minimum'). It is a prompt, not a refusal: Better View orders include Classic awnings to 67x24 and 38x65 and Heritage to 63x22 and 47x58, all with sash steel. Between the printed range and these sizes Cantor takes the awning without a restriction (44x44 and 54x48 Classic, triple and double + i89; 54x48 Heritage HC-126 triple, read the same day). WC-201 single hung: past 42in wide Cantor says 'exceeds maximum width (42)'; at 42x72 it takes it but says the width and sq ft are over the recommended size, NO WARRANTY (the book prints 40in). 'advice' replaces the awning wording.",
+      "WC-201": {
+        "max": [
+          42,
+          null
+        ],
+        "advice": "Window City gives no warranty on a single hung past its recommended size. Use two single hungs side by side or a slider instead",
+        "no_warranty_past_printed": true
+      },
       "WC-125": {
         "min": [
           16,

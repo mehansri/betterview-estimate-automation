@@ -380,7 +380,7 @@ _INTERIOR_ERROR = re.compile(r"(\w[\w ]*?) interior is not offered on ([\w-]+)")
 _RANGE_WARNING = re.compile(r"([\w-]+) ([\d.]+)x([\d.]+) outside printed (double|triple) range")
 _SIZE_ERROR = re.compile(r"no tier for ([\d.]+) sqft in ([\w-]+)")
 _CANTOR_PROMPT = re.compile(
-    r"([\w-]+) ([\d.]+)x([\d.]+): (?:over|under) Cantor's (maximum|minimum) of ([\d.]+)\" wide x ([\d.]+)\" tall")
+    r"([\w-]+) ([\d.]+)x([\d.]+): (?:over|under) Cantor's (maximum|minimum) of ([\d.]+)\" wide(?: x ([\d.]+)\" tall)?")
 
 
 def _style_label(code: str) -> str:
@@ -411,8 +411,9 @@ def friendly_reason(reason: str) -> str:
         return f"The {_style_label(code)} isn't made {width}\" × {height}\"{glass}"
     if match := _CANTOR_PROMPT.search(reason):
         code, width, height, limit, limit_w, limit_h = match.groups()
+        size = f"{limit_w}\" × {limit_h}\"" if limit_h else f"{limit_w}\" wide"
         return (f"The {_style_label(code)} isn't made {width}\" × {height}\" "
-                f"(Window City's {limit} is {limit_w}\" × {limit_h}\")")
+                f"(Window City's {limit} is {size})")
     if match := _SIZE_ERROR.search(reason):
         sqft, code = match.groups()
         return f"The {_style_label(code)} isn't made this large ({float(sqft):.1f} sq ft)"

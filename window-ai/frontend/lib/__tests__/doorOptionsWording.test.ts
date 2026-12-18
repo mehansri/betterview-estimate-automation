@@ -25,6 +25,17 @@ describe("custom doors, transoms and sidelites: wording", () => {
     );
   });
 
+  it("names custom paint after the grilles", () => {
+    const spec = {
+      type: "patio_sliding", nominal_ft: 6, operation: "OX", colour_ext: "white", glazing: LOE,
+      accessories: [{ kind: "brickmould", name: "Brickmould EP326 installed" }],
+      custom_paint_exterior: true, custom_paint_brickmould: true, kick_lock: true,
+    } as QuoteLineInput;
+    expect(describeWindowSpec(spec)).toBe(
+      "Sliding patio door - 6 ft - OX - Exterior colour: white - LoE 180 - argon gas - Brickmould EP326 installed - Custom painted exterior - Painted brickmould - Kick lock",
+    );
+  });
+
   it("gives a standard door's transom height", () => {
     const spec = { type: "patio_sliding", nominal_ft: 6, operation: "OX", transom_height: 12, colour_ext: "white", glazing: LOE } as QuoteLineInput;
     expect(describeWindowSpec(spec)).toBe("Sliding patio door - 6 ft - OX - Transom above, 12 in high - Exterior colour: white - LoE 180 - argon gas");

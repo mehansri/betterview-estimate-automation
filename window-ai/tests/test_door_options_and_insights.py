@@ -37,6 +37,14 @@ def test_custom_door_with_every_option_reads_in_full() -> None:
         "Blinds between the glass - Argon gas - Prairie grilles - Security bar - Classic-14 handle")
 
 
+def test_custom_paint_is_named_after_the_grilles() -> None:
+    spec = _sliding(nominal_ft=6, accessories=[{"kind": "brickmould", "name": "Brickmould EP326 installed"}],
+                    custom_paint_exterior=True, custom_paint_brickmould=True, kick_lock=True)
+    assert window_description({"spec": spec}) == (
+        "Sliding patio door - 6 ft - OX - Exterior colour: white - LoE 180 - Argon gas - Brickmould EP326 installed - "
+        "Custom painted exterior - Painted brickmould - Kick lock")
+
+
 def test_standard_door_with_a_transom_reads_its_height() -> None:
     spec = _sliding(nominal_ft=6, transom_height=12)
     assert window_description({"spec": spec}) == \

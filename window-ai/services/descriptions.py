@@ -31,6 +31,7 @@ _SPEC_PART = re.compile(
     r"^(exterior|interior) colour: |^loe \d|^i89$|\bpane( laminated)?$|^tri-pane|\bgas$|^sections: |^frost / tint$"
     r"|^(frosted|tempered|grey tint|bronze tint|glue chip|sandblasted|delta|black painted)\b.*|^laminated glass$"
     r"|^blinds between the glass$|^transom above\b|^security bar$|^[\w-]+ handle$|^prairie grilles\b"
+    r"|^custom painted (exterior|interior)$"
     r"|\bwood jamb\b|\bbrickmould\b|\bgrilles \d|^[\d ./]+ x [\d ./]+( in)?$"
     r"|^(fixed|casement|awning|single|double|end)\b.* [|/] ", re.IGNORECASE)
 
@@ -102,6 +103,7 @@ def _window_options(spec: dict[str, Any]) -> list[str]:
     grille = unit_grille_text(spec)
     if grille:
         options.append(grille)
+    options.extend(label for key, label in PAINT_LABELS if spec.get(key))
     if spec.get("kick_lock"):
         options.append("Kick lock")
     if spec.get("security_bar"):
@@ -113,6 +115,10 @@ def _window_options(spec: dict[str, Any]) -> list[str]:
 
 
 PATIO_TYPES = ("patio_sliding", "patio_swing", "patio_lite")
+# Window City's custom paint -- mirrors PAINT_LABELS in the frontend.
+PAINT_LABELS = (("custom_paint_exterior", "Custom painted exterior"),
+                ("custom_paint_interior", "Custom painted interior"),
+                ("custom_paint_brickmould", "Painted brickmould"))
 
 
 def _glass_label(glazing: dict[str, Any], key: str, label: str) -> str:

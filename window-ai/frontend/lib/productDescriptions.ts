@@ -122,6 +122,7 @@ function windowOptions(spec: Record<string, unknown>) {
   }
   const grille = unitGrilleText(spec);
   if (grille) options.push(grille);
+  for (const [key, label] of PAINT_LABELS) if (spec[key]) options.push(label);
   if (spec.kick_lock) options.push("Kick lock");
   if (spec.security_bar) options.push("Security bar");
   const handle = text(spec.handle);
@@ -130,6 +131,12 @@ function windowOptions(spec: Record<string, unknown>) {
 }
 
 const PATIO_TYPES = ["patio_sliding", "patio_swing", "patio_lite"];
+/** Window City's custom paint -- mirrors services/descriptions.py PAINT_LABELS. */
+const PAINT_LABELS = [
+  ["custom_paint_exterior", "Custom painted exterior"],
+  ["custom_paint_interior", "Custom painted interior"],
+  ["custom_paint_brickmould", "Painted brickmould"],
+] as const;
 
 /** Names the coating or tint ordered when the glazing records it -- mirrors services/descriptions.py _glass_label. */
 function glassLabel(glazing: Record<string, unknown>, key: string, label: string): string {

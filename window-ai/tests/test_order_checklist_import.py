@@ -386,8 +386,20 @@ def test_vinyl_jamb_and_custom_exterior_paint_are_imported_and_priced() -> None:
     assert any(label.startswith("Custom painted exterior") for label in labels)
 
 
+def test_interior_and_brickmould_paint_are_imported_and_priced() -> None:
+    extra = ("-custom painted Interior custcolin\ninside: WCP07 - Dark Bronze sqft: 6.50\n"
+             "-custom painted Brickmould custcolbm\noutside: WCP07 - Dark Bronze\n")
+    spec, warnings = _painted(extra=extra)
+    assert warnings == []
+    assert spec["custom_paint_interior"] is True and spec["custom_paint_brickmould"] is True
+    labels = {c["label"]: c["list"] for c in price_quote({"lines": [spec]})["lines"][0]["components"]}
+    assert labels["Custom painted interior"] == 500
+    # the vinyl jamb is what gets painted
+    assert labels["Custom painted brickmould"] == 100
+
+
 def test_other_custom_paint_and_odd_vinyl_jambs_still_ask_for_a_hand_entry() -> None:
-    spec, warnings = _painted(depth="5.25", extra="-custom painted Brickmould custcolbm\n")
+    spec, warnings = _painted(depth="5.25", extra="-custom painted SDL interior custcolsdi\n")
     assert spec["accessories"] == []
     assert any('5 1/4" vinyl jamb has no stock price' in w for w in warnings)
     assert any("the order has custom paint; not priced here" in w for w in warnings)
