@@ -232,6 +232,11 @@ export default function WindowConfigurator({ catalog, value, onChange, colours, 
             </div>
           )}
           brickmould={{ title: "Brickmould", detail: `${brickmouldFor(catalog, value.unit_series) || "Exterior brickmould"}${leafCount(value.layout) > 1 ? " — wraps the whole unit" : ""}` }}
+          paint={{
+            exterior: `${leafCount(value.layout) > 1 ? "Each section, priced" : "Priced"} by frame size`,
+            interior: "Casements, awnings and fixed by size; sliders and hungs one flat price",
+            brickmould: "One charge for the whole brickmould",
+          }}
           grilles
           grilleNote={fittedGrilles ? (
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">

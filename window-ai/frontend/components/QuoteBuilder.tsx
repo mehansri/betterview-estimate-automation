@@ -119,6 +119,9 @@ type Draft = {
   grille_colour: string;
   grille_across: number;
   grille_down: number;
+  custom_paint_exterior: boolean;
+  custom_paint_interior: boolean;
+  custom_paint_brickmould: boolean;
   sliding_ft: number;
   sliding_custom: boolean;
   operation: string;
@@ -202,6 +205,9 @@ function emptyDraft(style = "WC-100", type: QuoteLineType = "unit"): Draft {
     grille_colour: "white",
     grille_across: 2,
     grille_down: 2,
+    custom_paint_exterior: false,
+    custom_paint_interior: false,
+    custom_paint_brickmould: false,
     sliding_ft: 6,
     sliding_custom: false,
     operation: "XO",
@@ -383,6 +389,9 @@ function draftFromSpec(spec: QuoteLineInput, catalog: QuoteCatalog): Draft {
     brickmould: accessories.some((item) => String(item.kind || "") === "brickmould"),
     ...jamb,
     ...grilleFields(raw.grilles ?? source.grilles),
+    custom_paint_exterior: Boolean(raw.custom_paint_exterior),
+    custom_paint_interior: Boolean(raw.custom_paint_interior),
+    custom_paint_brickmould: Boolean(raw.custom_paint_brickmould),
     sliding_ft: finiteNumber(raw.nominal_ft, defaultDraft.sliding_ft),
     sliding_custom: type === "patio_sliding" && raw.nominal_ft == null && finiteNumber(raw.width, 0) > 0,
     operation: String(raw.operation || (finiteNumber(raw.nominal_ft, 6) >= 10 ? "OXXO" : "XO")),
@@ -447,6 +456,18 @@ function glazingOf(draft: Draft) {
 
 function colourOf(draft: Draft) {
   return { colour_ext: draft.colour_ext, ...(draft.colour_int && draft.colour_int !== "white" ? { colour_int: draft.colour_int } : {}) };
+}
+
+/**
+ * Window City's custom paint, left out where nothing was picked. Patio doors
+ * are painted outside only; brickmould paint needs a brickmould.
+ */
+function paintOf(draft: Draft, interior = true): Record<string, boolean> {
+  return {
+    ...(draft.custom_paint_exterior ? { custom_paint_exterior: true } : {}),
+    ...(interior && draft.custom_paint_interior ? { custom_paint_interior: true } : {}),
+    ...(draft.brickmould && draft.custom_paint_brickmould ? { custom_paint_brickmould: true } : {}),
+  };
 }
 
 /** The draft's grilles as the engine's `grilles` field, or nothing (windows, units and bays). */
@@ -545,12 +566,13 @@ function toQuoteLine(draft: Draft, catalog: QuoteCatalog | null): QuoteLineInput
       accessories: draftAccessories(draft, catalog),
       layout: draft.layout,
       ...(draft.preset ? { preset: draft.preset } : {}),
+      ...paintOf(draft),
     };
   }
 
   if (draft.type === "window") {
     const line = windowLine(draft, draft.qty);
-    return { ...line, accessories: draftAccessories(draft, catalog) };
+    return { ...line, accessories: draftAccessories(draft, catalog), ...paintOf(draft) };
   }
 
   if (draft.type === "combination") {
@@ -562,6 +584,7 @@ function toQuoteLine(draft: Draft, catalog: QuoteCatalog | null): QuoteLineInput
       layout: { cols: 2, rows: 1 },
       lites: [windowLine(draft), windowLine(draft)],
       accessories: draftAccessories(draft, catalog),
+      ...paintOf(draft),
     };
   }
 
@@ -580,6 +603,7 @@ function toQuoteLine(draft: Draft, catalog: QuoteCatalog | null): QuoteLineInput
       kick_lock: draft.kick_lock,
       ...doorExtras(draft),
       accessories: doorAccessories(draft, catalog),
+      ...paintOf(draft, false),
     };
   }
 

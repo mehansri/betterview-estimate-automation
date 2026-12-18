@@ -581,13 +581,17 @@ def test_a_plain_heritage_casement_in_double_is_not_energy_star() -> None:
     assert "source" not in rating
 
 
-# Custom exterior paint (Cantor custcolex), read 2026-12-17 on unsaved TEST rows
-# and order 125401163: a per-style rate x frame sqft / 6 rounded up, 2 to 4 times.
+# Custom paint (Cantor class 897), read 2026-12-17 on unsaved TEST rows and
+# order 125401163: exterior is a per-style rate x frame sqft / 6 rounded up,
+# 2 to 4 times; interior the same on casements, awnings and fixed windows, and
+# one flat price on sliders and hungs.
 @pytest.mark.parametrize(("style", "width", "height", "paint"), [
     ("WC-200", 36, 26, 250), ("WC-200", 36, 16, 250), ("WC-200", 48, 36, 250), ("WC-200", 48, 40, 375),
     ("WC-200", 48, 48, 375), ("WC-200", 60, 48, 500), ("WC-200", 72, 48, 500),
     ("WC-175", 36, 26, 100), ("WC-175", 48, 48, 150), ("WC-175", 60, 60, 200), ("WC-175", 72, 72, 200),
-    ("WC-100", 36, 60, 180),
+    ("WC-100", 36, 60, 180), ("WC-125", 48, 48, 180),
+    ("WC-250", 60, 40, 450), ("WC-250", 48, 36, 300), ("WC-251", 36, 60, 450),
+    ("WC-201", 36, 60, 375), ("WC-201", 36, 40, 250), ("WC-201", 42, 72, 500),
 ])
 def test_custom_exterior_paint_matches_cantor(style, width, height, paint) -> None:
     spec = {"type": "window", "style": style, "width": width, "height": height, "glazing": LOE,
@@ -598,12 +602,82 @@ def test_custom_exterior_paint_matches_cantor(style, width, height, paint) -> No
     assert charged[0]["dealer"] == pytest.approx(paint * 0.77)
 
 
-def test_custom_exterior_paint_on_an_unread_style_is_left_for_a_hand_entry() -> None:
-    spec = {"type": "window", "style": "WC-250", "width": 44, "height": 40, "glazing": LOE,
+@pytest.mark.parametrize(("style", "width", "height", "paint"), [
+    ("WC-125", 48, 48, 270), ("WC-201", 36, 40, 500), ("WC-201", 36, 60, 500), ("WC-201", 42, 72, 500),
+    ("WC-250", 48, 36, 600), ("WC-251", 36, 60, 600),
+    ("WC-100", 30, 40, 180), ("WC-175", 72, 72, 200),  # the book's casement and fixed rows
+])
+def test_custom_interior_paint_matches_cantor(style, width, height, paint) -> None:
+    spec = {"type": "window", "style": style, "width": width, "height": height, "glazing": LOE,
+            "custom_paint_interior": True}
+    line = price_quote({"lines": [spec]})["lines"][0]
+    assert [c["list"] for c in line["components"] if c["label"].startswith("Custom painted interior")] == [paint]
+
+
+@pytest.mark.parametrize(("style", "width", "height", "net"), [
+    # Whole Cantor price reports, TEST rows painted inside and out (LoE, argon).
+    ("WC-250", 48, 36, 933.24),   # base 276, LoE 24, gas 12, paint 300 + 600
+    ("WC-201", 42, 72, 1177.16),  # base 465.78, LoE 42, gas 21, paint 500 + 500
+    ("WC-251", 36, 60, 1115.73),  # base 354, LoE 30, gas 15, paint 450 + 600
+])
+def test_painted_sliders_and_hungs_match_the_whole_cantor_report(style, width, height, net) -> None:
+    spec = {"type": "window", "style": style, "width": width, "height": height, "glazing": LOE,
+            "custom_paint_exterior": True, "custom_paint_interior": True}
+    assert _dealer(spec) == pytest.approx(net, abs=0.01)
+
+
+def test_painted_brickmould_is_one_charge_and_needs_a_brickmould() -> None:
+    bm = {"kind": "brickmould", "name": '1" brickmould (classic)'}
+    painted = {"type": "window", "style": "WC-125", "width": 48, "height": 48, "glazing": LOE,
+               "accessories": [bm], "custom_paint_brickmould": True}
+    quote = price_quote({"lines": [painted]})
+    assert [c["list"] for c in quote["lines"][0]["components"] if c["label"] == "Custom painted brickmould"] == [100]
+    bare = price_quote({"lines": [{**painted, "accessories": []}]})
+    assert not any(c["label"] == "Custom painted brickmould" for c in bare["lines"][0]["components"])
+    assert any("no brickmould or vinyl jamb to paint" in w for w in bare["warnings"])
+
+
+def test_paint_on_a_mulled_unit_is_priced_section_by_section() -> None:
+    bm = {"kind": "brickmould", "name": '1" brickmould (classic)'}
+    unit = {"type": "unit", "series": "classic", "width": 72, "height": 60, "glazing": LOE, "accessories": [bm],
+            "layout": {"split": "cols", "sizes": [24, "*"], "children": [{"op": "casement", "hinge": "left"},
+                                                                         {"op": "fixed"}]},
+            "custom_paint_exterior": True, "custom_paint_brickmould": True}
+    quote = price_quote({"lines": [unit]})
+    labels = {c["label"]: c["list"] for c in quote["lines"][0]["components"]}
+    # 24x60 casement (10 sqft: 2 x 60) and 48x60 fixed (20 sqft: 4 x 50); the brickmould once.
+    assert sorted(v for k, v in labels.items() if "Custom painted exterior" in k) == [120, 200]
+    assert [v for k, v in labels.items() if k == "Custom painted brickmould"] == [100]
+    assert any("priced section by section" in w for w in quote["warnings"])
+    one = {**unit, "layout": {"split": "cols", "sizes": [24, "*"],
+                              "children": [{"op": "casement", "hinge": "left", "custom_paint_exterior": True},
+                                           {"op": "fixed"}]}}
+    one.pop("custom_paint_exterior")
+    labels = [c["label"] for c in price_quote({"lines": [one]})["lines"][0]["components"]]
+    assert sum("Custom painted exterior" in label for label in labels) == 1
+
+
+def test_paint_on_a_lift_out_is_flagged() -> None:
+    spec = {"type": "window", "style": "WC-300", "width": 48, "height": 36, "glazing": LOE,
             "custom_paint_exterior": True}
     quote = price_quote({"lines": [spec]})
-    assert not any("Custom painted" in c["label"] for c in quote["lines"][0]["components"])
-    assert any("custom exterior paint has no confirmed price" in w for w in quote["warnings"])
+    assert [c["list"] for c in quote["lines"][0]["components"] if "Custom painted" in c["label"]] == [250]
+    assert any("lift-out has not been checked" in w for w in quote["warnings"])
+
+
+@pytest.mark.parametrize(("door", "paint"), [
+    ({"nominal_ft": 5}, 600), ({"nominal_ft": 6}, 640), ({"nominal_ft": 8}, 700),
+    ({"width": 70, "height": 80}, 640), ({"nominal_ft": 12, "operation": "OXXO"}, 1280),
+])
+def test_patio_door_paint_is_the_book_table_with_a_warning(door, paint) -> None:
+    spec = {"type": "patio_sliding", "operation": "XO", "glazing": LOE, "assembled": False, **door,
+            "custom_paint_exterior": True, "custom_paint_interior": True}
+    quote = price_quote({"lines": [spec]})
+    charged = [c for c in quote["lines"][0]["components"] if c["label"].startswith("Custom painted exterior")]
+    assert [c["list"] for c in charged] == [paint]
+    assert charged[0]["dealer"] == pytest.approx(paint * 0.81)
+    assert any("confirm the price with Window City" in w for w in quote["warnings"])
+    assert any("outside only; interior paint left off" in w for w in quote["warnings"])
 
 
 JAMB_55 = {"kind": "wood_jamb", "name": '5 1/2"', "depth_in": 5.5, "finish": "primed"}

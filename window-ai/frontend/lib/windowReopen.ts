@@ -278,7 +278,7 @@ function optionLook(tier: EstimateTier, house: Look, windows: WalkWindow[]): Loo
 const SPEC_PART = new RegExp([
   "^(exterior|interior) colour: |^loe \\d|^i89$|\\bpane( laminated)?$|^tri-pane|\\bgas$|^sections: |^frost / tint$",
   "^(frosted|tempered|grey tint|bronze tint|glue chip|sandblasted|delta|black painted)\\b.*|^laminated glass$",
-  "^blinds between the glass$|^transom above\\b|^security bar$|^[\\w-]+ handle$|^prairie grilles\\b",
+  "^blinds between the glass$|^transom above\\b|^security bar$|^[\\w-]+ handle$|^prairie grilles\\b|^custom painted (exterior|interior)$",
   "\\bwood jamb\\b|\\bbrickmould\\b|\\bgrilles \\d|^[\\d ./]+ x [\\d ./]+( in)?$",
   "^(fixed|casement|awning|single|double|end)\\b.* [|/] ",
 ].join("|"), "i");

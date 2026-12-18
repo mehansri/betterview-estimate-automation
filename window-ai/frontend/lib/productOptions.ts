@@ -54,6 +54,10 @@ export type FinishOptions = {
   /** Grid per section: lites across x lites down (Window City's "2 by 2 grid"). */
   grille_across?: number;
   grille_down?: number;
+  /** Window City's custom paint (Cantor custcolex / custcolin / custcolbm), over a standard frame colour. */
+  custom_paint_exterior?: boolean;
+  custom_paint_interior?: boolean;
+  custom_paint_brickmould?: boolean;
 };
 
 /**

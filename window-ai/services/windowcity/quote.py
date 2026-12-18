@@ -22,7 +22,9 @@ Spec shape (JSON):
      "accessories": [{"kind": "brickmould", "name": "1\" brickmould (classic)"},
                       {"kind": "pvc_jamb", "name": "3 3/8\""}],
      "shape": {"family": "architectural", "name": "half round"},
-     "custom_paint_exterior": false,             # Window City custom paint (WCP colours)
+     "custom_paint_exterior": false,             # Window City custom paint (WCP colours):
+     "custom_paint_interior": false,             #   outside, inside, and the brickmould or
+     "custom_paint_brickmould": false,           #   vinyl jamb (units, combinations, doors too)
      "mull": {"cols": 2, "rows": 1}},            # this line is one lite of a
                                                   # combination? no — see below
     {"type": "combination", "layout": {"cols": 2, "rows": 1},
@@ -406,8 +408,9 @@ def price_window(line: dict, cfg: dict, warnings: list[str],
                                sh["charges"]["vinyl_frame"]))
         comps += _shaped_trim(line)
 
-    if line.get("custom_paint_exterior"):
-        comps += _custom_paint_exterior(s, w, h, cfg, warnings)
+    comps += _custom_paint(s, w, h, line, cfg, warnings)
+    if not in_combination:
+        comps += _painted_brickmould(line, f"{s['code']} {w:g}x{h:g}", cfg, warnings)
 
     if end_vent:
         _check_end_vent_limits(s, w, h, warnings)
@@ -416,19 +419,55 @@ def price_window(line: dict, cfg: dict, warnings: list[str],
     return comps
 
 
-def _custom_paint_exterior(s: dict, w: float, h: float, cfg: dict,
-                           warnings: list[str]) -> list[Component]:
-    """Window City's custom exterior paint (any WCP colour): a per-style rate
-    times frame sqft / 6 rounded up, from 2 to 4 times (Cantor 2026-12-17)."""
-    pc = cfg["engine"]["custom_paint_exterior"]
-    rate = pc["rate_per_step"].get(s["code"])
-    if rate is None:
-        warnings.append(f"{s['code']} {w:g}x{h:g}: custom exterior paint has no confirmed price on "
-                        "this style; add it by hand")
+PAINT_FLAGS = ("custom_paint_exterior", "custom_paint_interior", "custom_paint_brickmould")
+
+
+def _custom_paint(s: dict, w: float, h: float, line: dict, cfg: dict,
+                  warnings: list[str]) -> list[Component]:
+    """Window City's custom paint (any WCP colour) on a window's frame.
+
+    Exterior, and the casement / fixed interior: a rate for the kind of window
+    times frame sqft / 6 rounded up, from 2 to 4 times. Slider and hung
+    interiors are one flat price (Cantor 2026-12-17, see config custom_paint).
+    """
+    ext, inside = bool(line.get("custom_paint_exterior")), bool(line.get("custom_paint_interior"))
+    if not (ext or inside):
+        return []
+    pc = cfg["engine"]["custom_paint"]
+    tag = f"{s['code']} {w:g}x{h:g}"
+    group = next((g for g in pc["groups"] if s["code"] in g["styles"]), None)
+    if group is None:
+        warnings.append(f"{tag}: custom paint has no price on this style; add it by hand")
         return []
     sqft = w * h / 144.0
     steps = min(max(math.ceil(sqft / pc["step_sqft"] - 1e-9), pc["min_steps"]), pc["max_steps"])
-    return [Component(f"Custom painted exterior ({sqft:.2f} sqft: {steps} x {rate:g})", rate * steps)]
+    comps = []
+    if ext:
+        rate = group["exterior_per_step"]
+        comps.append(Component(f"Custom painted exterior ({sqft:.2f} sqft: {steps} x {rate:g})", rate * steps))
+    if inside:
+        if group.get("interior_flat") is not None:
+            comps.append(Component("Custom painted interior", group["interior_flat"]))
+        else:
+            rate = group["interior_per_step"]
+            comps.append(Component(f"Custom painted interior ({sqft:.2f} sqft: {steps} x {rate:g})",
+                                   rate * steps))
+    if s["code"] in pc.get("not_read_in_cantor", []):
+        warnings.append(Advisory(f"{tag}: custom paint is priced at the tilt model's rates; Window City's "
+                                 "price on a lift-out has not been checked"))
+    return comps
+
+
+def _painted_brickmould(line: dict, tag: str, cfg: dict, warnings: list[str],
+                        factor: float | None = None) -> list[Component]:
+    """Painted brickmould or vinyl jamb: one charge a unit (book p.17 'per box')."""
+    if not line.get("custom_paint_brickmould"):
+        return []
+    if not any(a.get("kind") in ("brickmould", "pvc_jamb") for a in line.get("accessories") or []):
+        warnings.append(f"{tag}: painted brickmould, but there is no brickmould or vinyl jamb to paint; left off")
+        return []
+    return [Component("Custom painted brickmould", cfg["engine"]["custom_paint"]["brickmould_per_unit"],
+                      factor=factor)]
 
 
 END_VENT_MIN_SQFT = 18.0
@@ -763,8 +802,9 @@ def price_combination(line: dict, cfg: dict, warnings: list[str]) -> list[Compon
                   + [layout.Line("h", y, 0, total_w) for y in ys[1:rows_n]])
     rects = [(xs[i % cols], ys[i // cols], widths[i], heights[i]) for i in range(len(line["lites"]))]
     steel, cross = _steel_joints(grid_lines, rects, total_w, total_h, cfg, line.get("steel"), warnings)
+    painted = {k: True for k in PAINT_FLAGS[:2] if line.get(k)}
     for i, lite in enumerate(line["lites"], 1):
-        merged = _merged(line.get("defaults", {}), lite)
+        merged = {**painted, **_merged(line.get("defaults", {}), lite)}
         # Older saved combinations kept the brickmould on each lite
         bm = max(assembly_bm, _brickmould_width(merged.get("accessories") or []))
         sub = price_window(merged, cfg, warnings, in_combination=True,
@@ -777,6 +817,7 @@ def price_combination(line: dict, cfg: dict, warnings: list[str]) -> list[Compon
     comps += _mullion_components(steel, cross, heritage, cfg, warnings)
     first_colour = line["lites"][0].get("colour_ext") if line["lites"] else ""
     comps += _assembly_accessories(line, first_colour, total_w, total_h, cfg)
+    comps += _painted_brickmould(line, f"Combination {total_w:g}x{total_h:g}", cfg, warnings)
     comps.insert(0, Component(
         f"Combination {cols}x{rows_n} overall {total_w:g}x{total_h:g} "
         "(0-degree couplers included)", 0.0))
@@ -835,6 +876,8 @@ def _unit_sections(line: dict) -> tuple[layout.Resolved, list[dict]]:
             "adders": adders,
             **({"end_vent": True} if node.get("end_vent") else {}),
             **({"vent_latches": True} if node.get("vent_latches") else {}),
+            # Paint on one section only (the orders list it per section).
+            **{k: True for k in PAINT_FLAGS[:2] if node.get(k)},
             **({"grilles": node.get("grilles") or line.get("grilles")}
                if node.get("grilles") or line.get("grilles") else {}),
             **({"shape": node["shape"]} if node.get("shape") else {}),
@@ -850,12 +893,16 @@ def price_unit(line: dict, cfg: dict, warnings: list[str]) -> list[Component]:
         single = {**section_lines[0],
                   "accessories": line.get("accessories") or [],
                   **({"shape": line["shape"]} if line.get("shape") else {}),
-                  **({"custom_paint_exterior": True} if line.get("custom_paint_exterior") else {})}
+                  **{k: True for k in PAINT_FLAGS if line.get(k)}}
         return price_window(single, cfg, warnings)
 
-    if line.get("custom_paint_exterior"):
-        warnings.append(f"Unit {resolved.width:g}x{resolved.height:g}: custom exterior paint on a mulled "
-                        "unit has no confirmed price; add it by hand")
+    painted = {k: True for k in PAINT_FLAGS[:2] if line.get(k)}
+    section_lines = [{**sec, **painted} for sec in section_lines]
+    if any(sec.get(k) for sec in section_lines for k in PAINT_FLAGS[:2]):
+        # The orders list a paint line on each section, sized to the section.
+        warnings.append(Advisory(
+            f"Unit {resolved.width:g}x{resolved.height:g}: custom paint on a mulled unit is priced section "
+            "by section, as Window City lists it; not yet checked against a priced order"))
     comps: list[Component] = []
     assembly_bm = _brickmould_width(line.get("accessories") or [])
     total = (resolved.width, resolved.height)
@@ -874,6 +921,7 @@ def price_unit(line: dict, cfg: dict, warnings: list[str]) -> list[Component]:
     comps += _mullion_components(steel, cross, heritage, cfg, warnings)
     comps += _assembly_accessories(line, "", resolved.width, resolved.height, cfg)
     comps += _shaped_trim(line)
+    comps += _painted_brickmould(line, f"Unit {resolved.width:g}x{resolved.height:g}", cfg, warnings)
     comps.insert(0, Component(
         f"Unit {resolved.width:g}x{resolved.height:g}, {len(section_lines)} sections: "
         f"{layout.summary(line.get('layout'), resolved.width, resolved.height)} "
@@ -1269,6 +1317,7 @@ def price_patio_sliding(line: dict, cfg: dict, warnings: list[str]) -> list[Comp
         lf = billed_inches(width, cfg) / 12.0
         comps.append(Component(f"Steel mullion between door and transom {lf:.2f} lf",
                                lf * pcfg["transom_mullion_lf"]))
+    comps += _patio_paint(line, r, door, cfg, warnings, name)
     mulled = line.get("mulled_frame")
     if mulled:
         # Mulled beside a WC-550 sidelite (priced as its own line): a steel
@@ -1283,6 +1332,32 @@ def price_patio_sliding(line: dict, cfg: dict, warnings: list[str]) -> list[Comp
                                     all_round=True)
     else:
         comps += _patio_accessories(line, width, height, bool(colour), cfg, all_round=bool(size["transom"]))
+    return comps
+
+
+def _patio_paint(line: dict, r: dict, door: float, cfg: dict, warnings: list[str],
+                 name: str) -> list[Component]:
+    """Custom paint on a sliding door: the price book's exterior table (p.17)."""
+    if not any(line.get(k) for k in PAINT_FLAGS):
+        return []
+    pc = cfg["engine"]["custom_paint"]
+    comps: list[Component] = []
+    if line.get("custom_paint_interior"):
+        warnings.append(f"{name}: Window City paints patio doors on the outside only; interior paint left off")
+    if line.get("custom_paint_exterior"):
+        panels, nominal = int(r["panels"]), int(r["nominal_size_ft"])
+        row = next((p for p in pc["patio_door_exterior"]
+                    if p["panels"] == panels and nominal <= p["up_to_ft"]), None)
+        if row is None:
+            warnings.append(f"{name}: no painted-door price for a {panels}-panel {nominal}' door; add it by hand")
+        else:
+            comps.append(Component(f"Custom painted exterior ({row['up_to_ft']}' {panels}-panel door, "
+                                   "includes the screen frame)", row["list"], factor=door))
+    comps += _painted_brickmould(line, name, cfg, warnings)
+    if comps:
+        warnings.append(Advisory(
+            f"{name}: custom paint on a patio door is the price book's (p.17); Cantor would not take the "
+            "window paint codes on a door, so confirm the price with Window City"))
     return comps
 
 
@@ -1515,6 +1590,9 @@ def price_quote(spec: dict, cfg: dict | None = None) -> dict:
         if kind not in PRICERS:
             raise CatalogError(f"line {i}: unknown type {kind!r}")
         comps = PRICERS[kind](line, cfg, warnings)
+        if kind in ("bay_bow", "patio_lite", "patio_swing") and any(line.get(k) for k in PAINT_FLAGS):
+            warnings.append(f"line {i}: custom paint on a {kind.replace('_', ' ')} has no price here; "
+                            "add it by hand")
         qty = int(line.get("qty", 1))
         list_each = round(sum(c.amount for c in comps), 2)
         dealer_each = round(sum(c.dealer(cfg) for c in comps), 2)

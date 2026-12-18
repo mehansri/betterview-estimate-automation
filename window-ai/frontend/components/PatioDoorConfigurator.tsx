@@ -351,6 +351,12 @@ export default function PatioDoorConfigurator({ catalog, value, onChange, colour
           interiorUnavailable={value.colour_ext !== "white" && value.colour_ext !== "black" ? `A black interior goes with a black exterior (black in / black out).` : null}
           brickmould={{ title: "Brickmould", detail: sliding ? "EP326, installed on the head and both jambs" : lite ? "EP326, installed all round" : "Installed on the head and both jambs" }}
           jambProduct="patio"
+          paint={sliding ? {
+            exterior: "Door and screen frame, priced by door width (price book; confirm with Window City)",
+            interior: null,
+            interiorUnavailable: "Window City paints patio doors on the outside only",
+            brickmould: "One charge for the brickmould",
+          } : null}
           extraTrim={sliding ? (
             <div className="space-y-3">
               <div className="grid gap-2 sm:grid-cols-2">
