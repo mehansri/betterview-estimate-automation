@@ -598,18 +598,19 @@ def test_size_reasons_name_no_maker() -> None:
                          "and has no warranty")
 
 
-def test_a_clear_laminated_pane_costs_more_than_a_laminated_i89_one() -> None:
-    """As Window City billed them: a clear laminated pane (L30: quote 53652, BVS0499) at the plain 7.70/sqft net,
-    a laminated i89 pane (L89: BVS0454) at 3.50/sqft net plus the i89 coating."""
+def test_a_laminated_i89_pane_is_one_charge_with_the_i89_included() -> None:
+    """As Cantor's price report names them (2026-12-18): clear laminated (L30) 10.00/sqft list, 3.50 net;
+    laminated i89 (L89) one line at 13.00 list, 4.50 net, with no separate i89 charge."""
     cfg = load_config()
 
-    def laminated(glazing):
+    def glass(glazing):
         comps = price_unit({**unit(36, 48, leaf("fixed"), glazing), "accessories": []}, cfg, [])
-        return [round(c.dealer(cfg), 2) for c in comps if c.label == "Laminated inside pane"]
+        return [(c.label, round(c.dealer(cfg), 2)) for c in comps if "aminated" in c.label or "i89" in c.label]
 
-    assert laminated({**DOUBLE, "laminated": True}) == [92.4]               # 12 sqft x 10.00 x 0.77
-    assert laminated({**DOUBLE, "laminated": True, "i89": True}) == [42.0]  # 12 sqft x 3.50
-    assert laminated(DOUBLE) == []
+    assert glass({**DOUBLE, "laminated": True}) == [("Laminated inside pane", 42.0)]                # 12 sqft x 3.50
+    assert glass({**DOUBLE, "laminated": True, "i89": True}) == [("Laminated i89 inside pane", 54.0)]  # x 4.50
+    assert glass({**DOUBLE, "i89": True}) == [("i89 inside pane", 21.0)]                          # 12 sqft x 1.75
+    assert glass(DOUBLE) == []
 
 
 WC175 = {"type": "unit", "series": "classic", "width": 96, "height": 70, "colour_ext": "white",

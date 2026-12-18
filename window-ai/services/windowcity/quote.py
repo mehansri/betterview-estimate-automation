@@ -206,12 +206,15 @@ def _glass_components(gl: dict, area: float, column, cfg: dict, warnings: list[s
         else:
             each = rates["loe366_sqft"] * area if coating == "loe366" else column("loe180")
             comps.append(Component(label if panes == 1 else f"{label} x{panes} panes", each * panes))
-    if gl.get("i89"):
+    if laminated and gl.get("i89"):
+        # Cantor's "Laminated I89 Glass" (L89) is one pane, the i89 included:
+        # 13.00/sqft list, 4.50 net (test order, 2026-12-18; config note).
+        comps.append(Component("Laminated i89 inside pane", rates["laminated_i89_sqft"] * area, "laminated_i89"))
+    elif laminated:
+        # "Laminated Clear Glass" (L30): 10.00/sqft list, 3.50 net.
+        comps.append(Component("Laminated inside pane", rates["laminated_sqft"] * area, "laminated"))
+    elif gl.get("i89"):
         comps.append(Component("i89 inside pane", rates["i89_sqft"] * area, "i89"))
-    if laminated:
-        # A laminated i89 pane (L89) nets 3.50/sqft; a clear one (L30) is billed at the plain rate (config note).
-        comps.append(Component("Laminated inside pane", rates["laminated_sqft"] * area,
-                               "laminated_i89" if gl.get("i89") else "laminated"))
     gas = gl.get("gas")
     if gas:
         key = GAS_KEYS.get(str(gas).lower())
@@ -782,7 +785,8 @@ def _mullion_components(steel: list, cross: bool, heritage: bool, cfg: dict,
 
 def _mulled_assembly(w: float, h: float, cfg: dict) -> list[Component]:
     """Cantor's 'mulled elements assembled' on a large mulled window unit: a
-    per-sqft charge at full list over a size (config engine.mulled_assembly)."""
+    per-sqft charge at full list over a size, rounded up to the next $5
+    (config engine.mulled_assembly)."""
     mcfg = cfg["engine"].get("mulled_assembly")
     if not mcfg:
         return []
@@ -790,8 +794,12 @@ def _mulled_assembly(w: float, h: float, cfg: dict) -> list[Component]:
     if area <= mcfg["over_sqft"] + 1e-9:
         return []
     rate = mcfg["rate_sqft_list"]
-    return [Component(f"Mulled elements assembled, large unit {area:.1f} sqft @ {rate:.2f} (full list)",
-                      rate * area, "undiscounted")]
+    step = mcfg.get("round_up_to") or 0.0
+    charge = rate * area
+    if step:
+        charge = math.ceil(charge / step - 1e-6) * step
+    return [Component(f"Mulled elements assembled, large unit {area:.1f} sqft @ {rate:.2f} (full list"
+                      + (f", rounded up to ${step:g})" if step else ")"), charge, "undiscounted")]
 
 
 def _assembly_accessories(line: dict, fallback_colour: str, w: float, h: float,
@@ -1125,7 +1133,10 @@ def patio_size(line: dict, cfg: dict) -> dict:
     rows.sort(key=lambda r: catalog.inches(r["frame_width"]))
     size = {"width": width, "height": height, "door_height": door_height, "transom": transom}
     for row in rows:
-        if (abs(catalog.inches(row["frame_width"]) - width) <= STANDARD_DOOR_TOLERANCE
+        # Any width past a standard frame is the next size up: Cantor bills
+        # 190 1/2 x 79 1/2 at the over-16' rate (2026-12-18), not as a 16' door.
+        over_by = width - catalog.inches(row["frame_width"])
+        if (-STANDARD_DOOR_TOLERANCE <= over_by <= layout.EPS
                 and abs(catalog.inches(row["frame_height"]) - door_height) <= STANDARD_DOOR_TOLERANCE):
             return {**size, "row": row, "band": None}
     custom = cfg["engine"]["patio"]["custom"]
@@ -1141,7 +1152,15 @@ def patio_size(line: dict, cfg: dict) -> dict:
         raise CatalogError(f"sliding door {door_height:g}\" tall: Window City's maximum is "
                            f"{custom['max_height_in']:g}\"")
     row = next((r for r in rows if width <= catalog.inches(r["frame_width"]) + layout.EPS), rows[-1])
-    over = panels == 2 and width > catalog.inches(row["frame_width"]) + layout.EPS
+    past_largest = width > catalog.inches(row["frame_width"]) + layout.EPS
+    over = panels == 2 and past_largest
+    over_16 = panels == 4 and past_largest
+    if over_16:
+        # Past the standard 16' (190 3/8") a 4-panel door has its own base and
+        # LoE (Cantor, 2026-12-18); the i89 and the rest keep the 16' rates.
+        loe = custom["over_16ft"]["loe180_per_panel"] * panels
+        row = {**row, "loe180_add": loe,
+               "loe180_i89_argon_add": loe + row["loe180_i89_argon_add"] - row["loe180_add"]}
     if over:
         # Past the standard 8' (95 5/8") a 2-panel door has its own colour and LoE rates.
         wide = custom["over_8ft"]
@@ -1154,7 +1173,7 @@ def patio_size(line: dict, cfg: dict) -> dict:
                "triple_upcharge_per_panel": wide["triple_upcharge_per_panel"],
                "laminated_per_panel": wide["laminated_per_panel"]}
     band = next(i for i, top in enumerate(custom["height_bands_in"]) if door_height <= top + layout.EPS)
-    return {**size, "row": row, "band": band, "over": over}
+    return {**size, "row": row, "band": band, "over": over, "over_16": over_16}
 
 
 def _patio_lite_components(kind: str, width: float, height: float, bm_width: float, gl: dict,
@@ -1307,17 +1326,26 @@ def price_patio_sliding(line: dict, cfg: dict, warnings: list[str]) -> list[Comp
                            f"one of {', '.join(SLIDING_OPERATIONS[panels])}")
     if custom:
         name = f"{width:g}x{size['door_height']:g} sliding door"
-        base = pcfg["custom"]["over_8ft" if size["over"] else "base_white"]
-        base = base["base_white"] if size["over"] else base[str(nominal)]
+        wide = size["over"] or size["over_16"]
+        tier = "over_8ft" if size["over"] else "over_16ft" if size["over_16"] else None
+        base = pcfg["custom"][tier]["base_white"] if tier else pcfg["custom"]["base_white"][str(nominal)]
         comps = [Component(f"WC-500 sliding {operation} non-standard size {width:g} x "
-                           f"{size['door_height']:g} (priced as {'over ' if size['over'] else ''}{nominal}') white",
+                           f"{size['door_height']:g} (priced as {'over ' if wide else ''}{nominal}') white",
                            base[size["band"]], factor=door)]
-        if panels == 4 and width > catalog.inches(r["frame_width"]) + layout.EPS:
-            # Cantor takes a 4-panel door to 192" but no price past the 16'
-            # frame has been read; past 95 5/8" a 2-panel door costs far more.
+        if size["over_16"]:
+            # Cantor takes a 4-panel door to 192"; past the 16' frame it bills
+            # its own base and LoE, read only at 79 1/2" tall in white, LoE 180.
+            gl = line.get("glazing") or {}
+            unread = [part for part, used in (
+                ("the extra for a door over 84\" tall", size["band"] > 0),
+                ("the colour", str(line.get("colour_ext") or "white").strip().lower() != "white"),
+                ("i89", gl.get("i89")), ("triple glass", gl.get("triple")), ("laminated glass", gl.get("laminated")),
+                ("blinds", gl.get("blinds")), ("the tint", gl.get("frost_tint"))) if used]
             warnings.append(Advisory(
-                f"{name}: wider than the standard 16' frame ({r['frame_width']}); this is priced "
-                "at 16' rates, but Window City's price there has not been checked, so confirm it"))
+                f"{name}: wider than the standard 16' frame ({r['frame_width']}), so Cantor bills its "
+                "higher over-16' base and LoE"
+                + (f". Not yet read past 16' in Cantor, so priced at the 16' rate: {', '.join(unread)}; "
+                   "confirm with Window City" if unread else "")))
         max_w = pcfg["custom"]["max_width_2_panel_in"]
         if panels == 2 and width > max_w + layout.EPS:
             warnings.append(Advisory(
