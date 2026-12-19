@@ -1,3 +1,4 @@
+import type { FitStatus, StyleLimits } from "@/lib/windowFit";
 import type { SectionGrilles } from "@/lib/grilleBars";
 import type { Hinge, LayoutPreset, LayoutSeries, WindowOperation } from "@/lib/windowLayout";
 import type { PipelineCatalog, PipelineSelection } from "@/lib/doorPipeline";
@@ -354,7 +355,7 @@ export type QuoteCatalog = {
   patio_swing_sizes?: Record<string, Array<{ width_from: number; width_to: number; height_from: number; height_to: number }>>;
   /** What a sliding door takes beyond its standard size; sizes are a panel pair's width in feet. Absent on older API versions. */
   patio_options?: {
-    custom: { max_width_2_panel_in: number; max_height_in: number; height_bands_in: number[] };
+    custom: { max_width_2_panel_in: number; priced_max_width_2_panel_in?: number; max_height_in: number; height_bands_in: number[] };
     transom_joint_in: number;
     laminated_sizes_ft: number[];
     blinds_sizes_ft: number[];
@@ -1498,6 +1499,65 @@ export async function quoteLineInsights(line: QuoteLineInput): Promise<LineInsig
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(line),
   });
+  if (!res.ok) throw new Error(formatApiError(res.status, await res.text()));
+  return res.json();
+}
+
+export type FitEnergy = { rated: boolean; energy_star: boolean; most_efficient: boolean; er: number | null; summary: string };
+/** A way to make a window that doesn't fit: divide it (`spec` is the divided unit) or change its size. */
+export type FitFix = { kind: "divide" | "size"; label: string; status: FitStatus; notes: string[]; spec: QuoteLineInput; energy: FitEnergy; sections?: number; width?: number; height?: number };
+export type FitAnswer = { status: FitStatus; reasons: string[]; notes: string[]; energy: FitEnergy };
+export type WindowFit = FitAnswer & {
+  op: string | null;
+  fixes: FitFix[];
+  /** Every window type for the same opening (full detail only). */
+  options?: Array<FitAnswer & { op: string; label: string; series: string; current: boolean; fixes?: FitFix[] }>;
+  glass?: Array<FitAnswer & { key: string; label: string; glazing: Record<string, unknown> }>;
+  packages?: Array<FitAnswer & { key: string; label: string; role?: string | null }>;
+};
+
+/** Does it fit? One window with every other type, glass and package graded (services/window_fit.py). No costs. */
+export async function fitWindow(spec: QuoteLineInput, detail: "full" | "status" = "full"): Promise<WindowFit> {
+  const res = await apiFetch("/api/quotes/fit", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ spec, detail }),
+  });
+  if (!res.ok) throw new Error(formatApiError(res.status, await res.text()));
+  return res.json();
+}
+
+/** The same, for many windows at once (status and fixes only): a measure sheet, a package preview. */
+export async function fitWindows(lines: QuoteLineInput[]): Promise<WindowFit[]> {
+  const res = await apiFetch("/api/quotes/fit", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ lines, detail: "status" }),
+  });
+  if (!res.ok) throw new Error(formatApiError(res.status, await res.text()));
+  return (await res.json()).lines;
+}
+
+/** What a new window starts as: the setup quoted most on past estimates (services/usual_setup.py). */
+export type UsualSetup = {
+  setup: {
+    unit_series: string;
+    colour_ext: string;
+    colour_int: string;
+    glazing: { loe180: boolean; i89: boolean; triple: boolean; gas: string };
+    brickmould: boolean;
+    wood_jamb: boolean;
+    jamb_depth: string;
+  };
+  summary: string;
+  /** Too few windows on file: the setup is the Good house package. */
+  fallback: boolean;
+  based_on: { windows: number; estimates: number };
+  shares: Record<string, number>;
+};
+
+export async function fetchUsualSetup(): Promise<UsualSetup> {
+  const res = await apiFetch("/api/quotes/usual-setup");
   if (!res.ok) throw new Error(formatApiError(res.status, await res.text()));
   return res.json();
 }

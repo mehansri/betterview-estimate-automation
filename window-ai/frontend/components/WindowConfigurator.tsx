@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { QuoteCatalog } from "@/lib/api";
+import type { QuoteCatalog, WindowFit } from "@/lib/api";
 import type { NumericInputValue } from "@/lib/numericInput";
 import WindowUnitDrawing from "@/components/WindowUnitDrawing";
 import ConfiguratorShell, { ConfiguratorPrice } from "@/components/configurator/ConfiguratorShell";
@@ -26,6 +26,8 @@ import {
   withoutSectionGrilles,
 } from "@/lib/windowLayout";
 import { sectionGrilles, unitGrilleText } from "@/lib/productDescriptions";
+import SizeProblems, { sectionLine, type SizeProblem } from "@/components/configurator/SizeProblems";
+import { sectionFit, worstFit } from "@/lib/windowFit";
 
 export type { ConfiguratorPrice } from "@/components/configurator/ConfiguratorShell";
 
@@ -50,6 +52,10 @@ type Props = {
   /** Add-to-project button; omitted while editing a saved line. */
   primaryAction?: { label: string; onClick: () => void; disabled?: boolean };
   editingLabel?: string | null;
+  /** This window from pricing's fit check (services/window_fit.py): each glass made or not, and ENERGY STAR. */
+  fit?: WindowFit | null;
+  keepEnergyStar?: boolean;
+  onKeepEnergyStar?: (on: boolean) => void;
 };
 
 const STEPS = [
@@ -66,7 +72,7 @@ const PANEL_GROUPS = [
   { label: "4+ panels", test: (n: number) => n >= 4 },
 ];
 
-export default function WindowConfigurator({ catalog, value, onChange, colours, price, location, onLocationChange, primaryAction, editingLabel }: Props) {
+export default function WindowConfigurator({ catalog, value, onChange, colours, price, location, onLocationChange, primaryAction, editingLabel, fit, keepEnergyStar, onKeepEnergyStar }: Props) {
   const layoutCatalog = catalog.layout;
   const [step, setStep] = useState<string>("layout");
   const [gridCols, setGridCols] = useState(2);
@@ -79,11 +85,17 @@ export default function WindowConfigurator({ catalog, value, onChange, colours, 
   const styleByCode = new Map(catalog.styles.map((style) => [style.code, style]));
   const tripleGlass = value.triple || value.tri_pane_lami;
 
-  const sizeProblems = (resolved?.sections || []).flatMap((section) => {
+  const sizeProblems: SizeProblem[] = (resolved?.sections || []).flatMap((section) => {
     const code = section.node.style || series?.styles?.[section.node.op];
     const problem = sectionSizeProblem(code ? styleByCode.get(code) : undefined, section.width, section.height, tripleGlass);
-    return problem ? [{ index: section.index, label: sectionLabel(section.node), problem }] : [];
+    return problem ? [{ index: section.index, label: sectionLabel(section.node), path: section.path, width: section.width, height: section.height, node: section.node, problem }] : [];
   });
+  /** How each type would be made in the selected sections, to steer the palette before picking. */
+  const fitOf = (op: WindowOperation) => {
+    const code = series?.styles?.[op];
+    if (!code || !editor.selectedSections.length) return null;
+    return worstFit(editor.selectedSections.map((section) => sectionFit(styleByCode.get(code), section.width, section.height, tripleGlass)));
+  };
   const unsupported = (resolved?.sections || []).filter((section) => !seriesOps.has(section.node.op));
 
   // Black in / black out is offered on casements, awnings and fixed units in
@@ -137,9 +149,12 @@ export default function WindowConfigurator({ catalog, value, onChange, colours, 
           <>
             {drawing.chips}
             {sizeProblems.length || unsupported.length ? (
-              <div className="mt-4 space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              <div className="mt-4 space-y-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
                 {unsupported.map((section) => <p key={`u${section.index}`}>Section {section.index}: {OPERATION_LABELS[section.node.op]} isn&apos;t offered in the {series?.label}.</p>)}
-                {sizeProblems.map((item) => <p key={item.index}>Section {item.index} ({item.label}): outside the printed size — {item.problem}.</p>)}
+                <SizeProblems problems={sizeProblems} noun="section"
+                  lineFor={(item) => sectionLine(series?.id || value.unit_series, value, item.width, item.height, item.node)}
+                  onDivide={(path, layout) => { editor.setLayout(replaceAt(value.layout, path, layout)); editor.setSelected([path]); }}
+                  onResize={(width, height) => onChange({ width, height })} />
               </div>
             ) : null}
           </>
@@ -169,6 +184,7 @@ export default function WindowConfigurator({ catalog, value, onChange, colours, 
           colour={value.colour_ext}
           wholeTempered={value.tempered}
           triple={Boolean(value.triple || value.tri_pane_lami)}
+          fitOf={fitOf}
           seriesNote={series ? `${series.label} offers ${Array.from(seriesOps).map((op) => OPERATION_LABELS[op].toLowerCase()).join(", ")}.` : ""}
           tools={(
             <div>
@@ -205,6 +221,9 @@ export default function WindowConfigurator({ catalog, value, onChange, colours, 
           onChange={(patch) => onChange(fittedGrilles && Object.keys(patch).some((key) => key.startsWith("grille_")) ? { ...patch, layout: withoutSectionGrilles(value.layout) } : patch)}
           colours={colours}
           glass={WINDOW_GLASS}
+          glassFit={fit?.glass ? Object.fromEntries(fit.glass.map((item) => [item.key, item])) : undefined}
+          keepEnergyStar={keepEnergyStar}
+          onKeepEnergyStar={onKeepEnergyStar}
           gases={WINDOW_GASES}
           flags={[
             { key: "loe180", label: "LoE 180" },

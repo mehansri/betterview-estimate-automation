@@ -197,6 +197,43 @@ def _capped_max(style: dict, index: int, value: float, cap: float | None) -> flo
     return value
 
 
+def style_limits(row: dict[str, Any], cfg: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The size rules pricing applies to a style past its printed ranges (quote._check_limits), for the screens.
+
+    The frontend's sectionFit (lib/windowFit.ts) applies them exactly as pricing does, so a screen can
+    say a size isn't made, needs a note or is a custom quote before anything is priced; a test holds
+    the two to the same answers (tests/test_window_fit.py).
+    """
+    engine = (cfg or load_config()).get("engine") or {}
+    code = row["code"]
+    casement = row["name"].strip().upper() == "CASEMENT"
+    out: dict[str, Any] = {"casement": casement}
+    if casement and engine.get("casement_max_height_in"):
+        out["casement_max_h"] = float(engine["casement_max_height_in"])
+    if casement and engine.get("triple_casement_warn_width_in"):
+        out["triple_warn_w"] = float(engine["triple_casement_warn_width_in"])
+    largest = (engine.get("max_size_in") or {}).get(code)
+    if largest:
+        rule = largest if isinstance(largest, dict) else {"max": largest}
+        out["max"] = list(rule.get("max") or [None, None])
+        if rule.get("custom_quote_up_to"):
+            out["custom_up_to"] = list(rule["custom_quote_up_to"])
+    prompt = (engine.get("cantor_prompt_size_in") or {}).get(code)
+    if isinstance(prompt, dict):
+        if prompt.get("max"):
+            out["prompt_max"] = list(prompt["max"])
+        if prompt.get("min"):
+            out["prompt_min"] = list(prompt["min"])
+        if prompt.get("no_warranty_past_printed"):
+            out["no_warranty_past_printed"] = True
+    large = engine.get("large_unit") or {}
+    if large.get("threshold_sqft"):
+        out["triple_max_sqft"] = float(large["threshold_sqft"])
+    if engine.get("sqft_rounding") == "even_inch":
+        out["even_inch"] = True
+    return out
+
+
 def catalog_payload() -> dict[str, Any]:
     """Return only the catalog data required to build a guided quote form."""
     windows = catalog.load("windows")
@@ -204,7 +241,8 @@ def catalog_payload() -> dict[str, Any]:
     shapes = catalog.load("shapes")
     patio = catalog.load("patio_doors")
     baybow = catalog.load("baybow")
-    cap = load_config()["engine"].get("casement_max_height_in")
+    cfg = load_config()
+    cap = cfg["engine"].get("casement_max_height_in")
     return {
         "price_book_version": BOOK_VERSION,
         "config_version": _config_version(),
@@ -227,6 +265,7 @@ def catalog_payload() -> dict[str, Any]:
                     for size_row in row.get("sizes", [])
                     if size_row.get("ranges")
                 ],
+                "limits": style_limits(row, cfg),
             }
             for row in windows.get("styles", [])
         ],
@@ -320,6 +359,8 @@ def _patio_options_payload() -> dict[str, Any]:
     return {
         "custom": {
             "max_width_2_panel_in": custom["max_width_2_panel_in"],
+            # Past the maximum Cantor asks to confirm a 2-panel door, priced at the over-8' rates up to this.
+            "priced_max_width_2_panel_in": custom.get("priced_max_width_2_panel_in", custom["max_width_2_panel_in"]),
             "max_height_in": custom["max_height_in"],
             "height_bands_in": custom["height_bands_in"],
         },

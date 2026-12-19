@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ApplyVariationResult, CustomerDoorOpening, CustomerEstimate, CustomerWindowLine, EstimateTier, TierLineGroup, TierOverrides, TierSummary } from "@/lib/api";
 import { EXTERIOR_COLOURS, GRILLE_STYLES, WINDOW_GASES, WINDOW_GLASS, activeGlass } from "@/lib/productOptions";
+import { TIERS, tierOverrides } from "@/lib/goodBetterBest";
 import { grilleText } from "@/lib/productDescriptions";
 import { newEstimateLineId } from "@/lib/quoteHandoff";
 import VariationWindows from "@/components/estimate/VariationWindows";
@@ -248,16 +249,9 @@ function makeTier(overrides: TierOverrides, windows: CustomerWindowLine[], group
   return { id: newEstimateLineId("tier"), name: tierName(tier), description: tierDescription(tier, windows), ...tier };
 }
 
-function glassPatch(id: string): Record<string, unknown> {
-  return { ...(WINDOW_GLASS.find((pkg) => pkg.id === id)?.patch || {}) };
-}
-
+/** Good, Better, Best as everywhere else: the house packages, each ENERGY STAR (lib/goodBetterBest). */
 function starterTiers(): EstimateTier[] {
-  return [
-    { id: newEstimateLineId("tier"), name: "Good", description: "Windows as quoted", window_overrides: {} },
-    { id: newEstimateLineId("tier"), name: "Better", description: "LoE 180 + i89 low-e glass for more comfort", window_overrides: { glazing: glassPatch("double_i89") } },
-    { id: newEstimateLineId("tier"), name: "Best", description: "Triple-pane glass for the quietest, most efficient home", window_overrides: { glazing: glassPatch("triple") } },
-  ];
+  return TIERS.map((tier) => ({ id: newEstimateLineId("tier"), name: tier.name, description: `${tier.line}. ${tier.why}`, window_overrides: tierOverrides(tier.key) }));
 }
 
 /** Tri-state toggle: inherit the line's own setting, force on, or force off. */

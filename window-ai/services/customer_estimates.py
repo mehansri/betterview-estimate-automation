@@ -386,6 +386,9 @@ _SIZE_ERROR = re.compile(r"no tier for ([\d.]+) sqft in ([\w-]+)")
 _CANTOR_PROMPT = re.compile(
     r"([\w-]+) ([\d.]+)x([\d.]+): (over|under) Cantor's (?:maximum|minimum) of ([\d.]+)\" wide(?: x ([\d.]+)\" tall)?")
 _LARGEST_FRAME = re.compile(r"([\w-]+) ([\d.]+)x([\d.]+): Window City's maximum is (.+?)(?: in one frame when entered in Cantor)? — (.+)$")
+_CASEMENT_CAP = re.compile(r"([\w-]+) ([\d.]+)x([\d.]+): casement sashes max out at ([\d.]+)\" tall")
+_TRIPLE_CASEMENT_WIDTH = re.compile(
+    r"([\w-]+) ([\d.]+)x([\d.]+): triple-pane casement wider than the printed ([\d.]+)\".*?builds it up to ([\d.]+)\"")
 _TRIPLE_GLASS_LIMIT = re.compile(r"([\w-]+) ([\d.]+)x([\d.]+): [\d.]+ sqft exceeds the ([\d.]+) sqft triple-pane glass limit")
 
 
@@ -447,6 +450,14 @@ def friendly_reason(reason: str) -> str:
             size = f"{made.group(1)}\" × {made.group(2)}\""
         return (f"The {_style_label(code)} isn't made {width}\" × {height}\" in one frame (up to {size}); "
                 "divide the opening")
+    if match := _CASEMENT_CAP.search(reason):
+        code, width, height, limit = match.groups()
+        return (f"The {_style_label(code)} isn't made taller than {float(limit):g}\" ({width}\" × {height}\" asked); "
+                "divide the opening, for example with a fixed window above")
+    if match := _TRIPLE_CASEMENT_WIDTH.search(reason):
+        code, width, height, printed, built = match.groups()
+        return (f"The {_style_label(code)} at {width}\" × {height}\" with triple glass is wider than the printed "
+                f"{float(printed):g}\"; the factory builds it to {float(built):g}\" with a warranty, wider has none")
     if match := _TRIPLE_GLASS_LIMIT.search(reason):
         code, width, height, limit = match.groups()
         return (f"The {_style_label(code)} at {width}\" × {height}\" is over {float(limit):g} sq ft of triple "

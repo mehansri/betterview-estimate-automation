@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { HousePackage, QuoteCatalog, QuoteLineInput } from "@/lib/api";
-import { applyPackageToSpec, draftMatchesPackage, packageDraftPatch, packageEnergyLine, packageGlazing, seriesProblem, styleInSeries } from "@/lib/housePackages";
+import { applyPackageToSpec, draftMatchesPackage, forCustomer, packageDraftPatch, packageEnergyLine, packageGlazing, packageStar, seriesProblem, styleInSeries } from "@/lib/housePackages";
 import { brickmouldFor } from "@/lib/productOptions";
 import type { LayoutNode } from "@/lib/windowLayout";
 
@@ -119,8 +121,23 @@ describe("house packages", () => {
     expect(packageDraftPatch({ ...draft, layout: { op: "double_hung" } }, HERITAGE, CATALOG).problem).toMatch(/double hung/);
   });
 
+  it("never name the maker to a customer", () => {
+    expect(forCustomer("A Heritage triple must be the 1 3/8\" unit; Cantor refuses a thinner one in this frame."))
+      .toBe("A Heritage triple must be the 1 3/8\" unit; the factory won't make a thinner one in this frame.");
+    expect(forCustomer("Triple casements are printed to 32\" wide; Window City builds them to 36\" with warranty."))
+      .toBe("Triple casements are printed to 32\" wide; the factory builds them to 36\" with warranty.");
+    const config = JSON.parse(readFileSync(resolve(__dirname, "../../../services/windowcity/config.json"), "utf8"));
+    for (const pkg of config.house_packages.packages) {
+      for (const reason of pkg.why) expect(forCustomer(reason)).not.toMatch(/Window City|Cantor/);
+    }
+  });
+
   it("say the ratings the way a rep reads them", () => {
     expect(packageEnergyLine(HERITAGE)).toBe("Casement ER 43 (U 0.17) · Awning ER 43 (U 0.16) · Fixed ER 48 (U 0.15) — ENERGY STAR Most Efficient");
     expect(packageEnergyLine(CLASSIC_I89)).toMatch(/ENERGY STAR: casement Qualified, awning Qualified, fixed Most Efficient$/);
+    // One badge per package: Most Efficient only when every style is.
+    expect(packageStar(HERITAGE)).toBe("most_efficient");
+    expect(packageStar(CLASSIC_I89)).toBe("qualified");
+    expect(packageStar({ ...CLASSIC_I89, energy: { ...CLASSIC_I89.energy, awning: { ...CLASSIC_I89.energy.awning!, energy_star: null } } })).toBeNull();
   });
 });

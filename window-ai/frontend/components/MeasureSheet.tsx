@@ -10,16 +10,22 @@ import {
   fetchBusinessSettings,
   fetchCustomerEstimate,
   fetchQuoteCatalog,
+  fetchUsualSetup,
   isLockedStatus,
   priceCustomerEstimate,
   QuoteCatalog,
   QuoteLineInput,
   uploadEstimatePhoto,
+  type UsualSetup,
 } from "@/lib/api";
+import { startFromUsual, usualLine } from "@/lib/usualSetup";
 import { newEstimateLineId } from "@/lib/quoteHandoff";
 import { describeWindowSpec } from "@/lib/productDescriptions";
 import { groupWindowStyles, windowStyleLabel } from "@/lib/styleOptions";
-import { LayoutPreset, OPERATION_LABELS, sectionSizeProblem, tryResolveLayout } from "@/lib/windowLayout";
+import { layoutFit, presetsThatFit } from "@/lib/sizeFixes";
+import { type FitStatus, fitTag, fitWords, sectionFit, worst } from "@/lib/windowFit";
+import FixChoices from "@/components/configurator/FixChoices";
+import { LayoutPreset, OPERATION_LABELS, sectionSizeProblem, tryResolveLayout, type WindowOperation } from "@/lib/windowLayout";
 import LocationInput from "@/components/LocationInput";
 import { claudeHandoffSeenKey, claudeInches, claudeRowLocation, claudeStyleFor, readClaudeHandoff } from "@/lib/claudeHandoff";
 import { CUSTOM_JAMB, DEFAULT_JAMB_DEPTH, INTERIOR_COLOURS, jambAccessory, withColourRules } from "@/lib/productOptions";
@@ -83,6 +89,8 @@ type RowAnalysis = {
   errors: string[];
   missing: string[];
   warnings: string[];
+  /** How the row is made at its unit size (lib/windowFit), once its style and size are known. */
+  fit: FitStatus | null;
 };
 
 const DEFAULT_SHEET: SheetDefaults = {
@@ -169,37 +177,26 @@ function parseQty(raw: string): number | null {
 
 type CatalogStyle = QuoteCatalog["styles"][number];
 
-function printedSizeRows(style: CatalogStyle | undefined, triple: boolean) {
-  return (style?.size_ranges || []).filter((row) => {
-    const label = (row.label || "").trim().toLowerCase();
-    return row.ranges.length >= 2 && (triple ? label.startsWith("tri") : label.startsWith("double"));
-  });
+/** A size answer in plain words: "Too tall for one casement. Made up to 72″ tall, …" (lib/windowFit fitWords). */
+function plainFit(status: FitStatus, reason: string | null): string {
+  const words = fitWords(status, reason);
+  return words ? `${words.title}. ${words.detail}`.trim() : "";
 }
 
-function rangePairs(rows: ReturnType<typeof printedSizeRows>) {
-  const pairs: Array<{ width: { min: number; max: number }; height: { min: number; max: number } }> = [];
-  for (const row of rows) {
-    for (let index = 0; index + 1 < row.ranges.length; index += 2) {
-      pairs.push({ width: row.ranges[index], height: row.ranges[index + 1] });
-    }
-  }
-  return pairs;
-}
-
+/** A one-section row at its unit size, as pricing grades it (lib/windowFit), or null when it simply fits. */
 function sizeRangeWarning(style: CatalogStyle | undefined, triple: boolean, width: number, height: number): string | null {
-  const pairs = rangePairs(printedSizeRows(style, triple));
-  if (!style || !pairs.length) return null;
-  const fits = pairs.some((pair) =>
-    pair.width.min <= width && width <= pair.width.max && pair.height.min <= height && height <= pair.height.max
-  );
-  if (fits) return null;
-  const printed = pairs
-    .map((pair) => `W ${pair.width.min}–${pair.width.max} × H ${pair.height.min}–${pair.height.max}`)
-    .join("; ");
-  return `Unit ${formatInches(width)} × ${formatInches(height)} is outside the printed ${triple ? "triple-pane" : "double-glazed"} sizes for ${style.code} (${printed}).`;
+  const fit = sectionFit(style, width, height, triple);
+  return fit.status === "fits" ? null : plainFit(fit.status, fit.reason);
 }
 
 // ---------------------------------------------------------------- rows
+
+/** A new row's style: the casement of the frame line the sheet starts from (the catalog's default line), not just the first style listed. */
+function startStyle(catalog: QuoteCatalog | null, seriesId?: string | null): string {
+  const layout = catalog?.layout;
+  const series = layout?.series.find((item) => item.id === (seriesId || layout.default_series));
+  return series?.styles.casement || catalog?.styles[0]?.code || "";
+}
 
 function isBlankRow(row: MeasureRow) {
   return !row.location.trim() && !row.width.trim() && !row.height.trim() && !row.photo;
@@ -236,6 +233,7 @@ function analyseRow(
   const errors: string[] = [];
   const missing: string[] = [];
   const warnings: string[] = [];
+  const fits: FitStatus[] = [];
   const blank = isBlankRow(row);
 
   function dimension(raw: string, label: string) {
@@ -290,10 +288,12 @@ function analyseRow(
     for (const section of resolved?.sections || []) {
       const code = series?.styles[section.node.op];
       const problem = sectionSizeProblem(catalog?.styles.find((item) => item.code === code), section.width, section.height, defaults.triple);
-      if (problem) warnings.push(`Section ${section.index} (${OPERATION_LABELS[section.node.op]}): ${problem}.`);
+      fits.push(problem?.status ?? "fits");
+      if (problem) warnings.push(`Section ${section.index} (${OPERATION_LABELS[section.node.op]}): ${plainFit(problem.status, problem.reason)}`);
     }
   } else if (unitWidth !== null && unitHeight !== null) {
     const warning = sizeRangeWarning(style, defaults.triple, unitWidth, unitHeight);
+    if (style) fits.push(sectionFit(style, unitWidth, unitHeight, defaults.triple).status);
     if (warning) warnings.push(warning);
   }
 
@@ -307,7 +307,17 @@ function analyseRow(
     errors,
     missing,
     warnings,
+    fit: fits.length ? worst(fits) : null,
   };
+}
+
+/** The window type a style code is, in any series (for fixes that keep it). */
+function opOfStyle(catalog: QuoteCatalog | null, code: string): WindowOperation | null {
+  for (const series of catalog?.layout?.series || []) {
+    const op = (Object.keys(series.styles) as WindowOperation[]).find((key) => series.styles[key] === code);
+    if (op) return op;
+  }
+  return null;
 }
 
 /** Shaped exactly like QuoteBuilder's `toQuoteLine` for a single window. */
@@ -504,6 +514,10 @@ export default function MeasureSheet({ estimateId }: { estimateId: string }) {
   const [rows, setRows] = useState<MeasureRow[]>([]);
   const [submission, setSubmission] = useState<Submission | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  // A fresh sheet on an estimate with no windows yet starts as the usual setup (lib/usualSetup).
+  const [usual, setUsual] = useState<UsualSetup | null>(null);
+  const [startedUsual, setStartedUsual] = useState(false);
+  const usualTried = useRef<string | null>(null);
   const [restoredAt, setRestoredAt] = useState<string | null>(null);
   const [photosNotSaved, setPhotosNotSaved] = useState(false);
   const [storageUnavailable, setStorageUnavailable] = useState(false);
@@ -576,6 +590,23 @@ export default function MeasureSheet({ estimateId }: { estimateId: string }) {
     setHydrated(true);
   }, [estimateId]);
 
+  useEffect(() => {
+    fetchUsualSetup().then(setUsual).catch(() => undefined); // no usual setup: the plain start stays
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated || !usual || !project || usualTried.current === estimateId) return;
+    usualTried.current = estimateId;
+    if (restoredAt || project.windows.length) return;
+    const next = startFromUsual(defaults, DEFAULT_SHEET, usual, { gases: GAS });
+    if (!next) return;
+    setDefaults(next);
+    setStartedUsual(true);
+    // Empty rows take the usual frame line's casement.
+    const style = startStyle(catalog, usual.setup.unit_series);
+    if (style) setRows((current) => current.map((row) => (isBlankRow(row) ? { ...row, style } : row)));
+  }, [hydrated, usual, project, estimateId, restoredAt, defaults, catalog]);
+
   // Windows Claude drafted in the CRM arrive in the link (#claude=...): add them as rows to check, once per device.
   useEffect(() => {
     if (!hydrated || !catalog || !project) return;
@@ -647,14 +678,14 @@ export default function MeasureSheet({ estimateId }: { estimateId: string }) {
     });
   }, [catalog, estimateId, hydrated, project, rows, submission]);
 
-  // Rows created before the catalog arrived get the first catalog style.
+  // Rows created before the catalog arrived get the starting style.
   useEffect(() => {
-    const firstStyle = catalog?.styles[0]?.code;
+    const firstStyle = startStyle(catalog, startedUsual ? usual?.setup.unit_series : null);
     if (!firstStyle) return;
     setRows((current) =>
       current.some((row) => !row.style) ? current.map((row) => (row.style ? row : { ...row, style: firstStyle })) : current
     );
-  }, [catalog, rows]);
+  }, [catalog, rows, startedUsual, usual]);
 
   // Autosave every change so a dropped connection or reload never loses work.
   useEffect(() => {
@@ -760,7 +791,7 @@ export default function MeasureSheet({ estimateId }: { estimateId: string }) {
   function addRow(afterKey?: string) {
     const index = afterKey ? rows.findIndex((row) => row.key === afterKey) : rows.length - 1;
     const source = rows[index] || rows[rows.length - 1];
-    const created = newRow(source?.style || catalog?.styles[0]?.code || "", defaults.roughOpening);
+    const created = newRow(source?.style || startStyle(catalog, startedUsual ? usual?.setup.unit_series : null), defaults.roughOpening);
     setRows((current) => {
       const at = afterKey ? current.findIndex((row) => row.key === afterKey) : current.length - 1;
       const next = [...current];
@@ -850,7 +881,7 @@ export default function MeasureSheet({ estimateId }: { estimateId: string }) {
   function discardRestored() {
     if (!window.confirm("Discard the restored measurements? This cannot be undone.")) return;
     clearSavedSheet(estimateId);
-    setRows([newRow(catalog?.styles[0]?.code || "", DEFAULT_SHEET.roughOpening)]);
+    setRows([newRow(startStyle(catalog), DEFAULT_SHEET.roughOpening)]);
     setDefaults(DEFAULT_SHEET);
     setSubmission(null);
     setRestoredAt(null);
@@ -1064,6 +1095,12 @@ export default function MeasureSheet({ estimateId }: { estimateId: string }) {
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="measure-defaults-heading">
         <h2 id="measure-defaults-heading" className="text-base font-semibold text-slate-900">Options for every window</h2>
         <p className="mt-1 text-sm text-slate-500">Colour, glazing, brickmould and wood jamb apply to all rows. Rows set their own room, style, size and quantity.</p>
+        {startedUsual && usual ? (
+          <p className="mt-1 text-xs text-slate-500">
+            {usualLine(usual, { short: true })}
+            <button type="button" className="ml-1 font-semibold text-brand-700 underline-offset-2 hover:underline" onClick={() => { updateDefaults({ ...DEFAULT_SHEET, roughOpening: defaults.roughOpening }); setStartedUsual(false); }}>Plain start instead</button>
+          </p>
+        ) : null}
         <fieldset disabled={sheetDisabled} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-slate-700">Exterior colour</span>
@@ -1135,6 +1172,11 @@ export default function MeasureSheet({ estimateId }: { estimateId: string }) {
           <legend className="sr-only">Measured openings</legend>
           {rows.map((row, index) => {
             const analysis = analyses[index];
+            const sized = analysis.unitWidth !== null && analysis.unitHeight !== null;
+            // A style that isn't made at this size (or only as a custom size): the mulled layouts that are.
+            const divisions = sized && !row.style.startsWith(PRESET_PREFIX) && (analysis.fit === "no" || analysis.fit === "custom")
+              ? presetsThatFit(catalog, catalog?.layout?.default_series, analysis.unitWidth!, analysis.unitHeight!, defaults.triple, opOfStyle(catalog, row.style))
+              : [];
             const number = index + 1;
             const shownErrors = analysis.blank ? [] : [...analysis.errors, ...(attempted ? analysis.missing : [])];
             const hasSizes = analysis.width !== null && analysis.height !== null;
@@ -1166,14 +1208,18 @@ export default function MeasureSheet({ estimateId }: { estimateId: string }) {
                     >
                       {styleGroups.map((group) => (
                         <optgroup key={group.collection} label={group.label}>
-                          {group.styles.map((style) => <option key={style.code} value={style.code}>{windowStyleLabel(style)}</option>)}
+                          {group.styles.map((style) => {
+                            const tag = sized ? fitTag(sectionFit(style, analysis.unitWidth!, analysis.unitHeight!, defaults.triple).status) : "";
+                            return <option key={style.code} value={style.code}>{windowStyleLabel(style)}{tag ? ` — ${tag.toLowerCase()}` : ""}</option>;
+                          })}
                         </optgroup>
                       ))}
                       {catalog?.layout?.presets.some((preset) => preset.panels > 1) ? (
                         <optgroup label="Mulled layouts (edit sections in the window builder)">
-                          {catalog.layout.presets.filter((preset) => preset.panels > 1).map((preset) => (
-                            <option key={preset.id} value={`${PRESET_PREFIX}${preset.id}`}>{preset.code ? `${preset.code} · ` : ""}{preset.label}</option>
-                          ))}
+                          {catalog.layout.presets.filter((preset) => preset.panels > 1).map((preset) => {
+                            const tag = sized ? fitTag(layoutFit(catalog, catalog.layout?.default_series, preset.layout, analysis.unitWidth!, analysis.unitHeight!, defaults.triple).status) : "";
+                            return <option key={preset.id} value={`${PRESET_PREFIX}${preset.id}`}>{preset.code ? `${preset.code} · ` : ""}{preset.label}{tag ? ` — ${tag.toLowerCase()}` : ""}</option>;
+                          })}
                         </optgroup>
                       ) : null}
                     </select>
@@ -1279,8 +1325,17 @@ export default function MeasureSheet({ estimateId }: { estimateId: string }) {
                   <ul className="mt-1 space-y-0.5 text-xs xl:pl-10">
                     {shownErrors.map((item) => <li key={item} className="text-rose-700">{item}</li>)}
                     {!attempted && showLocationMissing && !row.location.trim() ? <li className="text-amber-800">No room / location yet.</li> : null}
-                    {analysis.warnings.map((item) => <li key={item} className="text-amber-800">Warning: {item}</li>)}
+                    {analysis.warnings.map((item) => <li key={item} className="text-amber-800"><span aria-hidden>⚠ </span><span className="sr-only">Warning: </span>{item}</li>)}
                   </ul>
+                ) : null}
+                {divisions.length ? (
+                  <div className="mt-2 text-xs text-amber-900 xl:pl-10">
+                    <p className="mb-1.5 font-semibold">Split it instead:</p>
+                    <FixChoices label={`Ways to split opening ${index + 1}`} choices={divisions.map((preset) => ({
+                      key: preset.id, label: preset.label, layout: preset.layout, width: analysis.unitWidth!, height: analysis.unitHeight!,
+                      onPick: () => updateRow(row.key, { style: `${PRESET_PREFIX}${preset.id}` }),
+                    }))} />
+                  </div>
                 ) : null}
               </div>
             );

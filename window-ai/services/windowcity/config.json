@@ -341,6 +341,7 @@
     "packages": [
       {
         "id": "heritage_triple",
+        "tier": "best",
         "name": "Heritage Maximum triple",
         "role": "House standard",
         "series": "heritage_maximum",
@@ -366,6 +367,7 @@
       },
       {
         "id": "classic_triple",
+        "tier": "better",
         "name": "Classic triple",
         "role": "Best-value triple",
         "series": "classic",
@@ -391,6 +393,7 @@
       },
       {
         "id": "classic_i89",
+        "tier": "good",
         "name": "Classic double + i89",
         "role": "Economy, still ENERGY STAR",
         "series": "classic",

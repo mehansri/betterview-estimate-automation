@@ -8,6 +8,8 @@
  * equal share of what is left.
  */
 
+import { type FitStyle, type SectionFit, sectionFit } from "@/lib/windowFit";
+
 export type WindowOperation =
   | "fixed"
   | "casement"
@@ -470,22 +472,12 @@ export function layoutFromLegacySpec(spec: Record<string, unknown>): { layout: L
   return null;
 }
 
-type SizeRangeStyle = {
-  code: string;
-  size_ranges?: Array<{ label?: string | null; ranges: Array<{ min: number; max: number }> }>;
-};
-
-/** The printed size range a section must fit ("12-84 x 12-90"), or null when it fits. */
-export function sectionSizeProblem(style: SizeRangeStyle | undefined, width: number, height: number, triple: boolean): string | null {
-  if (!style) return null;
-  // Same rule as the engine's _check_limits: the first labelled row for the
-  // pane count; widths are the even ranges, heights the odd ones.
-  const row = (style.size_ranges || []).find((item) => item.ranges.length && (triple !== (item.label || "").toLowerCase().startsWith("double")));
-  if (!row) return null;
-  const widths = row.ranges.filter((_, i) => i % 2 === 0);
-  const heights = row.ranges.filter((_, i) => i % 2 === 1);
-  const fits = (ranges: Array<{ min: number; max: number }>, value: number) => ranges.some((r) => r.min <= value + EPS && value <= r.max + EPS);
-  if (fits(widths, width) && fits(heights, height)) return null;
-  const span = (ranges: Array<{ min: number; max: number }>) => `${fmt(Math.min(...ranges.map((r) => r.min)))}–${fmt(Math.max(...ranges.map((r) => r.max)))}"`;
-  return `${style.code} is made ${span(widths)} wide × ${span(heights)} high${triple ? " in triple pane" : ""}`;
+/**
+ * Whether a section is made at its size, as pricing grades it (lib/windowFit: the printed ranges and the
+ * limits past them), or null when it simply fits. "note" is made with something to know; "custom" is
+ * made on request at the factory's price; "no" isn't made.
+ */
+export function sectionSizeProblem(style: FitStyle | undefined, width: number, height: number, triple: boolean): SectionFit | null {
+  const fit = sectionFit(style, width, height, triple);
+  return fit.status === "fits" ? null : fit;
 }

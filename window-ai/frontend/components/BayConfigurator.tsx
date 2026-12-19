@@ -10,6 +10,7 @@ import { DivisionEditor, layoutDrawing, PresetGrid, SectionPalette, useLayoutEdi
 import { blackInteriorStyles, FinishOptions, WINDOW_GASES, WINDOW_GLASS } from "@/lib/productOptions";
 import { addLite, BAY_PRESETS, bayProblem, BayTrim, headSeatFor, liteCount, MAX_LITES, MIN_LITES, removeLite } from "@/lib/bayLayout";
 import { LayoutNode, LayoutPreset, layoutSummary, OPERATION_LABELS, sectionLabel, sectionSizeProblem, WindowOperation } from "@/lib/windowLayout";
+import { fitWords, sectionFit, worstFit } from "@/lib/windowFit";
 
 /** The bay fields the configurator edits; names match QuoteBuilder's draft. */
 export type BayValue = FinishOptions & {
@@ -69,6 +70,12 @@ export default function BayConfigurator({ catalog, value, onChange, colours, pri
     return sizeProblem ? [{ index: section.index, label: sectionLabel(section.node), problem: sizeProblem }] : [];
   });
   const unsupported = (resolved?.sections || []).filter((section) => !seriesOps.has(section.node.op));
+  /** How each type would be made in the selected lites, to steer the palette before picking. */
+  const fitOf = (op: WindowOperation) => {
+    const code = series?.styles?.[op];
+    if (!code || !editor.selectedSections.length) return null;
+    return worstFit(editor.selectedSections.map((section) => sectionFit(styleByCode.get(code), section.width, section.height, tripleGlass)));
+  };
   const blackStyles = blackInteriorStyles(catalog);
   const noBlack = (resolved?.sections || []).map((section) => series?.styles?.[section.node.op] || "").filter((code) => code && !blackStyles.has(code));
   const interiorUnavailable = noBlack.length
@@ -112,7 +119,10 @@ export default function BayConfigurator({ catalog, value, onChange, colours, pri
               <div className="mt-4 space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
                 {problem ? <p>{problem}</p> : null}
                 {unsupported.map((section) => <p key={`u${section.index}`}>Lite {section.index}: {OPERATION_LABELS[section.node.op]} isn&apos;t offered in the {series?.label}.</p>)}
-                {sizeProblems.map((item) => <p key={item.index}>Lite {item.index} ({item.label}): outside the printed size — {item.problem}.</p>)}
+                {sizeProblems.map((item) => {
+                  const words = fitWords(item.problem.status, item.problem.reason);
+                  return <p key={item.index}><span className="font-semibold">{words?.title}</span> · Lite {item.index}, {item.label}. {words?.detail}</p>;
+                })}
               </div>
             ) : null}
           </>
@@ -142,6 +152,7 @@ export default function BayConfigurator({ catalog, value, onChange, colours, pri
           wholeTempered={value.tempered}
           triple={Boolean(value.triple || value.tri_pane_lami)}
           noun="lite"
+          fitOf={fitOf}
           seriesNote={series ? `${series.label} offers ${Array.from(seriesOps).map((op) => OPERATION_LABELS[op].toLowerCase()).join(", ")}.` : ""}
           tools={(
             <div>

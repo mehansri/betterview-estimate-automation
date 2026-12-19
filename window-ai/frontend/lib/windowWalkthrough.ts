@@ -14,6 +14,8 @@ import {
 import { grilleGrid } from "@/lib/grilleGrid";
 import { brickmouldFor, CLASSIC_BRICKMOULD, DEFAULT_JAMB_DEPTH, HERITAGE_BRICKMOULD, jambAccessory, jambFromAccessories } from "@/lib/productOptions";
 import { describeWindowSpec } from "@/lib/productDescriptions";
+import { FIT_RANK, madeRange, type SectionFit, sectionFit } from "@/lib/windowFit";
+import { TIERS } from "@/lib/goodBetterBest";
 import { defaultHardware, defaultScreen } from "@/lib/windowDetails";
 import {
   fmtInches, isSplit, layoutFromLegacySpec, type LayoutLeaf, type LayoutNode, scaleLayout, seriesOfStyle, tryResolveLayout, type WindowOperation, withoutSectionGrilles,
@@ -204,30 +206,58 @@ export function operationsOf(win: Pick<WalkWindow, "type" | "shape">): WindowOpe
 export const styleName = (win: Pick<WalkWindow, "type" | "shape">): string => win.shape?.name ?? typeOf(win.type).name;
 
 export type SizeRange = { minW: number; maxW: number; minH: number; maxH: number };
-/** Window City builds triple casements to 36" wide with a warranty, past the printed 32" (the engine's advisory). */
-const TRIPLE_CASEMENT_MAX_W = 36;
 
-/** The overall sizes a style is made in, from the price book's ranges, or null when the catalog has none. */
+const seriesStyles = (catalog: QuoteCatalog | null, frame: LookFrame, type: VinylType) =>
+  catalog?.layout?.series.find((item) => item.id === FRAME_SERIES[CLASSIC_ONLY.includes(type) ? "v83" : frame])?.styles;
+
+/**
+ * The overall sizes a style is made in without a custom quote, from each part's made sizes (lib/windowFit:
+ * the price book's ranges and the limits pricing applies past them), or null when the catalog has none.
+ * Laminated is double glass with a laminated inside pane, so it takes double glass's sizes.
+ */
 export function sizeRange(catalog: QuoteCatalog | null, frame: LookFrame, type: VinylType, panes: Panes, _safe: Safety = "std"): SizeRange | null {
-  const styles = catalog?.layout?.series.find((item) => item.id === FRAME_SERIES[CLASSIC_ONLY.includes(type) ? "v83" : frame])?.styles;
+  const styles = seriesStyles(catalog, frame, type);
   if (!catalog || !styles) return null;
-  const double = panes === "double"; // laminated is double glass with a laminated inside pane, sized as double
   const range: SizeRange = { minW: 0, maxW: Infinity, minH: 0, maxH: Infinity };
   for (const section of sectionsOf(type)) {
-    const row = catalog.styles.find((item) => item.code === styles[section.op]);
-    const printed = row?.size_ranges?.find((item) => (item.label || "").toLowerCase().startsWith("double") === double)?.ranges;
-    if (!printed?.length) return null;
-    const widths = printed.filter((_, index) => index % 2 === 0);
-    const heights = printed.filter((_, index) => index % 2 === 1);
-    const most = Math.max(...widths.map((item) => item.max));
-    const maxW = section.op === "casement" && !double ? Math.max(most, TRIPLE_CASEMENT_MAX_W) : most;
-    range.minW = Math.max(range.minW, Math.min(...widths.map((item) => item.min)) / section.w);
-    range.maxW = Math.min(range.maxW, maxW / section.w);
-    range.minH = Math.max(range.minH, Math.min(...heights.map((item) => item.min)) / section.h);
-    range.maxH = Math.min(range.maxH, Math.max(...heights.map((item) => item.max)) / section.h);
+    const made = madeRange(catalog.styles.find((item) => item.code === styles[section.op]), panes === "triple");
+    if (!made) return null;
+    range.minW = Math.max(range.minW, made.minW / section.w);
+    range.maxW = Math.min(range.maxW, made.maxW / section.w);
+    range.minH = Math.max(range.minH, made.minH / section.h);
+    range.maxH = Math.min(range.maxH, made.maxH / section.h);
   }
   return range;
 }
+
+/**
+ * How a style is made at this size, as pricing grades it: its worst part (lib/windowFit). "custom" is a
+ * picture window past 72" made on request; "note" is made, with something to know. `brickmouldIn` counts
+ * toward a one-part triple's glass area, as on the quote.
+ */
+export function typeFit(catalog: QuoteCatalog | null, frame: LookFrame, type: VinylType, panes: Panes, w: number, h: number,
+  brickmouldIn = 0): SectionFit {
+  const styles = seriesStyles(catalog, frame, type);
+  if (!catalog || !styles) return { status: "fits", reason: null };
+  const parts = sectionsOf(type);
+  let out: SectionFit = { status: "fits", reason: null };
+  for (const section of parts) {
+    const style = catalog.styles.find((item) => item.code === styles[section.op]);
+    const fit = sectionFit(style, w * section.w, h * section.h, panes === "triple", { brickmouldIn: parts.length === 1 ? brickmouldIn : 0, label: SECTION_NAMES[section.op] });
+    if (FIT_RANK[fit.status] > FIT_RANK[out.status]) out = fit;
+  }
+  return out;
+}
+
+/** What a customer calls each part: no model codes in the walkthrough. */
+const SECTION_NAMES: Record<string, string> = {
+  casement: "casement", awning: "awning", fixed: "picture window", slim_fixed: "picture window",
+  single_slider: "slider", double_slider: "slider", single_hung: "hung window", double_hung: "hung window",
+};
+
+/** How far the 1" brickmould grows a window in its own frame on each side (quote.py SINGLE_FRAME_BRICKMOULD_WIDTHS), or 0 with none. */
+export const brickmouldInches = (trim: WalkTrim, frame: LookFrame) =>
+  (trim.brickmould ?? trim.usual?.brickmould) ? (FRAME_SERIES[frame] === "classic" ? 0.9563 : 0.9421) : 0;
 
 export function inRange(range: SizeRange | null, w: number, h: number): boolean {
   if (!range) return true;
@@ -642,11 +672,9 @@ export function walkAssumptions(look: Look, windows: WalkWindow[]): string[] {
 // ---------------------------------------------------------------- three ways to do the house
 
 /** The comparison most customers ask for, in the colours and grilles they already picked. */
-export const THREE_WAYS: Array<{ key: string; name: string; line: string; why: string; change: Partial<Look> }> = [
-  { key: "good", name: "Good", line: "Classic frame, double glass", why: "The all-rounder: clean, square lines that suit most homes.", change: { frame: "v83", panes: "double" } },
-  { key: "better", name: "Better", line: "Classic frame, triple glass", why: "The same look, warmer to sit beside in winter.", change: { frame: "v83", panes: "triple" } },
-  { key: "best", name: "Best", line: "Heritage Max frame, triple glass", why: "The slimmest frame: about 40% less of it, so more glass and light.", change: { frame: "v114", panes: "triple" } },
-];
+/** Good, Better, Best: the house packages, as everywhere else (lib/goodBetterBest). */
+export const THREE_WAYS: Array<{ key: string; name: string; line: string; why: string; change: Partial<Look> }> =
+  TIERS.map((tier) => ({ key: tier.key, name: tier.name, line: tier.line, why: tier.why, change: { ...tier.look } }));
 
 // ---------------------------------------------------------------- a design made on the website
 

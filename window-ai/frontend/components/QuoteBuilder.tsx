@@ -30,6 +30,11 @@ import {
   WindowDetails,
   WindowElevation,
   WindowSectionOperation,
+  fitWindow,
+  fitWindows,
+  fetchUsualSetup,
+  type UsualSetup,
+  type WindowFit,
 } from "@/lib/api";
 import { estimateToDraft, newEstimateLineId } from "@/lib/quoteHandoff";
 import { describeWindowSpec } from "@/lib/productDescriptions";
@@ -38,12 +43,14 @@ import LocationInput from "@/components/LocationInput";
 import { isAtLeast, numericInputValue, NumericInputValue } from "@/lib/numericInput";
 import { groupWindowStyles, windowStyleLabel } from "@/lib/styleOptions";
 import { getCombinationSuggestion } from "@/lib/windowSuggestions";
+import { fitTag, fitWords, lowerFirst, sectionFit } from "@/lib/windowFit";
 import WindowConfigurator, { ConfiguratorValue } from "@/components/WindowConfigurator";
 import PatioDoorConfigurator, { PatioDoorValue } from "@/components/PatioDoorConfigurator";
 import BayConfigurator, { BayValue } from "@/components/BayConfigurator";
 import WindowUnitDrawing from "@/components/WindowUnitDrawing";
 import { LayoutNode, layoutFromLegacySpec, seriesOfStyle, STYLE_OPERATIONS, tryResolveLayout, WindowOperation } from "@/lib/windowLayout";
-import HousePackages from "@/components/estimate/HousePackages";
+import HousePackages, { type PackagePreview } from "@/components/estimate/HousePackages";
+import { startFromUsual, usualParts } from "@/lib/usualSetup";
 import { applyPackageToSpec, draftMatchesPackage, packageDraftPatch } from "@/lib/housePackages";
 import { InternalOnly, overrideReasonFor, useViewMode } from "@/lib/viewMode";
 import PriceCheckPanel from "@/components/estimate/PriceCheckPanel";
@@ -566,6 +573,8 @@ function customQuoteOf(value: unknown): CustomQuoteEntry | null {
     : null;
 }
 
+const KEEP_ENERGY_STAR_KEY = "bvs.keepEnergyStar";
+
 function toQuoteLine(draft: Draft, catalog: QuoteCatalog | null): QuoteLineInput {
   const line = productLine(draft, catalog);
   // Window City's price for a custom size rides on the line; the engine uses it only while the line is unchanged.
@@ -974,6 +983,11 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
   const [favouritesError, setFavouritesError] = useState<string | null>(null);
   const [favouritesNotice, setFavouritesNotice] = useState<string | null>(null);
   const [packageNotice, setPackageNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [packagePreview, setPackagePreview] = useState<PackagePreview | null>(null);
+  // A new estimate's first window starts as the usual setup (lib/usualSetup), once, if nobody changed it yet.
+  const [usual, setUsual] = useState<UsualSetup | null>(null);
+  const [startedUsual, setStartedUsual] = useState(false);
+  const usualTried = useRef(false);
   const { mode: presentationMode, managerTokenRequired } = useViewMode();
   const internal = presentationMode === "internal";
   const [loading, setLoading] = useState(true);
@@ -1029,6 +1043,31 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
       .catch((reason) => setError(reason instanceof Error ? reason.message : "Could not load the selected project."))
       .finally(() => setProjectLoading(false));
   }, [projectId]);
+
+  useEffect(() => {
+    if (editMode) return;
+    fetchUsualSetup().then(setUsual).catch(() => undefined); // no usual setup: the plain start stays
+  }, [editMode]);
+
+  useEffect(() => {
+    if (usualTried.current || editMode || !usual || !catalog || projectLoading || lines.length) return;
+    usualTried.current = true;
+    // An estimate that already has windows: new ones follow those, not the company's usual.
+    if (project?.windows.length || !["unit", "window"].includes(draft.type)) return;
+    const next = startFromUsual(draft, emptyDraft(draft.style, draft.type), usual, { extra: { unit_series: usual.setup.unit_series } });
+    if (!next) return;
+    setDraft(next);
+    setStartedUsual(true);
+  }, [editMode, usual, catalog, projectLoading, project, lines.length, draft]);
+
+  function plainStart() {
+    const plain = emptyDraft(draft.style, draft.type);
+    patchDraft({
+      colour_ext: plain.colour_ext, colour_int: plain.colour_int, loe180: plain.loe180, i89: plain.i89, gas: plain.gas, triple: plain.triple,
+      brickmould: plain.brickmould, wood_jamb: plain.wood_jamb, jamb_depth: plain.jamb_depth, unit_series: plain.unit_series,
+    });
+    setStartedUsual(false);
+  }
 
   // Adding to a project that already has products: price with its strategy,
   // so the live price matches what the project will be priced at.
@@ -1086,6 +1125,25 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
   }, [catalog, editMode, editHydrationKey, editWindowId, hydratedEditId, project]);
 
   const currentLine = useMemo(() => toQuoteLine(draft, catalog), [draft, catalog]);
+  // The window being designed, from pricing's fit check (services/window_fit.py): made or not, and each
+  // glass's ENERGY STAR rating, for the glass cards. The last answer stays up while the next one loads.
+  const fitKey = draft.type === "unit" && Number(draft.width) > 0 && Number(draft.height) > 0 ? JSON.stringify(currentLine) : null;
+  const [lineFit, setLineFit] = useState<WindowFit | null>(null);
+  useEffect(() => {
+    if (!fitKey) return undefined;
+    let live = true;
+    const timer = setTimeout(() => {
+      fitWindow(JSON.parse(fitKey), "full").then((fit) => { if (live) setLineFit(fit); }).catch(() => undefined);
+    }, 500);
+    return () => { live = false; clearTimeout(timer); };
+  }, [fitKey]);
+  // "Keep it ENERGY STAR" stays on for the rep until they turn it off.
+  const [keepEnergyStar, setKeepEnergyStar] = useState(false);
+  useEffect(() => { setKeepEnergyStar(window.localStorage.getItem(KEEP_ENERGY_STAR_KEY) === "1"); }, []);
+  const changeKeepEnergyStar = (on: boolean) => {
+    setKeepEnergyStar(on);
+    window.localStorage.setItem(KEEP_ENERGY_STAR_KEY, on ? "1" : "0");
+  };
   const currentDetails = useMemo(
     () => toWindowDetails(orderDetails, currentLine, catalog, savedDetails),
     [orderDetails, currentLine, catalog, savedDetails],
@@ -1236,16 +1294,42 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
   }
 
   /** Move every saved line to a house package; lines its series can't make stay as they are. */
-  function applyPackageToAllLines(pkg: HousePackage) {
+  /** "All lines": each line on the package first, checked by the price book (made? ENERGY STAR?), before anything changes. */
+  async function applyPackageToAllLines(pkg: HousePackage) {
     if (!lines.length) return;
-    const confirmed = window.confirm(
-      `Put all ${lines.length} line${lines.length === 1 ? "" : "s"} on ${pkg.name}?\n\n` +
-        `Windows move to ${pkg.series_label || pkg.series} with its glass, the 1" brickmould that fits the frame and a primed jamb (measured depths stay). ` +
-        "Patio doors take the package's door glass, EP326 brickmould and kick lock. Colour, size, grilles and safety / privacy glass stay as they are.",
-    );
-    if (!confirmed) return;
+    const rows = lines.map((line) => {
+      const label = line.location || lineLabel(line.spec);
+      const moved = applyPackageToSpec(line.spec, pkg, catalog);
+      if (moved.skipped !== undefined) return { id: line.id, label, skipped: moved.skipped };
+      return { id: line.id, label, door: String(moved.spec.type || "").startsWith("patio"), spec: moved.spec };
+    });
+    setPackagePreview({ pkg, loading: true, rows: rows.map(({ id, label, skipped, door }) => ({ id, label, skipped, door })) });
+    const checked = rows.filter((row) => row.spec && !row.door && ["unit", "window"].includes(String(row.spec.type || "window")));
+    let byId = new Map<string, WindowFit>();
+    try {
+      const fits = checked.length ? await fitWindows(checked.map((row) => row.spec!)) : [];
+      byId = new Map(checked.map((row, index) => [row.id, fits[index]]));
+    } catch {
+      // No check: the rows say so, and the package can still be applied.
+    }
+    setPackagePreview((current) => (current && current.pkg.id === pkg.id
+      ? { ...current, loading: false, rows: current.rows.map((row) => ({ ...row, fit: byId.get(row.id) ?? null })) }
+      : current));
+  }
+
+  function confirmPackage(only: "made" | "all") {
+    const preview = packagePreview;
+    if (!preview) return;
+    const pkg = preview.pkg;
+    // A window that isn't made on the package stays as quoted, with the reason.
+    const held = new Map(only === "made" ? preview.rows.filter((row) => row.fit?.status === "no").map((row) => [row.id, lowerFirst(fitWords("no", row.fit!.reasons[0])?.title || "not made like this")]) : []);
+    setPackagePreview(null);
     const skipped: string[] = [];
     const next = lines.map((line) => {
+      if (held.has(line.id)) {
+        skipped.push(`${line.location || lineLabel(line.spec)}: ${held.get(line.id)}`);
+        return line;
+      }
       // The line open in the editor is the form itself: the form takes the package and saves with it.
       if (editMode && line.id === selectedEditLineId) return line;
       const moved = applyPackageToSpec(line.spec, pkg, catalog);
@@ -1256,12 +1340,12 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
       return { ...line, spec: moved.spec, description: descriptionForUpdatedSpec(line, moved.spec, line.details, catalog) };
     });
     setLines(next);
-    const form = editMode ? packageDraftPatch(draft, pkg, catalog) : null;
+    const form = editMode && !held.has(selectedEditLineId || "") ? packageDraftPatch(draft, pkg, catalog) : null;
     if (form?.patch) patchDraft(form.patch);
     else if (form?.problem && editingLine) skipped.push(`${editingLine.location || lineLabel(editingLine.spec)}: ${form.problem}`);
     setResult(null);
     setPackageNotice(skipped.length
-      ? { tone: "error", text: `${pkg.name} applied; left as they were: ${skipped.join("; ")}` }
+      ? { tone: "error", text: `${pkg.name} is on the rest. Left as they were: ${skipped.join("; ")}.` }
       : { tone: "ok", text: `All ${lines.length} line${lines.length === 1 ? "" : "s"} on ${pkg.name}.` });
   }
 
@@ -1653,6 +1737,10 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
           onUse={applyPackageToDraft}
           onApplyAll={applyPackageToAllLines}
           notice={packageNotice}
+          preview={packagePreview}
+          onConfirm={confirmPackage}
+          onCancel={() => setPackagePreview(null)}
+          thisLine={draft.type === "unit" && fitKey && lineFit?.packages ? Object.fromEntries(lineFit.packages.map((item) => [item.key, item])) : undefined}
         />
       ) : null}
 
@@ -1668,6 +1756,9 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
             onLocationChange={changeLocation}
             primaryAction={primaryAction}
             editingLabel={editingLabel}
+            fit={fitKey ? lineFit : null}
+            keepEnergyStar={keepEnergyStar}
+            onKeepEnergyStar={changeKeepEnergyStar}
           />
         ) : configuratorLoading
       ) : null}
@@ -1740,6 +1831,16 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
               notice={favouritesNotice}
               error={favouritesError}
             />
+            {startedUsual && usual ? (() => {
+              const parts = usualParts(usual);
+              return (
+                <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600" title={parts.why}>
+                  <span className="font-semibold text-slate-800">✓ {parts.headline}</span>
+                  <span className="text-slate-500">{parts.summary}</span>
+                  <button type="button" className="ml-auto font-semibold text-brand-700 underline-offset-2 hover:underline" onClick={plainStart}>Plain start instead</button>
+                </p>
+              );
+            })() : null}
           </div>
 
           {draft.type === "window" || draft.type === "combination" ? (
@@ -1749,7 +1850,12 @@ export default function QuoteBuilder({ projectId, editWindowId, editWindows = fa
               <select className="input" value={draft.style} onChange={(e) => update("style", e.target.value)}>
                 {catalog ? groupWindowStyles(catalog.styles).map((group) => (
                   <optgroup key={group.collection} label={group.label}>
-                    {group.styles.map((style) => <option key={style.code} value={style.code}>{windowStyleLabel(style)}</option>)}
+                    {group.styles.map((style) => {
+                      // How each style is made at the size typed (lib/windowFit), so a rep sees it before picking.
+                      const w = Number(draft.width), h = Number(draft.height);
+                      const tag = w > 0 && h > 0 ? fitTag(sectionFit(style, w, h, Boolean(draft.triple || draft.tri_pane_lami)).status) : "";
+                      return <option key={style.code} value={style.code}>{windowStyleLabel(style)}{tag ? ` — ${tag.toLowerCase()}` : ""}</option>;
+                    })}
                   </optgroup>
                 )) : null}
               </select>

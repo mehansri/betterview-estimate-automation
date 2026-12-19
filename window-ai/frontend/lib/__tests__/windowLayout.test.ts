@@ -60,10 +60,12 @@ describe("window layouts", () => {
     expect(resolveLayout(combo!.layout, combo!.width, combo!.height).sections.map((s) => s.node.op)).toEqual(["fixed", "casement"]);
   });
 
-  it("checks printed size ranges like the engine", () => {
-    const style = { code: "WC-100", size_ranges: [{ label: "Double", ranges: [{ min: 12.5, max: 32 }, { min: 13, max: 72 }, { min: 32, max: 36 }, { min: 72, max: 78 }] }] };
+  it("checks section sizes like the engine", () => {
+    const style = { code: "WC-100", name: "CASEMENT", size_ranges: [{ label: "Double", ranges: [{ min: 12.5, max: 32 }, { min: 13, max: 72 }, { min: 32, max: 36 }, { min: 72, max: 78 }] }],
+      limits: { casement: true, casement_max_h: 72 } };
     expect(sectionSizeProblem(style, 30, 60, false)).toBeNull();
-    expect(sectionSizeProblem(style, 40, 60, false)).toContain("12.5–36");
+    expect(sectionSizeProblem(style, 40, 60, false)).toMatchObject({ status: "no", reason: expect.stringContaining("12 1/2–36\" wide") });
+    expect(sectionSizeProblem(style, 30, 76, false)?.reason).toMatch(/taller than 72"/);
   });
 
   it("describes units exactly like the backend", () => {

@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import copy
 from datetime import datetime, timezone
+from typing import Literal, Optional
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Header, HTTPException
+from pydantic import BaseModel, Field
 
 from api.schemas.customer_estimates import CompareWindowsRequest, CompareWindowsResponse
 from api.security import manager_authorized, manager_token_configured
@@ -307,6 +309,45 @@ def quote_line_insights(body: QuoteLineInput) -> dict:
     from services.windowcity.insights import line_insights
 
     return line_insights(body.model_dump(mode="json"))
+
+
+@router.get("/quotes/usual-setup")
+def quote_usual_setup() -> dict:
+    """What a new window starts as: the frame line, colours, glass and trim quoted most on past estimates
+    (services/usual_setup.py), or the Good house package when there are too few on file. No prices."""
+    from services.usual_setup import usual_setup
+
+    try:
+        with get_session() as session:
+            return usual_setup(session)
+    except Exception:  # no database here: start from the house default
+        return usual_setup(None)
+
+
+class FitRequest(BaseModel):
+    """One window to steer (``spec``), or many to check at once (``lines``, e.g. every measure-sheet row)."""
+
+    spec: Optional[QuoteLineInput] = None
+    lines: Optional[list[QuoteLineInput]] = Field(default=None, max_length=200)
+    detail: Literal["full", "status"] = "full"
+
+
+@router.post("/quotes/fit")
+def quote_fit(body: FitRequest) -> dict:
+    """Does it fit? For one window: whether it is made as it is, every other window type, glass and
+    house package for the same opening, fixes for what doesn't fit, and ENERGY STAR on each.
+
+    Graded by pricing each choice, so the screens can't offer what the quote then refuses. No costs:
+    the customer walkthrough uses it too.
+    """
+    from services.window_fit import fit, fit_many
+
+    if body.spec is not None:
+        return fit(body.spec.model_dump(mode="json"), detail=body.detail)
+    if body.lines:
+        return {"lines": fit_many([line.model_dump(mode="json") for line in body.lines],
+                                  detail="status" if body.detail == "full" and len(body.lines) > 1 else body.detail)}
+    raise HTTPException(status_code=422, detail="Send a window as spec, or windows as lines.")
 
 
 @router.post("/quotes/compare-windows", response_model=CompareWindowsResponse)

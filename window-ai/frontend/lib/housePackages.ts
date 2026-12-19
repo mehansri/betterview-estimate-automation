@@ -224,6 +224,18 @@ export function draftMatchesPackage(draft: PackageDraftFields, pkg: HousePackage
 
 const STAR = { most_efficient: "Most Efficient", qualified: "Qualified" } as const;
 
+/** Customers hear "the factory", never the maker or its order system; reps keep the exact words. */
+export const forCustomer = (text: string) => text
+  .replace(/Cantor refuses/g, "the factory won't make")
+  .replace(/\b(?:Window City|Cantor)\b/g, "the factory");
+
+/** The package's ENERGY STAR level across its styles: Most Efficient only when every style is, none if one isn't. */
+export function packageStar(pkg: HousePackage): "most_efficient" | "qualified" | null {
+  const stars = (["casement", "awning", "fixed"] as const).map((op) => pkg.energy[op]).filter(Boolean).map((rating) => rating!.energy_star);
+  if (!stars.length || stars.some((star) => !star)) return null;
+  return stars.every((star) => star === "most_efficient") ? "most_efficient" : "qualified";
+}
+
 /** "Casement ER 43 · Awning ER 43 · Fixed ER 48 — ENERGY STAR Most Efficient" */
 export function packageEnergyLine(pkg: HousePackage): string {
   const parts = (["casement", "awning", "fixed"] as const)

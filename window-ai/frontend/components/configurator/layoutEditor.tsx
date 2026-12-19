@@ -5,6 +5,7 @@ import type { NumericInputValue } from "@/lib/numericInput";
 import WindowUnitDrawing from "@/components/WindowUnitDrawing";
 import { ChipGroup, OptionCard, SectionTitle } from "@/components/configurator/parts";
 import { grillesSpec, TEMPERED_CHOICES, temperedChoices, temperedSides, type FinishOptions } from "@/lib/productOptions";
+import { fitTag, fitWords, type SectionFit } from "@/lib/windowFit";
 import {
   DivisionSize,
   dragJoint,
@@ -169,7 +170,7 @@ export function PresetGrid({ groups, activeId, colour, onPick }: { groups: Array
 }
 
 /** Which section is selected, and the product palette for it. */
-export function SectionPalette({ editor, operations, colour, seriesNote, tools, frost = true, wholeTempered = 0, triple = false, noun = "section" }: { editor: LayoutEditor; operations: Set<WindowOperation>; colour: string; seriesNote?: string; tools?: ReactNode; frost?: boolean; /** Sides tempered on the whole window, from Glass & finish. */ wholeTempered?: number; /** Triple glass, which can have all three panes tempered. */ triple?: boolean; noun?: string }) {
+export function SectionPalette({ editor, operations, colour, seriesNote, tools, frost = true, wholeTempered = 0, triple = false, noun = "section", fitOf }: { editor: LayoutEditor; operations: Set<WindowOperation>; colour: string; seriesNote?: string; tools?: ReactNode; frost?: boolean; /** Sides tempered on the whole window, from Glass & finish. */ wholeTempered?: number; /** Triple glass, which can have all three panes tempered. */ triple?: boolean; noun?: string; /** How each type is made at the selected sections' sizes (lib/windowFit), to steer before picking. */ fitOf?: (op: WindowOperation) => SectionFit | null }) {
   const { resolved, selectedSections, primary } = editor;
   const tempered = selectedSections.map((section) => temperedSides(section.node.glazing?.tempered));
   const whole = TEMPERED_CHOICES.find((choice) => choice.id && choice.id === wholeTempered);
@@ -191,15 +192,20 @@ export function SectionPalette({ editor, operations, colour, seriesNote, tools, 
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
           {PALETTE.filter((item) => operations.has(item.leaf.op)).map((item) => {
             const active = selectedSections.length > 0 && selectedSections.every((section) => sameLeaf(section.node, item.leaf));
+            const fit = fitOf?.(item.leaf.op) ?? null;
+            const tag = fit ? fitTag(fit.status) : "";
             return (
-              <OptionCard key={item.key} active={active} onClick={() => editor.applyLeaf(item.leaf)} className="flex flex-col items-center p-2">
-                <span className="flex h-16 items-center"><WindowUnitDrawing layout={item.leaf} width={28} height={40} colour={colour} size={56} showDimensions={false} /></span>
-                <span className="mt-1 text-center text-[11px] font-semibold leading-tight text-slate-700">{item.label}</span>
-              </OptionCard>
+              <div key={item.key} title={fit?.reason ? Object.values(fitWords(fit.status, fit.reason) || {}).join(". ") : undefined} className="flex">
+                <OptionCard active={active} onClick={() => editor.applyLeaf(item.leaf)} className="flex w-full flex-col items-center p-2">
+                  <span className={`flex h-16 items-center ${fit?.status === "no" ? "opacity-40" : ""}`}><WindowUnitDrawing layout={item.leaf} width={28} height={40} colour={colour} size={56} showDimensions={false} /></span>
+                  <span className="mt-1 text-center text-[11px] font-semibold leading-tight text-slate-700">{item.label}</span>
+                  {tag ? <span className={`mt-0.5 text-center text-[10px] leading-tight ${fit?.status === "no" ? "text-amber-800" : "text-slate-500"}`}>{tag}</span> : null}
+                </OptionCard>
+              </div>
             );
           })}
         </div>
-        <p className="mt-2 text-[11px] text-slate-500">Hinge sides are as seen from outside. {seriesNote || ""}</p>
+        <p className="mt-2 text-[11px] text-slate-500">Hinge sides are as seen from outside.{fitOf && primary ? " Faded types aren't made at this size: point at one to see why." : ""} {seriesNote || ""}</p>
       </div>
 
       {tools}

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { QuoteCatalog } from "@/lib/api";
 import { grilleGrid } from "@/lib/grilleGrid";
 import {
-  designFor, exceptionsTo, inRange, type Look, lookLine, lookNotes, newWindow, optionLine, optionLineWith, overridesBetween, rangeText, settleLook, sizeRange, specFor, START_LOOK, START_TRIM, THREE_WAYS, tierBetween, type WalkWindow, websiteDesign,
+  designFor, exceptionsTo, inRange, type Look, lookLine, lookNotes, newWindow, optionLine, optionLineWith, overridesBetween, rangeText, settleLook, sizeRange, specFor, typeFit, START_LOOK, START_TRIM, THREE_WAYS, tierBetween, type WalkWindow, websiteDesign,
 } from "@/lib/windowWalkthrough";
 
 const look = (change: Partial<Look> = {}): Look => ({ ...START_LOOK, ...change });
@@ -133,8 +133,10 @@ describe("sizes", () => {
   const ranges = (w: [number, number], h: [number, number]) => [{ min: w[0], max: w[1] }, { min: h[0], max: h[1] }];
   const catalog = {
     styles: [
-      { code: "WC-100", name: "CASEMENT", collection: "CLASSIC", size_ranges: [{ label: "Double", ranges: ranges([12.5, 36], [13, 72]) }, { label: "Triple", ranges: ranges([12.5, 32], [13, 72]) }] },
-      { code: "WC-175", name: "FIXED", collection: "CLASSIC", size_ranges: [{ label: "Double", ranges: ranges([12, 84], [12, 90]) }, { label: "Triple", ranges: ranges([12, 84], [12, 90]) }] },
+      { code: "WC-100", name: "CASEMENT", collection: "CLASSIC", size_ranges: [{ label: "Double", ranges: ranges([12.5, 36], [13, 72]) }, { label: "Triple", ranges: ranges([12.5, 32], [13, 72]) }],
+        limits: { casement: true, casement_max_h: 72, triple_warn_w: 36, triple_max_sqft: 35, even_inch: true } },
+      { code: "WC-175", name: "FIXED", collection: "CLASSIC", size_ranges: [{ label: "Double", ranges: ranges([12, 84], [12, 90]) }, { label: "Triple", ranges: ranges([12, 84], [12, 90]) }],
+        limits: { max: [72, 72], custom_up_to: [96, 70], triple_max_sqft: 35, even_inch: true } },
     ],
     layout: { series: [{ id: "classic", label: "", operations: [], styles: { casement: "WC-100", fixed: "WC-175" } }] },
   } as unknown as QuoteCatalog;
@@ -149,6 +151,25 @@ describe("sizes", () => {
     expect(sizeRange(catalog, "v83", "casement", "double", "lam")!.maxW).toBe(36);
     expect(rangeText(three)).toBe("50″ to 144″ wide and 13″ to 72″ tall");
     expect(sizeRange(null, "v83", "casement", "double")).toBeNull();
+    // A picture window is made to 72" x 72" in one frame; past that it is a custom size.
+    expect(sizeRange(catalog, "v83", "picture", "double")).toMatchObject({ maxW: 72, maxH: 72 });
+  });
+
+  it("grades a style at a size as pricing does, its worst part first", () => {
+    expect(typeFit(catalog, "v83", "picture", "double", 60, 60).status).toBe("fits");
+    expect(typeFit(catalog, "v83", "picture", "double", 80, 60)).toMatchObject({ status: "custom" });
+    expect(typeFit(catalog, "v83", "picture", "double", 100, 60).status).toBe("no");
+    expect(typeFit(catalog, "v83", "casement", "double", 30, 80).reason).toMatch(/^The casement isn't made taller than 72"/);
+    // Customers see plain names, never a model code.
+    expect(typeFit(catalog, "v83", "picture", "double", 80, 60).reason).toMatch(/^The picture window at 80" × 60" is a custom size/);
+    for (const [w, h] of [[30, 80], [80, 60], [100, 60], [8, 8]]) expect(typeFit(catalog, "v83", "casement", "double", w, h).reason || "").not.toMatch(/\b(WC|HC)-\d/);
+    expect(typeFit(catalog, "v83", "casement", "triple", 34, 50).status).toBe("note");
+    // A three-part's casements are a quarter of it each: 160" wide makes 40" casements.
+    expect(typeFit(catalog, "v83", "three", "double", 160, 60).status).toBe("no");
+    // The brickmould counts toward a one-part triple's glass area.
+    expect(typeFit(catalog, "v83", "picture", "triple", 70, 70).status).toBe("fits");
+    expect(typeFit(catalog, "v83", "picture", "triple", 70, 70, 0.9563).status).toBe("no");
+    expect(typeFit(null, "v83", "picture", "double", 300, 300).status).toBe("fits");
   });
 });
 
@@ -178,7 +199,7 @@ describe("a design from the website", () => {
 
 it("says a look in one line", () => {
   expect(lookLine(look({ frame: "v114", out: "black", panes: "triple", grille: "grid" }))).toBe("Heritage Max, black outside, white inside, triple glass, colonial grilles");
-  expect(lookLine({ ...look(), ...THREE_WAYS[0].change })).toBe("Classic, white inside and out, double glass");
+  expect(lookLine({ ...look(), ...THREE_WAYS[0].change })).toBe("Classic, white inside and out, double glass, extra-warm coating");
   // An option says which rooms it's for once the estimate has other windows.
   expect(optionLine(look())).toBe("Classic, white inside and out, double glass");
   expect(optionLine(look(), ["Kitchen", "Bathroom", "Kitchen"])).toBe("Kitchen and Bathroom: Classic, white inside and out, double glass");

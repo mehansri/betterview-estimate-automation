@@ -18,7 +18,7 @@ import {
 } from "@/components/windowDesigner/windowOptions";
 import { layersOf } from "@/components/windowDesigner/windowSections";
 import {
-  appendCustomerEstimateLines, compareWindows, type CustomerEstimate, type EstimateTier, fetchCustomerEstimate, fetchQuoteCatalog, isLockedStatus,
+  appendCustomerEstimateLines, compareWindows, type CustomerEstimate, type EstimateTier, fetchCustomerEstimate, fetchQuoteCatalog, type FitFix, fitWindow, isLockedStatus,
   priceCustomerEstimate, type QuoteCatalog, updateCustomerEstimate, type WindowComparison,
 } from "@/lib/api";
 import { freshOptionNames, optionName } from "@/lib/doorWalkthrough";
@@ -27,10 +27,12 @@ import { jambDepthOptions } from "@/lib/productOptions";
 import { estimateToDraft, newEstimateLineId } from "@/lib/quoteHandoff";
 import { useViewMode } from "@/lib/viewMode";
 import type { LayoutNode } from "@/lib/windowLayout";
+import { fitWords, usable } from "@/lib/windowFit";
+import FixChoices, { customerFixLabel, type FixChoice } from "@/components/configurator/FixChoices";
 import { notShown, type Opened, openEstimate, savedEstimate, type SavedLook, wordsWith } from "@/lib/windowReopen";
 import {
-  asUnit, countText, countWindows, designFor, exceptionsTo, inRange, isMixed, lineFor, type Look, LOOK_FRAMES, LOOK_GRILLES, LOOK_KEYS, type LookFrame, type LookKey, lookLine, lookNotes, mainWindow, mixedLine, newWindow,
-  optionLine, optionLineWith, rangeText, settleLook, type SizeRange, sizeRange, sizeText, specFor, START_LOOK, START_TRIM, START_WALL, styleName, THREE_WAYS, tierBetween, walkAssumptions, type WalkTrim,
+  asUnit, brickmouldInches, countText, countWindows, designFor, exceptionsTo, isMixed, lineFor, type Look, LOOK_FRAMES, LOOK_GRILLES, LOOK_KEYS, type LookFrame, type LookKey, lookLine, lookNotes, mainWindow, mixedLine, newWindow,
+  optionLine, optionLineWith, rangeText, settleLook, type SizeRange, sizeRange, sizeText, specFor, START_LOOK, START_TRIM, START_WALL, styleName, THREE_WAYS, tierBetween, typeFit, walkAssumptions, type WalkTrim,
   type WalkWindow, websiteDesign, withLook, usualType,
 } from "@/lib/windowWalkthrough";
 
@@ -151,6 +153,9 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
   const [windows, setWindows] = useState<WalkWindow[]>(() => [newWindow(FIRST_ID)]);
   const [active, setActive] = useState(FIRST_ID);
   const [trim, setTrim] = useState<WalkTrim>(START_TRIM);
+  /** "Keep it ENERGY STAR": glass that would leave a window without it can't be picked. */
+  const [keepStar, setKeepStar] = useState(false);
+  const [starBlocked, setStarBlocked] = useState(false);
   const [wall, setWall] = useState<Wall>(START_WALL);
   const [saved, setSaved] = useState<SavedLook[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
@@ -252,6 +257,22 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
 
   const shown = useMemo(() => settleLook(look), [look]);
   const win = windows.find((item) => item.id === active) || windows[0];
+
+  // Is the window on screen made at its size? The quick answer is here (lib/windowFit, pricing's own rules);
+  // when it isn't, the server finds the ways to divide it that are (services/window_fit.py).
+  const bmIn = brickmouldInches(trim, shown.frame);
+  const winFit = catalog && !win.shape ? typeFit(catalog, shown.frame, win.type, designFor(look, win).design.panes, win.w, win.h, bmIn) : null;
+  const fixSpec = winFit && !usable(winFit.status) && catalog ? JSON.stringify(specFor(look, win, trim, catalog)) : null;
+  const [found, setFound] = useState<{ spec: string; fixes: FitFix[] } | null>(null);
+  useEffect(() => {
+    if (!fixSpec) return undefined;
+    let live = true;
+    const timer = setTimeout(() => {
+      fitWindow(JSON.parse(fixSpec), "status").then((fit) => { if (live) setFound({ spec: fixSpec, fixes: fit.fixes }); }).catch(() => undefined);
+    }, 300);
+    return () => { live = false; clearTimeout(timer); };
+  }, [fixSpec]);
+  const divisions = found && found.spec === fixSpec ? found.fixes.filter((fix) => fix.kind === "divide") : [];
 
   // The window on screen is always in sight in the strip, also the one just added at its end.
   const strip = useRef<HTMLUListElement | null>(null);
@@ -376,6 +397,26 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
     const added = option.project_total != null && data.project_total != null ? option.project_total - data.project_total : option.total - data.total;
     return { total: option.total, project: option.project_total, change: difference(added), energy: (lineId) => option.energy[lineId] ?? ownEnergy(lineId) };
   }
+
+  /** Every window (not a patio door) is ENERGY STAR with this choice: true, false, or null until it is priced. */
+  function starredWith(id: string): boolean | null {
+    const found = priced(id);
+    if (!found || found.total == null) return null;
+    return windows.filter((item) => item.shape?.kind !== "patio").every((item) => found.energy(item.id).startsWith("ENERGY STAR"));
+  }
+  /** Picks a glass choice, unless "Keep it ENERGY STAR" is on and it would lose it somewhere. */
+  function pickStarred(id: string, then: () => void) {
+    if (keepStar && starredWith(id) === false) { setStarBlocked(true); return; }
+    setStarBlocked(false);
+    then();
+  }
+  const starTag = (id: string) => {
+    const starred = starredWith(id);
+    if (starred === null) return null;
+    // Only the good news, unless "Keep it ENERGY STAR" is on: then say why a choice is held back.
+    if (starred) return <span className="ml-1 inline-block rounded bg-[#0b7a43] px-1.5 py-px align-middle text-[0.66rem] font-bold uppercase tracking-wide text-white">ENERGY STAR</span>;
+    return keepStar ? <span className="ml-1 align-middle text-[0.74rem] font-semibold text-[#7a4a00]">not ENERGY STAR</span> : null;
+  };
 
   /** The small price under a choice. Nothing for the one already picked. */
   function cost(id: string, on: boolean, inline = false) {
@@ -658,7 +699,7 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
   const locked = isLockedStatus(project.status);
   const editingIndex = saved.findIndex((option) => option.id === editing);
   /** A window the price book has no such size for. It may still get a price, but it can't be ordered like this. */
-  const misfit = (item: WalkWindow) => !item.shape && !inRange(sizeRange(catalog, settleLook(look).frame, item.type, designFor(look, item).design.panes, item.safe), item.w, item.h);
+  const misfit = (item: WalkWindow) => !item.shape && typeFit(catalog, shown.frame, item.type, designFor(look, item).design.panes, item.w, item.h, bmIn).status === "no";
   const misfits = windows.filter((item) => misfit(item) || own?.lines.some((line) => line.id === item.id && (line.error || line.review.length)));
   /** What a window is called: its room, or its number as on the estimate page. */
   const nameOf = (item: WalkWindow) => {
@@ -849,8 +890,8 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
   const frame = frameOf(shown.frame);
   const outName = colourOf(shown.out).name;
   const range = win.shape ? null : sizeRange(catalog, shown.frame, win.type, design.panes, win.safe);
-  const fits = inRange(range, win.w, win.h);
   const fixed = range ? nearest(range, win) : null;
+  const nearer = fixed && (fixed.w !== win.w || fixed.h !== win.h) ? fixed : null;
   const report = own?.lines.find((line) => line.id === win.id);
   const energy = energyText(report?.energy);
   const plainWindow = { ...win, safe: "std" as const, frosted: false };
@@ -866,6 +907,25 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
     return line ? <p className="rounded-lg bg-[#eef5fb] px-3 py-2.5 text-[0.84rem] leading-snug text-[#24435a]">Not all the same now. {line} They stay like that until you pick one for them all.</p> : null;
   };
   const flatSpec = drawn(look, win);
+  const notStarred = own ? windows.filter((item) => item.shape?.kind !== "patio" && !(own.lines.find((line) => line.id === item.id)?.energy || "").startsWith("ENERGY STAR")) : [];
+  const starFix = coatsFor(shown).find(([key]) => key !== shown.coat && starredWith(`coat:${key}`))
+    || (shown.panes !== "triple" && starredWith("panes:triple") ? (["triple", "Triple"] as const) : undefined);
+  const starButton = notStarred.length && starFix ? (
+    <button type="button" className="font-bold underline" onClick={() => { setStarBlocked(false); if (starFix[0] === "triple") pick("panes", "triple"); else pick("coat", starFix[0] as typeof shown.coat); }}>
+      {starFix[0] === "triple" ? "Use triple glass" : `Use ${String(starFix[1]).toLowerCase()}`}
+    </button>
+  ) : null;
+  const starNote = starBlocked || notStarred.length ? (
+    <p className="rounded-lg bg-[#fff6e5] px-3 py-2.5 text-[0.84rem] leading-snug text-[#7a4a00]">
+      {starBlocked ? "That glass would leave a window without ENERGY STAR. " : ""}
+      {notStarred.length ? `${notStarred.length === 1 ? `${nameOf(notStarred[0])} isn’t` : `${notStarred.length} windows aren’t`} ENERGY STAR with this glass. ` : ""}
+      {starButton}
+    </p>
+  ) : null;
+  // With the switch off, one quiet line and the one-tap way to get it.
+  const starHint = !keepStar && starButton ? (
+    <p className="text-[0.84rem] leading-snug text-[#4d6577]">Not ENERGY STAR with this glass. {starButton}</p>
+  ) : null;
   const houseNotes = lookNotes(look);
   const others = exceptionsTo(look, windows).filter((item) => item.id !== win.id);
   // The three ways quote one window's certified rating: one that has a rating in most of them.
@@ -949,12 +1009,13 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
               {TYPES.map((key) => {
                 const on = win.type === key && !win.shape;
                 const size = sizeFor(win, key);
-                const made = inRange(sizeRange(catalog, shown.frame, key, designFor(look, { ...win, type: key, shape: undefined }).design.panes, win.safe), size.w, size.h);
+                const fit = typeFit(catalog, shown.frame, key, designFor(look, { ...win, type: key, shape: undefined }).design.panes, size.w, size.h, bmIn);
+                const made = usable(fit.status);
                 return (
-                  <button key={key} type="button" aria-pressed={on} onClick={() => pickType(key)} className={pickCard(on)}>
-                    <span className={`flex h-11 items-center justify-center ${made ? "" : "opacity-40"}`}><TypeIcon type={key} /></span>
+                  <button key={key} type="button" aria-pressed={on} onClick={() => pickType(key)} className={pickCard(on)} title={fit.reason ? Object.values(fitWords(fit.status, fit.reason) || {}).join(". ") : undefined}>
+                    <span className={`flex h-11 items-center justify-center ${made || fit.status === "custom" ? "" : "opacity-40"}`}><TypeIcon type={key} /></span>
                     <span className="mt-1.5">{typeOf(key).name}</span>
-                    <span className="mt-auto pt-1">{made ? cost(`type:${key}`, on) : <span className="block text-[0.72rem] font-normal text-[#7a4a00]">Not this size</span>}</span>
+                    <span className="mt-auto pt-1">{made ? cost(`type:${key}`, on) : fit.status === "custom" ? <span className="block text-[0.72rem] font-normal text-[#24435a]">Custom price</span> : <span className="block text-[0.72rem] font-normal text-[#7a4a00]">Not this size</span>}</span>
                   </button>
                 );
               })}
@@ -968,12 +1029,34 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
               <SizeBox key={`w-${win.id}`} label="Width" value={win.w} onChange={(w) => change({ w })} />
               <SizeBox key={`h-${win.id}`} label="Height" value={win.h} onChange={(h) => change({ h })} />
             </div>
-            {!fits && range && fixed ? (
-              <div className="rounded-lg bg-[#fff6e5] px-3 py-2.5 text-[0.84rem] leading-snug text-[#7a4a00]">
-                <p>A {type.name.toLowerCase()} window{shown.panes === "triple" ? " with triple glass" : ""} is made {rangeText(range)}.</p>
-                <button type="button" className="mt-1 font-bold underline" onClick={() => change(fixed)}>Use {sizeText(fixed)}</button>
-              </div>
-            ) : report && (report.error || report.review.length) ? <p className="rounded-lg bg-[#fff6e5] px-3 py-2.5 text-[0.84rem] leading-snug text-[#7a4a00]">{[report.error, ...report.review].filter(Boolean).join(" ")}</p> : null}
+            {winFit && !usable(winFit.status) ? (() => {
+              // A headline, one plain sentence, then the ways it is made, drawn (lib/windowFit fitWords).
+              const words = fitWords(winFit.status, winFit.reason);
+              const custom = winFit.status === "custom";
+              const choices: FixChoice[] = [
+                ...divisions.map((fix) => {
+                  const name = customerFixLabel(fix.label);
+                  const layout = fix.spec.layout as LayoutNode;
+                  return { key: fix.label, label: name, layout, width: win.w, height: win.h, onPick: () => change({ shape: { kind: "layout", name, layout } }) };
+                }),
+                ...(nearer ? [{ key: "nearer", label: `Make it ${sizeText(nearer)}`, width: nearer.w, height: nearer.h, onPick: () => change(nearer) }] : []),
+              ];
+              return (
+                <div className={`rounded-xl px-3.5 py-3 ${custom ? "bg-[#eef5fb] text-[#24435a]" : "bg-[#fff6e5] text-[#7a4a00]"}`} role="status">
+                  <p className="flex items-center gap-1.5 text-[0.95rem] font-bold"><Icon name={custom ? "info" : "alert"} size={17} />{words?.title}</p>
+                  {words?.detail ? <p className="mt-0.5 text-[0.84rem] leading-snug">{words.detail}</p> : null}
+                  {choices.length ? (
+                    <>
+                      <p className="mb-1.5 mt-3 text-[0.8rem] font-bold">{custom ? "Or pick one that's made:" : "Pick one instead:"}</p>
+                      <FixChoices look="walk" choices={choices} label={custom ? "Or make it" : "Make it"} />
+                    </>
+                  ) : null}
+                </div>
+              );
+            })() : winFit?.status === "note" ? (() => {
+              const words = fitWords(winFit.status, winFit.reason);
+              return <Note><b className="text-[#08243a]">{words?.title}.</b> {words?.detail}</Note>;
+            })() : report && (report.error || report.review.length) ? <p className="rounded-lg bg-[#fff6e5] px-3 py-2.5 text-[0.84rem] leading-snug text-[#7a4a00]">{[report.error, ...report.review].filter(Boolean).join(" ")}</p> : null}
             <button type="button" aria-expanded={measuring} onClick={() => setMeasuring(!measuring)} className="inline-flex min-h-9 items-center gap-1.5 text-[0.84rem] font-semibold text-[#0a5f96] hover:underline"><Icon name="ruler" />How to measure</button>
             {measuring ? <MeasureHelp kind="window" /> : null}
           </Part>}
@@ -1063,25 +1146,33 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
               const facts = glassOf(designFor(withLook(look, { panes: key }), plainWindow, wall).design);
               const on = shown.panes === key && !mixed("panes");
               return (
-                <ChoiceCard key={key} on={on} onClick={() => pick("panes", key)} title={text} art={<GlassCutaway panes={key} frame={colourOf(shown.out).hex} />}
+                <ChoiceCard key={key} on={on} onClick={() => pickStarred(`panes:${key}`, () => pick("panes", key))} title={text} art={<GlassCutaway panes={key} frame={colourOf(shown.out).hex} />}
                   points={[key === "triple" ? "The warmest glass to sit beside" : "Right for most homes", `${facts.feels} °C beside the glass when it’s −18 °C out`, `Loses ${facts.lost}% of the heat old glass does`]}
-                  note={<Helps cares={cares} id={`panes:${key}`} inline />}
+                  note={<><Helps cares={cares} id={`panes:${key}`} inline />{starTag(`panes:${key}`)}</>}
                   price={prices && !on ? priced(`panes:${key}`)?.change ?? "…" : undefined} />
               );
             })}
           </div>
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#cfe3d6] bg-[#f3faf5] px-3.5 py-2.5">
+            <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[#0b7a43]" checked={keepStar} onChange={(event) => { setKeepStar(event.target.checked); setStarBlocked(false); }} />
+            <span>
+              <span className="flex items-center gap-1.5 text-[0.9rem] font-bold text-[#0b5a32]"><Icon name="leaf" size={16} />Keep it ENERGY STAR</span>
+              <span className="block text-[0.8rem] leading-snug text-[#3f6b52]">Only offers glass that keeps every window ENERGY STAR certified.</span>
+            </span>
+          </label>
+          {keepStar ? starNote : starHint}
           {differ("panes")}
           <div className="grid grid-cols-3 gap-2">
             {GLASS_VIEWS.map(([key, text, icon]) => <ViewButton key={key} on={view === key} onClick={() => setView(view === key ? "outside" : key)} icon={icon}>{text}</ViewButton>)}
           </div>
           {view === "layers" ? <NumberedList items={layersOf(design)} /> : null}
           <Part title="Low-E coating" now="Invisible, in every window">
-            <div className="flex flex-wrap gap-2">{coatsFor(shown).map(([key, text]) => <Pill key={key} on={shown.coat === key && !mixed("coat")} onClick={() => pick("coat", key)}>{text}{cost(`coat:${key}`, shown.coat === key && !mixed("coat"), true)}<Helps cares={cares} id={`coat:${key}`} inline /></Pill>)}</div>
+            <div className="flex flex-wrap gap-2">{coatsFor(shown).map(([key, text]) => <Pill key={key} on={shown.coat === key && !mixed("coat")} onClick={() => pickStarred(`coat:${key}`, () => pick("coat", key))}>{text}{cost(`coat:${key}`, shown.coat === key && !mixed("coat"), true)}{starTag(`coat:${key}`)}<Helps cares={cares} id={`coat:${key}`} inline /></Pill>)}</div>
             {differ("coat")}
             <Note>{COAT_NOTES[shown.coat]}</Note>
           </Part>
           <Part title="Tint">
-            <div className="flex flex-wrap gap-2">{TINTS.map(([key, text]) => <Pill key={key} on={shown.tint === key && !mixed("tint")} onClick={() => pick("tint", key)}>{text}{cost(`tint:${key}`, shown.tint === key && !mixed("tint"), true)}</Pill>)}</div>
+            <div className="flex flex-wrap gap-2">{TINTS.map(([key, text]) => <Pill key={key} on={shown.tint === key && !mixed("tint")} onClick={() => pickStarred(`tint:${key}`, () => pick("tint", key))}>{text}{cost(`tint:${key}`, shown.tint === key && !mixed("tint"), true)}{starredWith(`tint:${key}`) === false ? starTag(`tint:${key}`) : null /* only with the switch on */}</Pill>)}</div>
             {differ("tint")}
             {TINT_NOTES[shown.tint] ? <Note>{TINT_NOTES[shown.tint]}</Note> : null}
           </Part>
@@ -1192,13 +1283,20 @@ export default function WindowWalkthrough({ projectId, start }: { projectId: str
                 const found = priced(`way:${way.key}`);
                 const on = sameLook(wayLook, look);
                 const rating = energyText(found?.energy(rated.id));
+                // One badge and two plain facts; the certified rating (ER, U-factor) is on hover.
+                const star = rating?.startsWith("ENERGY STAR Most Efficient") ? "Most Efficient" : rating?.startsWith("ENERGY STAR") ? "ENERGY STAR" : null;
+                const chip = "inline-flex items-center gap-1 rounded-full bg-[#eef3f7] px-2 py-0.5 text-[0.74rem] font-semibold text-[#24435a]";
                 return (
                   <li key={way.key}>
-                    <button type="button" aria-pressed={on} onClick={() => { setLook(wayLook); setEditing(null); }} className={`flex w-full items-start justify-between gap-4 rounded-xl p-3.5 text-left ${pickClass(on)}`}>
+                    <button type="button" aria-pressed={on} onClick={() => { setLook(wayLook); setEditing(null); }} title={rating || undefined} className={`flex w-full items-start justify-between gap-4 rounded-xl p-3.5 text-left ${pickClass(on)}`}>
                       <span className="min-w-0">
                         <span className="block text-[1rem] font-bold text-[#08243a]">{way.name} <span className="text-[0.88rem] font-semibold text-[#24435a]">· {way.line}</span></span>
                         <span className="mt-0.5 block text-[0.84rem] leading-snug text-[#4d6577]">{way.why}</span>
-                        <span className="mt-1 block text-[0.8rem] leading-snug text-[#4d6577]">{glass.feels} °C beside the glass at −18 °C · {glass.light}% daylight{rating ? ` · ${rating}` : ""}</span>
+                        <span className="mt-2 flex flex-wrap gap-1.5">
+                          {star ? <span className="inline-flex items-center gap-1 rounded-full bg-[#0b7a43] px-2 py-0.5 text-[0.7rem] font-bold uppercase tracking-wide text-white"><Icon name="leaf" size={12} />{star}</span> : null}
+                          <span className={chip}>Feels {glass.feels} °C by the glass on a −18 °C night</span>
+                          <span className={chip}><Icon name="sun" size={12} />{glass.light}% daylight</span>
+                        </span>
                       </span>
                       <span className="shrink-0 text-right">
                         <span className="block text-[1.1rem] font-bold tabular-nums text-[#08243a]">{found ? (found.total == null ? <span className="text-sm text-[#7a4a00]">Not at these sizes</span> : money(found.total)) : "…"}</span>

@@ -87,6 +87,8 @@ export default function PatioDoorConfigurator({ catalog, value, onChange, colour
   const halfJoint = options ? options.transom_joint_in / 2 : TRANSOM_HALF_JOINT_IN;
   const doorHeight = custom ? (Number(value.height) || 0) - (transom ? transom + halfJoint : 0) : row.frame_height;
   const maxWidth = (options?.custom.max_width_2_panel_in ?? 96) * (panels / 2);
+  // A 2-panel door past the maximum is taken with a confirmation and priced at the over-8' rates, up to this (as pricing does).
+  const pricedMaxWidth = panels === 2 ? Math.max(maxWidth, options?.custom.priced_max_width_2_panel_in ?? maxWidth) : maxWidth;
   const maxHeight = options?.custom.max_height_in ?? 108;
   const heightBands = options?.custom.height_bands_in ?? [84, 95.625, 107.5, 108];
   const overStandard = custom && panels === 2 && customWidth > priceRow.frame_width + 1e-6;
@@ -302,7 +304,11 @@ export default function PatioDoorConfigurator({ catalog, value, onChange, colour
               </div>
               <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
                 <p>Priced as a custom {panels}-panel door{overStandard ? `, over ${fmtInches(priceRow.frame_width)}″ wide` : ` (${priceRow.nominal_ft} ft rates)`}; door height {doorHeight > 0 ? `${fmtInches(doorHeight)}″` : "—"}{bandIndex >= 0 ? `, price level ${bandIndex === 0 ? `up to ${fmtInches(heightBands[0])}″` : `${fmtInches(heightBands[bandIndex - 1])}–${fmtInches(heightBands[bandIndex])}″`}` : ""}.</p>
-                {customWidth > maxWidth + 1e-6 ? <p className="mt-1 font-semibold text-rose-700">Window City&apos;s largest {panels}-panel door is {fmtInches(maxWidth)}″ wide.</p> : null}
+                {customWidth > pricedMaxWidth + 1e-6
+                  ? <p className="mt-1 font-semibold text-rose-700">Window City&apos;s largest {panels}-panel door is {fmtInches(maxWidth)}″ wide{pricedMaxWidth > maxWidth ? ` (${fmtInches(pricedMaxWidth)}″ has been built and priced)` : ""}.</p>
+                  : customWidth > maxWidth + 1e-6
+                    ? <p className="mt-1 font-semibold text-amber-800">Over Window City&apos;s {fmtInches(maxWidth)}″ maximum: Cantor asks to confirm it, and a 101″ door was built and billed at these rates. Check with Window City before ordering.</p>
+                    : null}
                 {doorHeight > maxHeight + 1e-6 ? <p className="mt-1 font-semibold text-rose-700">Window City&apos;s tallest door is {fmtInches(maxHeight)}″.</p> : null}
                 {overStandard ? <p className="mt-1 font-semibold text-amber-800">Over {fmtInches(priceRow.frame_width)}″ wide is Window City&apos;s highest door price: {fmtInches(priceRow.frame_width)}″ or narrower costs far less.</p> : null}
                 {nearCut && doorHeight <= maxHeight + 1e-6 ? <p className="mt-1 font-semibold text-amber-800">A door height of {fmtInches(lowerCut ?? 0)}″ or less is one price level cheaper.</p> : null}

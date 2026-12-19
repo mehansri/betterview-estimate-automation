@@ -1,7 +1,7 @@
 "use client";
 
-import { ReactNode } from "react";
-import type { QuoteCatalog } from "@/lib/api";
+import { ReactNode, useState } from "react";
+import type { FitAnswer, QuoteCatalog } from "@/lib/api";
 import { FRAME_SWATCHES } from "@/components/WindowUnitDrawing";
 import { ChipGroup, InchInput, OptionCard, SectionTitle, Stepper } from "@/components/configurator/parts";
 import {
@@ -39,6 +39,11 @@ type Props = {
   glass: GlassPackage[];
   /** Glass packages the selected product cannot take (e.g. triple on an 8 ft door). */
   unavailableGlass?: Record<string, string>;
+  /** Each glass package on this window, from pricing (services/window_fit.py): made or not, and its ENERGY STAR rating. */
+  glassFit?: Record<string, FitAnswer | undefined>;
+  /** "Keep it ENERGY STAR": glass that isn't, on this window, can't be picked. Omitted where there is no switch. */
+  keepEnergyStar?: boolean;
+  onKeepEnergyStar?: (on: boolean) => void;
   gases: Array<{ id: string; label: string; disabled?: boolean }>;
   flags: Flag[];
   /** Why a black interior is not offered on the current product, or null when it is. */
@@ -65,6 +70,24 @@ type Props = {
   /** Offer Window City's custom paint; `interior` is null where it is not made, with the reason. */
   paint?: { exterior: string; interior: string | null; interiorUnavailable?: string; brickmould: string } | null;
 };
+
+/** Glass ticks a rep rarely needs: behind "Fine-tune the glass". Laminated and frost / tint stay in view. */
+/** Held back by "Keep it ENERGY STAR": the card's badge already says so, so its note stays. */
+const NOT_STARRED = "Not ENERGY STAR on this window";
+
+const FINE_TUNE_FLAGS = new Set(["loe180", "i89", "triple", "tri_pane_lami"]);
+
+/** ENERGY STAR or not for this window and glass, with its ER: from the certified listing, not a guess. */
+function EnergyBadge({ fit }: { fit: FitAnswer }) {
+  const { energy } = fit;
+  if (!energy.rated) return <p className="mt-1 text-[11px] font-semibold text-slate-500">No energy rating on file</p>;
+  return (
+    <p className={`mt-1 inline-flex flex-wrap items-center gap-1 text-[11px] font-semibold ${energy.energy_star ? "text-emerald-700" : "text-slate-500"}`}>
+      {energy.energy_star ? <span className="rounded bg-emerald-600 px-1 py-px text-[9px] font-bold uppercase tracking-wide text-white">{energy.most_efficient ? "Most Efficient" : "ENERGY STAR"}</span> : "Not ENERGY STAR"}
+      <span>· ER {energy.er}</span>
+    </p>
+  );
+}
 
 /** Custom paint choices: what each one costs, as the product's note says. */
 function PaintChoices({ paint, value, set }: { paint: NonNullable<Props["paint"]>; value: FinishOptions; set: (patch: Partial<FinishOptions>) => void }) {
@@ -103,7 +126,7 @@ function Swatch({ colour, active, onClick, disabled, title }: { colour: string; 
 }
 
 /** Glass & finish: the same colours, glass and trim fields, in the same order, for every product. */
-export default function FinishStep({ catalog, value, onChange, colours, glass, unavailableGlass = {}, gases, flags, interiorUnavailable, lead, brickmould, extraTrim, glassNote, jambProduct = "window", grilles = false, grilleNote, tempered, coatings = Object.keys(GLASS_COATINGS), tints = Object.keys(GLASS_TINTS), oneSashTint = false, paint = null }: Props) {
+export default function FinishStep({ catalog, value, onChange, colours, glass, unavailableGlass = {}, glassFit, keepEnergyStar = false, onKeepEnergyStar, gases, flags, interiorUnavailable, lead, brickmould, extraTrim, glassNote, jambProduct = "window", grilles = false, grilleNote, tempered, coatings = Object.keys(GLASS_COATINGS), tints = Object.keys(GLASS_TINTS), oneSashTint = false, paint = null }: Props) {
   const set = (patch: Partial<FinishOptions>) => onChange(withColourRules(value, patch));
   const current = activeGlass(glass, value);
   const depths = jambDepthOptions(catalog, jambProduct);
@@ -116,6 +139,34 @@ export default function FinishStep({ catalog, value, onChange, colours, glass, u
   const coatingChoices = coatings.map((id) => ({ id, label: GLASS_COATINGS[id] || id, disabled: value.i89 && !I89_COATINGS.includes(id) }));
   const tintChoices = tints.map((id) => ({ id, label: GLASS_TINTS[id] || id }));
   const tripleGlass = Boolean(value.triple || value.tri_pane_lami);
+  /** Why a package can't be picked: not made on this window, or not ENERGY STAR with the switch on. */
+  const glassBlocked = (id: string) => {
+    const fit = glassFit?.[id];
+    if (unavailableGlass[id]) return unavailableGlass[id];
+    if (fit?.status === "no") return fit.reasons[0] || "Not made on this window";
+    if (keepEnergyStar && fit && !fit.energy.energy_star) return NOT_STARRED;
+    return "";
+  };
+  const currentFit = current ? glassFit?.[current.id] : undefined;
+  const starred = glass.find((pkg) => glassFit?.[pkg.id]?.energy.energy_star && !glassBlocked(pkg.id));
+  const tuneFlags = flags.filter((flag) => FINE_TUNE_FLAGS.has(String(flag.key)));
+  const extraFlags = flags.filter((flag) => !FINE_TUNE_FLAGS.has(String(flag.key)));
+  const [tuneOpen, setTuneOpen] = useState(false);
+  // Open by itself when the glass is something the cards don't show.
+  const tuned = !current || Boolean(value.coating && value.coating !== "loe180") || Boolean(value.tri_pane_lami);
+  const showTune = tuneOpen || tuned;
+  const flagBoxes = (list: typeof flags) => (
+    <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-700">
+      {list.map((flag) => (
+        <label key={flag.key} className={`flex items-center gap-2 ${flag.disabled ? "text-slate-400" : ""}`} title={flag.disabled}>
+          <input type="checkbox" checked={Boolean(value[flag.key])} disabled={Boolean(flag.disabled) && !value[flag.key]} onChange={(e) => set({ [flag.key]: e.target.checked } as Partial<FinishOptions>)} />{flag.label}
+        </label>
+      ))}
+    </div>
+  );
+  const flagNotes = (list: typeof flags) => list.some((flag) => flag.disabled)
+    ? <p className="mt-1 text-[11px] text-slate-500">{list.filter((flag) => flag.disabled).map((flag) => `${flag.label}: ${flag.disabled}`).join(" ")}</p>
+    : null;
 
   return (
     <div className="space-y-6">
@@ -151,33 +202,40 @@ export default function FinishStep({ catalog, value, onChange, colours, glass, u
       ) : null}
 
       <div>
-        <SectionTitle>Glass package</SectionTitle>
-        <div className="grid gap-2 sm:grid-cols-3">
-          {glass.map((pkg) => (
-            <OptionCard key={pkg.id} active={current?.id === pkg.id} onClick={() => set({ ...pkg.patch })} className="p-3" disabled={Boolean(unavailableGlass[pkg.id])}>
-              <div className="mb-2 flex gap-0.5" aria-hidden>
-                {Array.from({ length: pkg.panes }).map((_, i) => <span key={i} className="h-8 w-1.5 rounded-sm bg-gradient-to-b from-sky-200 to-sky-400" />)}
-              </div>
-              <p className="pr-6 text-sm font-semibold text-slate-900">{pkg.title}</p>
-              <p className="text-[11px] text-slate-600">{pkg.detail}</p>
-              <p className="mt-1 text-[11px] text-slate-500">{unavailableGlass[pkg.id] || pkg.note}</p>
-            </OptionCard>
-          ))}
-        </div>
-        {gases.length > 1 ? <div className="mt-3"><ChipGroup label="Gas" options={gases} value={value.gas} onChange={(gas) => set({ gas })} /></div> : null}
-        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-700">
-          {flags.map((flag) => (
-            <label key={flag.key} className={`flex items-center gap-2 ${flag.disabled ? "text-slate-400" : ""}`} title={flag.disabled}>
-              <input type="checkbox" checked={Boolean(value[flag.key])} disabled={Boolean(flag.disabled) && !value[flag.key]} onChange={(e) => set({ [flag.key]: e.target.checked } as Partial<FinishOptions>)} />{flag.label}
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <SectionTitle>Glass package</SectionTitle>
+          {onKeepEnergyStar ? (
+            <label className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold transition ${keepEnergyStar ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300"}`}
+              title="Only offers glass that keeps this window ENERGY STAR">
+              <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={keepEnergyStar} onChange={(event) => onKeepEnergyStar(event.target.checked)} />
+              Keep it ENERGY STAR
             </label>
-          ))}
+          ) : null}
         </div>
-        {flags.some((flag) => flag.disabled) ? (
-          <p className="mt-1 text-[11px] text-slate-500">{flags.filter((flag) => flag.disabled).map((flag) => `${flag.label}: ${flag.disabled}`).join(" ")}</p>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {glass.map((pkg) => {
+            const fit = glassFit?.[pkg.id];
+            const blocked = glassBlocked(pkg.id);
+            return (
+              <OptionCard key={pkg.id} active={current?.id === pkg.id} onClick={() => set({ ...pkg.patch })} className="p-3" disabled={Boolean(blocked) && current?.id !== pkg.id}>
+                <div className="mb-2 flex gap-0.5" aria-hidden>
+                  {Array.from({ length: pkg.panes }).map((_, i) => <span key={i} className="h-8 w-1.5 rounded-sm bg-gradient-to-b from-sky-200 to-sky-400" />)}
+                </div>
+                <p className="pr-6 text-sm font-semibold text-slate-900">{pkg.title}</p>
+                <p className="text-[11px] text-slate-600">{pkg.detail}</p>
+                {fit ? <EnergyBadge fit={fit} /> : null}
+                <p className="mt-1 text-[11px] text-slate-500">{blocked && !(blocked === NOT_STARRED && fit) ? blocked : pkg.note}</p>
+              </OptionCard>
+            );
+          })}
+        </div>
+        {keepEnergyStar && currentFit && !currentFit.energy.energy_star ? (
+          <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            This glass isn&apos;t ENERGY STAR on this window.{" "}
+            {starred ? <button type="button" className="font-semibold underline" onClick={() => set({ ...starred.patch })}>Use {starred.title.toLowerCase()}</button> : "No glass here is."}
+          </p>
         ) : null}
-        {value.loe180 && coatings.length > 1 ? (
-          <div className="mt-3"><ChipGroup label="Low-e coating" options={coatingChoices} value={coating} onChange={(next) => set({ coating: next === "loe180" ? "" : next })} /></div>
-        ) : null}
+        {extraFlags.length ? <div className="mt-3">{flagBoxes(extraFlags)}{flagNotes(extraFlags)}</div> : null}
         {value.frost_tint && tints.length ? (
           <div className="mt-3"><ChipGroup label="Tint or privacy glass" options={tintChoices} value={value.tint || ""} onChange={(tint) => set({ tint })} /></div>
         ) : null}
@@ -186,6 +244,23 @@ export default function FinishStep({ catalog, value, onChange, colours, glass, u
             <input type="checkbox" checked={Boolean(value.tint_one_sash)} onChange={(e) => set({ tint_one_sash: e.target.checked })} />
             One sash only (e.g. the bottom sash), at half the frost / tint price
           </label>
+        ) : null}
+        {gases.length > 1 || tuneFlags.length || (value.loe180 && coatings.length > 1) ? (
+          <div className="mt-3">
+            <button type="button" className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline disabled:text-slate-500 disabled:no-underline" aria-expanded={showTune} disabled={tuned} onClick={() => setTuneOpen(!tuneOpen)}>
+              <span aria-hidden className={`inline-block transition-transform ${showTune ? "rotate-90" : ""}`}>›</span>
+              Fine-tune the glass <span className="font-normal text-slate-500">· gas, coatings, layers{tuned ? " (in use)" : ""}</span>
+            </button>
+            {showTune ? (
+              <div className="mt-2 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                {gases.length > 1 ? <ChipGroup label="Gas" options={gases} value={value.gas} onChange={(gas) => set({ gas })} /> : null}
+                {tuneFlags.length ? <div>{flagBoxes(tuneFlags)}{flagNotes(tuneFlags)}</div> : null}
+                {value.loe180 && coatings.length > 1 ? (
+                  <ChipGroup label="Low-e coating" options={coatingChoices} value={coating} onChange={(next) => set({ coating: next === "loe180" ? "" : next })} />
+                ) : null}
+              </div>
+            ) : null}
+          </div>
         ) : null}
         {tempered ? (
           <div className="mt-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
