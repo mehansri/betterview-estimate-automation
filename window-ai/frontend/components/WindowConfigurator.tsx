@@ -7,7 +7,8 @@ import WindowUnitDrawing from "@/components/WindowUnitDrawing";
 import ConfiguratorShell, { ConfiguratorPrice } from "@/components/configurator/ConfiguratorShell";
 import FinishStep from "@/components/configurator/FinishStep";
 import { Glyph, InchInput, OptionCard, SectionTitle, Stepper, ToolButton } from "@/components/configurator/parts";
-import { DivisionEditor, layoutDrawing, PresetGrid, SectionPalette, useLayoutEditor } from "@/components/configurator/layoutEditor";
+import { ARCH_PRESETS, frameSeries } from "@/lib/arches";
+import { ArchPalette, DivisionEditor, layoutDrawing, PresetGrid, SectionPalette, useLayoutEditor } from "@/components/configurator/layoutEditor";
 import { blackInteriorStyles, brickmouldFor, FinishOptions, isTwoSashWindow, WINDOW_GASES, WINDOW_GLASS } from "@/lib/productOptions";
 import {
   gridLayout,
@@ -86,6 +87,7 @@ export default function WindowConfigurator({ catalog, value, onChange, colours, 
   const tripleGlass = value.triple || value.tri_pane_lami;
 
   const sizeProblems: SizeProblem[] = (resolved?.sections || []).flatMap((section) => {
+    if (section.node.shape) return []; // an arch has its own sizes, checked when it is priced (windowcity/arches.py)
     const code = section.node.style || series?.styles?.[section.node.op];
     const problem = sectionSizeProblem(code ? styleByCode.get(code) : undefined, section.width, section.height, tripleGlass);
     return problem ? [{ index: section.index, label: sectionLabel(section.node), path: section.path, width: section.width, height: section.height, node: section.node, problem }] : [];
@@ -101,16 +103,22 @@ export default function WindowConfigurator({ catalog, value, onChange, colours, 
   // Black in / black out is offered on casements, awnings and fixed units in
   // the Classic and Heritage Maximum series -- not on sliders, hung or slim fixed.
   const blackStyles = blackInteriorStyles(catalog);
-  const sectionStyles = (resolved?.sections || []).map((section) => section.node.style || series?.styles?.[section.node.op] || "");
+  const sectionStyles = (resolved?.sections || []).filter((section) => !section.node.shape).map((section) => section.node.style || series?.styles?.[section.node.op] || "");
   const noBlackInterior = sectionStyles.filter((code) => code && !blackStyles.has(code));
   const interiorUnavailable = noBlackInterior.length
     ? `Black interior isn't offered on ${Array.from(new Set(noBlackInterior)).join(", ")}. It is offered on casement, awning and fixed windows in the Classic and Heritage Maximum series.`
     : null;
 
   const presetGroups = PANEL_GROUPS.map((group) => ({ ...group, presets: (layoutCatalog?.presets || []).filter((preset) => group.test(leafCount(preset.layout))) }));
-  const activePreset = layoutCatalog?.presets.find((preset) => preset.id === value.preset);
+  const activePreset = [...(layoutCatalog?.presets || []), ...ARCH_PRESETS].find((preset) => preset.id === value.preset);
   const drawing = layoutDrawing(editor, value);
   const fittedGrilles = sectionGrilles(value.layout).length ? unitGrilleText({ layout: value.layout }) : "";
+
+  /** An arch's size is part of its shape, so its starting points bring theirs. */
+  function applyArchPreset(preset: LayoutPreset) {
+    editor.setSelected([[]]);
+    onChange({ layout: JSON.parse(JSON.stringify(preset.layout)) as LayoutNode, preset: preset.id, width: preset.width, height: preset.height });
+  }
 
   function applyPreset(preset: LayoutPreset) {
     editor.setSelected([[]]);
@@ -142,7 +150,7 @@ export default function WindowConfigurator({ catalog, value, onChange, colours, 
       preview={{
         heading: activePreset ? `${activePreset.code ? `${activePreset.code} · ` : ""}${activePreset.label}` : resolved ? `Custom ${resolved.sections.length === 1 ? "window" : `${resolved.sections.length}-section unit`}` : "Window",
         subheading: resolved ? layoutSummary(resolved) : error,
-        badge: `${value.colour_ext}${value.colour_int === "black" ? " in/out" : ""} · ${series?.label.split(" (")[0] || ""}`,
+        badge: `${value.colour_ext}${value.colour_int === "black" ? " in/out" : ""} · ${layoutCatalog?.series.find((item) => item.id === frameSeries(value.layout, value.unit_series))?.label.split(" (")[0] || series?.label.split(" (")[0] || ""}`,
         drawing: drawing.drawing,
         hint: "Click a section to select it · Shift-click for several · drag a blue handle to move a mullion (snaps to ¼, ⅓, ½)",
         below: (
@@ -164,6 +172,7 @@ export default function WindowConfigurator({ catalog, value, onChange, colours, 
       {step === "layout" ? (
         <div className="space-y-5">
           <PresetGrid groups={presetGroups} activeId={value.preset} colour={value.colour_ext} onPick={applyPreset} />
+          <PresetGrid groups={[{ label: "Arched and round", presets: ARCH_PRESETS }]} activeId={value.preset} colour={value.colour_ext} onPick={applyArchPreset} />
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-4">
             <p className="text-sm font-semibold text-slate-800">Custom grid</p>
             <p className="mt-0.5 text-xs text-slate-500">Start from an even grid, then set each section and drag the mullions.</p>
@@ -187,7 +196,9 @@ export default function WindowConfigurator({ catalog, value, onChange, colours, 
           fitOf={fitOf}
           seriesNote={series ? `${series.label} offers ${Array.from(seriesOps).map((op) => OPERATION_LABELS[op].toLowerCase()).join(", ")}.` : ""}
           tools={(
-            <div>
+            <div className="space-y-5">
+              <ArchPalette editor={editor} colour={value.colour_ext} />
+              <div>
               <SectionTitle>Divide or combine</SectionTitle>
               <div className="flex flex-wrap gap-2">
                 <ToolButton title="Split the selected section into two side by side" onClick={() => primary && editor.setLayout(splitSection(value.layout, primary.path, "cols", 2))} disabled={!primary}><Glyph kind="cols2" />Split in 2 across</ToolButton>
@@ -195,6 +206,7 @@ export default function WindowConfigurator({ catalog, value, onChange, colours, 
                 <ToolButton title="Split the selected section top and bottom" onClick={() => primary && editor.setLayout(splitSection(value.layout, primary.path, "rows", 2))} disabled={!primary}><Glyph kind="rows2" />Split top / bottom</ToolButton>
                 <ToolButton title="Add a fixed transom over the selected section (1/4 of its height)" onClick={addTransom} disabled={!primary}><Glyph kind="transom" />Add transom</ToolButton>
                 <ToolButton tone="danger" title="Remove the division this section belongs to" onClick={() => { if (primary?.path.length) { editor.setLayout(mergeSection(value.layout, primary.path)); editor.setSelected([primary.path.slice(0, -1)]); } }} disabled={!primary?.path.length}><Glyph kind="merge" />Remove division</ToolButton>
+              </div>
               </div>
             </div>
           )}

@@ -25,10 +25,11 @@ import { groupWindowStyles, windowStyleLabel } from "@/lib/styleOptions";
 import { layoutFit, presetsThatFit } from "@/lib/sizeFixes";
 import { type FitStatus, fitTag, fitWords, sectionFit, worst } from "@/lib/windowFit";
 import FixChoices from "@/components/configurator/FixChoices";
-import { LayoutPreset, OPERATION_LABELS, sectionSizeProblem, tryResolveLayout, type WindowOperation } from "@/lib/windowLayout";
+import { fmtInches, LayoutPreset, OPERATION_LABELS, sectionSizeProblem, tryResolveLayout, type WindowOperation } from "@/lib/windowLayout";
 import LocationInput from "@/components/LocationInput";
-import { claudeHandoffSeenKey, claudeInches, claudeRowLocation, claudeStyleFor, readClaudeHandoff } from "@/lib/claudeHandoff";
-import { CUSTOM_JAMB, DEFAULT_JAMB_DEPTH, INTERIOR_COLOURS, jambAccessory, withColourRules } from "@/lib/productOptions";
+import { ARCHES, archLeaf, heightForWidth, shapeLabel, shapeOf } from "@/lib/arches";
+import { ARCH_PREFIX, claudeHandoffSeenKey, claudeInches, claudeRowLocation, claudeStyleFor, readClaudeHandoff } from "@/lib/claudeHandoff";
+import { brickmouldFor, CUSTOM_JAMB, DEFAULT_JAMB_DEPTH, INTERIOR_COLOURS, jambAccessory, withColourRules } from "@/lib/productOptions";
 import { defaultHardware, defaultScreen, hasSideHanding, operationForStyle } from "@/lib/windowDetails";
 
 const COLOURS = ["white", "black", "dark bronze", "charcoal", "sandstone", "sandalwood"];
@@ -219,6 +220,10 @@ function newRow(style: string, roughOpening: boolean): MeasureRow {
 const PRESET_PREFIX = "preset:";
 
 function rowPreset(row: MeasureRow, catalog: QuoteCatalog | null): LayoutPreset | undefined {
+  if (row.style.startsWith(ARCH_PREFIX)) {
+    const arch = ARCHES.find((item) => `${ARCH_PREFIX}${item.key}` === row.style);
+    return arch && { id: arch.key, code: null, label: arch.label, panels: 1, width: arch.width, height: arch.height, layout: archLeaf(arch.key)! };
+  }
   if (!row.style.startsWith(PRESET_PREFIX)) return undefined;
   const id = row.style.slice(PRESET_PREFIX.length);
   return catalog?.layout?.presets.find((preset) => preset.id === id);
@@ -286,6 +291,13 @@ function analyseRow(
     const { resolved, error } = tryResolveLayout(preset.layout, unitWidth, unitHeight);
     if (error) errors.push(error);
     for (const section of resolved?.sections || []) {
+      const shape = shapeOf(section.node);
+      if (shape) {
+        // An arch has its own sizes, checked when it is priced; here, only a height its width decides.
+        const tall = heightForWidth(shape, section.width);
+        if (tall !== null && Math.abs(tall - section.height) > 0.5) warnings.push(`${shapeLabel(shape)}: at ${fmtInches(section.width)}″ wide it is ${fmtInches(tall)}″ tall. Check the size or pick another shape.`);
+        continue;
+      }
       const code = series?.styles[section.node.op];
       const problem = sectionSizeProblem(catalog?.styles.find((item) => item.code === code), section.width, section.height, defaults.triple);
       fits.push(problem?.status ?? "fits");
@@ -324,7 +336,8 @@ function opOfStyle(catalog: QuoteCatalog | null, code: string): WindowOperation 
 function buildWindowSpec(row: MeasureRow, analysis: RowAnalysis, defaults: SheetDefaults, catalog: QuoteCatalog): QuoteLineInput {
   const accessories: Array<{ kind: string; name: string }> = [];
   if (defaults.brickmould) {
-    const name = catalog.accessories.brickmould?.[0]?.name;
+    const arch = shapeOf(rowPreset(row, catalog)?.layout);
+    const name = arch ? brickmouldFor(catalog, "heritage") : catalog.accessories.brickmould?.[0]?.name; // an arch is a Heritage frame
     if (name) accessories.push({ kind: "brickmould", name });
   }
   const jamb = jambAccessory(defaults, catalog);
@@ -632,9 +645,9 @@ export default function MeasureSheet({ estimateId }: { estimateId: string }) {
     }
     const otherRows = rows.filter((row) => !isBlankRow(row)).length;
     const added: MeasureRow[] = handoff.windows.map((item) => {
-      const style = claudeStyleFor(item.type, catalog.layout);
+      const style = claudeStyleFor(item.type, catalog.layout, item.shape);
       // A single casement or slider takes its hinge side on the line itself.
-      const hingeOnLine = Boolean(item.hinge && style && !style.startsWith(PRESET_PREFIX) && hasSideHanding(operationForStyle(style, catalog)));
+      const hingeOnLine = Boolean(item.hinge && style && !style.startsWith(PRESET_PREFIX) && !style.startsWith(ARCH_PREFIX) && hasSideHanding(operationForStyle(style, catalog)));
       return {
         key: newEstimateLineId("row"),
         location: claudeRowLocation(item, style, hingeOnLine),
@@ -660,7 +673,7 @@ export default function MeasureSheet({ estimateId }: { estimateId: string }) {
     } catch {
       // storage unavailable
     }
-    const unmatched = handoff.windows.filter((item) => !claudeStyleFor(item.type, catalog.layout)).length;
+    const unmatched = handoff.windows.filter((item) => !claudeStyleFor(item.type, catalog.layout, item.shape)).length;
     const count = added.reduce((total, row) => total + Number(row.qty), 0);
     // Straight to the configurator when nothing needs a person first: every type matched, every
     // window has a room, and no other rows were waiting on this sheet (they'd be added too).
@@ -1174,7 +1187,7 @@ export default function MeasureSheet({ estimateId }: { estimateId: string }) {
             const analysis = analyses[index];
             const sized = analysis.unitWidth !== null && analysis.unitHeight !== null;
             // A style that isn't made at this size (or only as a custom size): the mulled layouts that are.
-            const divisions = sized && !row.style.startsWith(PRESET_PREFIX) && (analysis.fit === "no" || analysis.fit === "custom")
+            const divisions = sized && !rowPreset(row, catalog) && (analysis.fit === "no" || analysis.fit === "custom")
               ? presetsThatFit(catalog, catalog?.layout?.default_series, analysis.unitWidth!, analysis.unitHeight!, defaults.triple, opOfStyle(catalog, row.style))
               : [];
             const number = index + 1;
@@ -1222,6 +1235,9 @@ export default function MeasureSheet({ estimateId }: { estimateId: string }) {
                           })}
                         </optgroup>
                       ) : null}
+                      <optgroup label="Arched and round (fixed)">
+                        {ARCHES.map((arch) => <option key={arch.key} value={`${ARCH_PREFIX}${arch.key}`}>{arch.label}</option>)}
+                      </optgroup>
                     </select>
                   </label>
                   <label className="block text-sm">

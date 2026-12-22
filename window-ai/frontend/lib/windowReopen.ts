@@ -18,6 +18,7 @@ import { describeWindowSpec } from "@/lib/productDescriptions";
 import { DEFAULT_JAMB_DEPTH, jambFromAccessories, temperedSides } from "@/lib/productOptions";
 import { tierLineOverrides } from "@/lib/tierOverrides";
 import { defaultHardware, defaultScreen } from "@/lib/windowDetails";
+import { shapeLabel } from "@/lib/arches";
 import { fmt, isSplit, type LayoutLeaf, type LayoutNode, OPERATION_LABELS, resolveLayout, SERIES_SHORT_LABELS, tryResolveLayout } from "@/lib/windowLayout";
 import {
   asUnit, changesSomething, designFor, fitGrilles, FRAME_SERIES, grilleOf, layoutOf, lineFor, type Look, LOOK_KEYS, type LookFrame, type LookKey, lookLine, lookOn, operationsOf, optionLine, optionLineWith,
@@ -95,7 +96,7 @@ function styleOf(layout: LayoutNode, w: number, h: number): { type: VinylType; s
         const got = sections[index];
         const near = (a: number, b: number) => Math.abs(a - b) < 0.02;
         return near(want.x, got.x) && near(want.y, got.y) && near(want.width, got.width) && near(want.height, got.height)
-          && want.node.op === got.node.op && hingeOf(want.node) === hingeOf(got.node);
+          && !got.node.shape && want.node.op === got.node.op && hingeOf(want.node) === hingeOf(got.node);
       });
       if (alike) return { type, side };
     }
@@ -106,7 +107,7 @@ function styleOf(layout: LayoutNode, w: number, h: number): { type: VinylType; s
 /** "Fixed + casement": a layout in a few words. */
 function layoutName(layout: LayoutNode): string {
   const leaves = (node: LayoutNode): LayoutLeaf[] => (isSplit(node) ? node.children.flatMap(leaves) : [node]);
-  const names = leaves(layout).map((leaf) => (OPERATION_LABELS[leaf.op] || "Window").toLowerCase());
+  const names = leaves(layout).map((leaf) => (leaf.shape ? shapeLabel(leaf.shape) : OPERATION_LABELS[leaf.op] || "Window").toLowerCase());
   return names.length > 3 ? `${names.length} parts` : sentence(names.join(" + "));
 }
 
@@ -154,7 +155,7 @@ const catalogHas = (catalog: QuoteCatalog | null, style: string) => !catalog?.la
 /** A layout as it's drawn: without the glass, grilles and adders its sections may have of their own. */
 function bare(node: LayoutNode): LayoutNode {
   if (isSplit(node)) return { ...node, children: node.children.map(bare) };
-  return { op: node.op, ...(node.hinge ? { hinge: node.hinge } : {}) };
+  return { op: node.op, ...(node.hinge ? { hinge: node.hinge } : {}), ...(node.shape ? { style: node.style, shape: node.shape } : {}) };
 }
 
 // ---------------------------------------------------------------- the house
@@ -281,7 +282,7 @@ const SPEC_PART = new RegExp([
   "^(frosted|tempered|grey tint|bronze tint|glue chip|sandblasted|delta|black painted)\\b.*|^laminated glass$",
   "^blinds between the glass$|^transom above\\b|^security bar$|^[\\w-]+ handle$|^prairie grilles\\b|^custom painted (exterior|interior)$",
   "\\bwood jamb\\b|\\bbrickmould\\b|\\bgrilles \\d|^[\\d ./]+ x [\\d ./]+( in)?$",
-  "^(fixed|casement|awning|single|double|end)\\b.* [|/] ",
+  "^(fixed|casement|awning|single|double|end|half round|quarter round|eyebrow|elliptical|gothic|round|oval)\\b.* [|/] ",
 ].join("|"), "i");
 
 /**

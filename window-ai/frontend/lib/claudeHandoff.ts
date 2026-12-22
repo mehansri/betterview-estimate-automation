@@ -1,3 +1,4 @@
+import { archLeaf } from "@/lib/arches";
 import type { LayoutPreset, LayoutSeries } from "@/lib/windowLayout";
 
 /**
@@ -20,6 +21,8 @@ export type ClaudeWindow = {
   hinge: "left" | "right" | null;
   roughOpening: boolean;
   note: string;
+  /** An arched or round fixed window (lib/arches.ts ARCHES keys). */
+  shape?: string;
 };
 
 export type ClaudeHandoff = {
@@ -94,6 +97,7 @@ export function readClaudeHandoff(hash: string): ClaudeHandoff | null {
         hinge: value.hinge === "left" || value.hinge === "right" ? value.hinge : null,
         roughOpening: value.roughOpening === true,
         note: text(value.note, 200),
+        ...(text(value.shape, 40) ? { shape: text(value.shape, 40) } : {}),
       });
     }
     if (!windows.length) return null;
@@ -111,10 +115,15 @@ export function readClaudeHandoff(hash: string): ClaudeHandoff | null {
   }
 }
 
+/** A measure-sheet style that is an arch: "arch:half_round". */
+export const ARCH_PREFIX = "arch:";
+
 type CatalogLayout = { series: LayoutSeries[]; default_series: string; presets: LayoutPreset[] } | null | undefined;
 
-/** The measure sheet's style for a Claude window type: a catalog style code, "preset:<id>", or "" when it has none. */
-export function claudeStyleFor(type: string, layout: CatalogLayout): string {
+/** The measure sheet's style for a Claude window type: a catalog style code, "preset:<id>", "arch:<key>", or "" when it has none. */
+export function claudeStyleFor(type: string, layout: CatalogLayout, shape?: string): string {
+  // A shape the sheet doesn't know is left for the rep: never priced as a plain rectangle.
+  if (shape) return archLeaf(shape) && (type === "fixed" || type === "slim_fixed") ? `${ARCH_PREFIX}${shape}` : "";
   const preset = CLAUDE_COMBINATIONS[type];
   if (preset) return layout?.presets.some((item) => item.id === preset) ? `preset:${preset}` : "";
   const series = layout?.series.find((item) => item.id === layout.default_series);
@@ -134,7 +143,7 @@ export function claudeRowLocation(window: ClaudeWindow, style: string, hingeOnLi
   return [
     window.location,
     window.hinge && !hingeOnLine ? `hinge ${window.hinge}` : "",
-    style ? "" : `${typeLabel(window.type)}?`,
+    style ? "" : `${typeLabel(window.shape || window.type)}?`,
     window.note,
   ].filter(Boolean).join(" · ");
 }

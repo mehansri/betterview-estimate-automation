@@ -17,6 +17,7 @@ import { describeWindowSpec } from "@/lib/productDescriptions";
 import { FIT_RANK, madeRange, type SectionFit, sectionFit } from "@/lib/windowFit";
 import { TIERS } from "@/lib/goodBetterBest";
 import { defaultHardware, defaultScreen } from "@/lib/windowDetails";
+import { trimShape } from "@/lib/arches";
 import {
   fmtInches, isSplit, layoutFromLegacySpec, type LayoutLeaf, type LayoutNode, scaleLayout, seriesOfStyle, tryResolveLayout, type WindowOperation, withoutSectionGrilles,
 } from "@/lib/windowLayout";
@@ -370,6 +371,7 @@ export function specFor(look: Look, win: WalkWindow, trim: WalkTrim, catalog: Qu
     glazing: glazingOf(design, win),
     accessories: [...(trim.brickmould ?? trim.usual?.brickmould ? brickmouldOf(catalog, series) : []), ...(jamb ? [jamb] : [])],
     layout,
+    ...trimShape(layout),
     ...(preset ? { preset } : {}),
   };
   fitGrilles(spec, grilleChoice(design));
@@ -395,6 +397,8 @@ function remake(look: Look, win: WalkWindow, from: WalkOrigin, trim: WalkTrim, c
     const { layout, preset } = layoutOf(win);
     spec.layout = JSON.parse(JSON.stringify(layout)) as LayoutNode;
     if (preset) spec.preset = preset; else delete spec.preset;
+    delete spec.shape; // the old window's; a new arch has its own on the section
+    Object.assign(spec, trimShape(layout));
   }
   if (resized) {
     Object.assign(spec, { width: win.w, height: win.h });

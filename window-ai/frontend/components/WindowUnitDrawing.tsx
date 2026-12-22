@@ -2,6 +2,7 @@
 
 import { PointerEvent as ReactPointerEvent, useId, useRef, useState } from "react";
 import type { WindowDrawingGeometry } from "@/lib/api";
+import { type SectionShape, shapeOf, shapeOutline } from "@/lib/arches";
 import { drawnGrilles, grilleBarPositions, grilleBarWidth, type SectionGrilles } from "@/lib/grilleBars";
 import {
   chainDimensions,
@@ -99,12 +100,19 @@ function fromGeometry(geometry: WindowDrawingGeometry): ResolvedLayout {
         op: section.op,
         ...(section.hinge ? { hinge: section.hinge } : {}),
         ...(section.grilles ? { grilles: { ...section.grilles, squares: section.grilles.across * section.grilles.down } } : {}),
+        ...(section.shape ? { shape: section.shape } : {}),
       },
     })),
   };
 }
 
 const OPERABLE = new Set(["casement", "awning", "single_slider", "double_slider", "single_hung", "double_hung"]);
+
+/** An arched section's outline as an SVG path in a box, `inset` inside its frame; null for a rectangle. */
+function outlinePath(shape: SectionShape | null, box: { x: number; y: number; w: number; h: number }, inset = 0): string | null {
+  const points = shapeOutline(shape?.legs_in ? { ...shape, legs_in: Math.max(shape.legs_in - inset, 0) } : shape, box.w, box.h);
+  return points && `M${points.map(([x, y]) => `${(box.x + x).toFixed(3)} ${(box.y + y).toFixed(3)}`).join("L")}Z`;
+}
 
 /** Swing and slide marks, viewed from outside: swing lines meet at the hinge side. */
 function OperationMarks({ section, box, u }: { section: ResolvedSection; box: { x: number; y: number; w: number; h: number }; u: number }) {
@@ -295,7 +303,15 @@ export default function WindowUnitDrawing({
         </filter>
       </defs>
 
-      <rect x={0} y={0} width={W} height={H} fill={frameColour.fill} stroke={frameColour.edge} strokeWidth={u * 0.3} filter={size > 120 ? `url(#shadow-${uid})` : undefined} />
+      {/* With an arch each section has its own frame, so nothing is drawn beside the curve. */}
+      <g fill={frameColour.fill} stroke={frameColour.edge} strokeWidth={u * 0.3} filter={size > 120 ? `url(#shadow-${uid})` : undefined}>
+        {resolved.sections.some((section) => shapeOf(section.node))
+          ? resolved.sections.map((section) => {
+              const path = outlinePath(shapeOf(section.node), { x: section.x, y: section.y, w: section.width, h: section.height });
+              return path ? <path key={section.index} d={path} /> : <rect key={section.index} x={section.x} y={section.y} width={section.width} height={section.height} />;
+            })
+          : <rect x={0} y={0} width={W} height={H} />}
+      </g>
 
       {resolved.sections.map((section) => {
         const key = section.path.join(".") || "root";
@@ -303,6 +319,8 @@ export default function WindowUnitDrawing({
         const box = cell(section);
         const operable = OPERABLE.has(section.node.op);
         const glass = operable ? { x: box.x + sash, y: box.y + sash, w: Math.max(box.w - 2 * sash, 0), h: Math.max(box.h - 2 * sash, 0) } : box;
+        const curve = outlinePath(shapeOf(section.node), glass, frame);
+        const glassLook = { fill: Boolean(section.node.glazing?.frost_tint) ? `url(#frost-${uid})` : `url(#glass-${uid})`, stroke: frameColour.edge, strokeWidth: u * 0.18 };
         const frosted = Boolean(section.node.glazing?.frost_tint);
         const bars = drawnGrilles(section.node.grilles || grilles);
         const slider = section.node.op === "single_slider" || section.node.op === "double_slider";
@@ -321,14 +339,14 @@ export default function WindowUnitDrawing({
             onKeyDown={onSelect ? (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect(section.path, event.shiftKey); } } : undefined}
           >
             {operable ? <rect x={box.x} y={box.y} width={box.w} height={box.h} fill={frameColour.light} stroke={frameColour.edge} strokeWidth={u * 0.2} /> : null}
-            <rect x={glass.x} y={glass.y} width={glass.w} height={glass.h} fill={frosted ? `url(#frost-${uid})` : `url(#glass-${uid})`} stroke={frameColour.edge} strokeWidth={u * 0.18} />
-            {!frosted && glass.w > 4 && glass.h > 4 ? (
+            {curve ? <><clipPath id={`arch-${uid}-${section.index}`}><path d={curve} /></clipPath><path data-shape={shapeOf(section.node)?.name} d={curve} {...glassLook} /></> : <rect x={glass.x} y={glass.y} width={glass.w} height={glass.h} {...glassLook} />}
+            {!frosted && !curve && glass.w > 4 && glass.h > 4 ? (
               <g stroke="#ffffff" strokeOpacity={0.9} strokeLinecap="round">
                 <line x1={glass.x + glass.w * 0.12} y1={glass.y + glass.h * 0.3} x2={glass.x + glass.w * 0.3} y2={glass.y + glass.h * 0.12} strokeWidth={u * 0.5} />
                 <line x1={glass.x + glass.w * 0.14} y1={glass.y + glass.h * 0.44} x2={glass.x + glass.w * 0.44} y2={glass.y + glass.h * 0.14} strokeWidth={u * 0.3} />
               </g>
             ) : null}
-            {bars ? <GrilleBars grilles={bars} op={section.node.op} glass={glass} exterior={exterior} u={u} /> : null}
+            {bars ? <g clipPath={curve ? `url(#arch-${uid}-${section.index})` : undefined}><GrilleBars grilles={bars} op={section.node.op} glass={glass} exterior={exterior} u={u} /></g> : null}
             {slider ? <rect x={box.x + box.w / 2 - sash / 2} y={box.y} width={sash} height={box.h} fill={frameColour.light} stroke={frameColour.edge} strokeWidth={u * 0.2} /> : null}
             {hung ? <rect x={box.x} y={box.y + box.h / 2 - sash / 2} width={box.w} height={sash} fill={frameColour.light} stroke={frameColour.edge} strokeWidth={u * 0.2} /> : null}
             <OperationMarks section={section} box={glass} u={u} />

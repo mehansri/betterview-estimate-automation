@@ -48,6 +48,8 @@ import WindowConfigurator, { ConfiguratorValue } from "@/components/WindowConfig
 import PatioDoorConfigurator, { PatioDoorValue } from "@/components/PatioDoorConfigurator";
 import BayConfigurator, { BayValue } from "@/components/BayConfigurator";
 import WindowUnitDrawing from "@/components/WindowUnitDrawing";
+import { frameSeries, shapeLabel, shapeOf, trimShape } from "@/lib/arches";
+import { asUnit } from "@/lib/windowWalkthrough";
 import { LayoutNode, layoutFromLegacySpec, seriesOfStyle, STYLE_OPERATIONS, tryResolveLayout, WindowOperation } from "@/lib/windowLayout";
 import HousePackages, { type PackagePreview } from "@/components/estimate/HousePackages";
 import { startFromUsual, usualParts } from "@/lib/usualSetup";
@@ -347,6 +349,11 @@ function recordValue(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? value as Record<string, unknown> : {};
 }
 
+function withSectionShape(spec: QuoteLineInput): QuoteLineInput {
+  const drawn = spec.type === "window" || spec.type === "unit" ? layoutFromLegacySpec(spec as Record<string, unknown>) : null;
+  return drawn ? { ...asUnit(spec), layout: drawn.layout } as QuoteLineInput : spec;
+}
+
 const SERIES_BY_PREFIX: Array<[RegExp, string]> = [[/^HC-4/, "heritage_maximum"], [/^HC-1/, "heritage"], [/^WC-4/, "classic_400"]];
 
 /** Older bays listed their lites; draw and edit them as a layout. */
@@ -366,7 +373,9 @@ function bayFromLites(lites: Array<Record<string, unknown>>): { layout: LayoutNo
   };
 }
 
-function draftFromSpec(spec: QuoteLineInput, catalog: QuoteCatalog): Draft {
+function draftFromSpec(saved: QuoteLineInput, catalog: QuoteCatalog): Draft {
+  // An imported arch keeps its shape on the line; the builder edits it on the section.
+  const spec = shapeOf(saved) ? withSectionShape(saved) : saved;
   const raw = recordValue(spec);
   const nestedLites = Array.isArray(raw.lites)
     ? raw.lites.map(recordValue).filter((lite) => Object.keys(lite).length > 0)
@@ -508,13 +517,14 @@ function windowLine(draft: Draft, qty: NumericInputValue = 1): QuoteLineInput {
 
 /** The series the draft's frame is in: units and bays pick it, single windows go by their style. */
 function draftSeries(draft: Draft): string {
-  return draft.type === "unit" || draft.type === "bay_bow" ? draft.unit_series : seriesOfStyle(draft.style);
+  if (draft.type === "unit") return frameSeries(draft.layout, draft.unit_series);
+  return draft.type === "bay_bow" ? draft.unit_series : seriesOfStyle(draft.style);
 }
 
 /** The series a saved line's frame is in. */
 function specSeries(spec: QuoteLineInput): string {
   const raw = recordValue(spec);
-  if (spec.type === "unit" || spec.type === "bay_bow") return String(raw.series || "classic");
+  if (spec.type === "unit" || spec.type === "bay_bow") return frameSeries(raw.layout as LayoutNode | undefined, String(raw.series || "classic"));
   if (spec.type === "combination") return seriesOfStyle(recordValue(Array.isArray(raw.lites) ? raw.lites[0] : null).style);
   return seriesOfStyle(raw.style);
 }
@@ -596,6 +606,7 @@ function productLine(draft: Draft, catalog: QuoteCatalog | null): QuoteLineInput
       ...grillesOf(draft),
       accessories: draftAccessories(draft, catalog),
       layout: draft.layout,
+      ...trimShape(draft.layout),
       ...(draft.preset ? { preset: draft.preset } : {}),
       ...paintOf(draft),
     };
@@ -702,6 +713,8 @@ function lineLabel(line: QuoteLineInput) {
   if (line.type === "unit") {
     const resolved = tryResolveLayout(line.layout as LayoutNode, line.width, line.height).resolved;
     const sections = resolved?.sections.length || 1;
+    const arch = sections === 1 ? shapeOf(line.layout) : null;
+    if (arch) return `${line.width}×${line.height} ${shapeLabel(arch)}`;
     return `${line.width}×${line.height} ${sections === 1 ? "window" : `${sections}-section unit`}${line.preset ? ` (${line.preset})` : ""}`;
   }
   if (line.type === "window") return `${line.style} ${line.width}×${line.height}`;

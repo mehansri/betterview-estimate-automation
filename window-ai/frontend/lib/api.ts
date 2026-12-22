@@ -1,4 +1,5 @@
 import type { FitStatus, StyleLimits } from "@/lib/windowFit";
+import type { SectionShape } from "@/lib/arches";
 import type { SectionGrilles } from "@/lib/grilleBars";
 import type { Hinge, LayoutPreset, LayoutSeries, WindowOperation } from "@/lib/windowLayout";
 import type { PipelineCatalog, PipelineSelection } from "@/lib/doorPipeline";
@@ -241,7 +242,7 @@ export type WindowDrawingGeometry = {
   /** Exterior colour name (older snapshots have none). */
   exterior_colour?: string | null;
   /** `grilles` only on a section that has them (older snapshots and the CRM know nothing of it). */
-  sections: Array<{ index: number; x: number; y: number; width: number; height: number; op: WindowOperation; hinge?: Hinge | null; grilles?: SectionGrilles | null }>;
+  sections: Array<{ index: number; x: number; y: number; width: number; height: number; op: WindowOperation; hinge?: Hinge | null; grilles?: SectionGrilles | null; shape?: SectionShape | null }>;
 };
 
 export type UnitDetails = {

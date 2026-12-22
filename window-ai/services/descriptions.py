@@ -33,7 +33,7 @@ _SPEC_PART = re.compile(
     r"|^blinds between the glass$|^transom above\b|^security bar$|^[\w-]+ handle$|^prairie grilles\b"
     r"|^custom painted (exterior|interior)$"
     r"|\bwood jamb\b|\bbrickmould\b|\bgrilles \d|^[\d ./]+ x [\d ./]+( in)?$"
-    r"|^(fixed|casement|awning|single|double|end)\b.* [|/] ", re.IGNORECASE)
+    r"|^(fixed|casement|awning|single|double|end|half round|quarter round|eyebrow|elliptical|gothic|round|oval)\b.* [|/] ", re.IGNORECASE)
 
 
 def _own_notes(stored: str, generated: str) -> list[str] | None:
@@ -279,7 +279,7 @@ def energy_summary(ratings: list[dict[str, Any] | None]) -> str:
 
 def unit_description(spec: dict[str, Any], common: list[str]) -> str:
     """Layout-first unit: series, size, section layout and each section's size."""
-    from services.windowcity import layout
+    from services.windowcity import arches, layout
     from services.windowcity.catalog import CatalogError
     from services.windowcity.quote import _unit_sections
 
@@ -291,6 +291,8 @@ def unit_description(spec: dict[str, Any], common: list[str]) -> str:
         return _join([f"{label} window", _size(spec), *common])
     count = len(resolved.sections)
     if count == 1:
+        if arches.of(resolved.sections[0].node):  # made in this collection whatever the unit's is
+            label = layout.SERIES[arches.SERIES]["label"]
         head = f"{label} {layout.section_label(resolved.sections[0]).lower()} window"
         glazing = spec.get("glazing")
         whole = glazing.get("tempered") if isinstance(glazing, dict) else None

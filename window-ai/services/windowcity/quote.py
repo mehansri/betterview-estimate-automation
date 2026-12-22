@@ -66,7 +66,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from . import catalog, layout
+from . import arches, catalog, layout
 from .catalog import CatalogError
 
 CONFIG_PATH = Path(__file__).resolve().parent / "config.json"
@@ -420,6 +420,8 @@ def price_window(line: dict, cfg: dict, warnings: list[str],
         sh = catalog.shape_charge(line["shape"]["family"], line["shape"]["name"])
         comps.append(Component(f"Shape charge: {sh['name']} (frame)",
                                sh["charges"]["vinyl_frame"]))
+        warnings += [Advisory(f"{arches.label(line['shape'])} {w:g}x{h:g}: {note}")
+                     for note in arches.size_notes(line["shape"], w, h)]
         comps += _shaped_trim(line)
 
     comps += _custom_paint(s, w, h, line, cfg, warnings)
@@ -1000,6 +1002,7 @@ def unit_details(line: dict) -> dict:
             "index": section.index, "path": section.path,
             "op": section.node["op"], "hinge": section.node.get("hinge"),
             "label": layout.section_label(section), "style": sec_line["style"],
+            **({"shape": shape} if (shape := arches.of(section.node)) else {}),
             "x": round(section.x, 4), "y": round(section.y, 4),
             "width": sec_line["width"], "height": sec_line["height"],
             "energy": catalog.energy_rating(sec_line["style"], sec_line["glazing"], sec_line.get("grilles")),

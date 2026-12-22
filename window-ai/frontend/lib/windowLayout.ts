@@ -8,6 +8,7 @@
  * equal share of what is left.
  */
 
+import { ARCH_STYLE, type SectionShape, shapeLabel, shapeOf } from "@/lib/arches";
 import { type FitStyle, type SectionFit, sectionFit } from "@/lib/windowFit";
 
 export type WindowOperation =
@@ -36,6 +37,8 @@ export type LayoutLeaf = {
   end_vent?: boolean;
   /** Double slider / double hung with a set of vent latches. */
   vent_latches?: boolean;
+  /** Arched or round (lib/arches.ts), always with the style they are made in. */
+  shape?: SectionShape;
 };
 
 export type LayoutSplit = {
@@ -276,6 +279,8 @@ const LIFT_OUT_STYLES = ["WC-325", "WC-350"];
 
 /** Mirrors services/windowcity/layout.py section_label. */
 export function sectionLabel(node: LayoutLeaf): string {
+  const shape = shapeOf(node);
+  if (shape) return shapeLabel(shape);
   if (node.op === "single_slider" && node.end_vent) return "End-vent slider (XOX)";
   let label = OPERATION_LABELS[node.op] || "Window";
   if (LIFT_OUT_STYLES.includes(String(node.style || "").toUpperCase())) label = `Lift-out ${label.toLocaleLowerCase()}`;
@@ -320,6 +325,8 @@ export function updateLeaf(root: LayoutNode, path: number[], patch: Partial<Layo
     const hinges = OPERATION_HINGES[patch.op];
     if (!hinges.length) delete next.hinge;
     else if (!next.hinge || !hinges.includes(next.hinge)) next.hinge = hinges[0];
+    // Another type is a rectangle again, in the collection's own product.
+    if (node.shape && !patch.shape) { delete next.shape; delete next.style; }
   }
   for (const key of Object.keys(next) as Array<keyof LayoutLeaf>) {
     if (next[key] === undefined) delete next[key];
@@ -331,7 +338,10 @@ export function updateLeaf(root: LayoutNode, path: number[], patch: Partial<Layo
 export function splitSection(root: LayoutNode, path: number[], direction: "cols" | "rows", count = 2): LayoutNode {
   const node = nodeAt(root, path);
   if (isSplit(node)) return root;
-  const children = Array.from({ length: count }, () => ({ ...node }));
+  // An arch divided is rectangles: the curve belongs to the whole window it was on.
+  const { shape: _shape, ...square } = node;
+  if (node.shape) delete square.style;
+  const children = Array.from({ length: count }, () => ({ ...square }));
   if (node.op === "casement" && direction === "cols" && count === 2) {
     children[0] = { ...node, hinge: "left" };
     children[1] = { ...node, hinge: "right" };
@@ -435,17 +445,21 @@ export function leafCount(node: LayoutNode): number {
 /** Layout tree for a legacy line (window / combination) so it can be drawn. `grilles`: the line's, for sections without their own. */
 export function layoutFromLegacySpec(spec: Record<string, unknown>): { layout: LayoutNode; width: number; height: number; grilles?: unknown } | null {
   const opFor = (style: unknown): WindowOperation => STYLE_OPERATIONS[String(style || "").toUpperCase()] || "fixed";
+  const shape = shapeOf(spec);
   if (spec.type === "unit") {
     const width = Number(spec.width);
     const height = Number(spec.height);
-    return Number.isFinite(width) && Number.isFinite(height) ? { layout: (spec.layout as LayoutNode) || { op: "fixed" }, width, height, grilles: spec.grilles } : null;
+    const saved = (spec.layout as LayoutNode) || { op: "fixed" };
+    // A one-section unit's own shape is the window's; a mulled one's is only its trim's.
+    const layout = shape && !isSplit(saved) && !saved.shape ? { ...saved, style: ARCH_STYLE, shape } : saved;
+    return Number.isFinite(width) && Number.isFinite(height) ? { layout, width, height, grilles: spec.grilles } : null;
   }
   if (spec.type === "window") {
     const width = Number(spec.width);
     const height = Number(spec.height);
     if (!Number.isFinite(width) || !Number.isFinite(height)) return null;
     const op = opFor(spec.style);
-    return { layout: { op, ...(OPERATION_HINGES[op][0] ? { hinge: OPERATION_HINGES[op][0] } : {}) }, width, height, grilles: spec.grilles };
+    return { layout: { op, ...(OPERATION_HINGES[op][0] ? { hinge: OPERATION_HINGES[op][0] } : {}), ...(shape ? { style: String(spec.style || ARCH_STYLE), shape } : {}) }, width, height, grilles: spec.grilles };
   }
   if (spec.type === "combination") {
     const layoutSpec = (spec.layout || {}) as Record<string, unknown>;

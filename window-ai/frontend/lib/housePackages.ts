@@ -9,6 +9,7 @@
  * they are, and a jamb depth someone measured is kept.
  */
 import type { HousePackage, PackageGlazing, QuoteCatalog, QuoteLineInput } from "@/lib/api";
+import { frameSeries } from "@/lib/arches";
 import { brickmouldFor, CLASSIC_BRICKMOULD, defaultJamb, HERITAGE_BRICKMOULD, jambAccessory, type JambProduct } from "@/lib/productOptions";
 import { isSplit, type LayoutNode, OPERATION_LABELS, seriesOfStyle, SERIES_SHORT_LABELS, STYLE_OPERATIONS, type WindowOperation } from "@/lib/windowLayout";
 
@@ -76,6 +77,7 @@ function restyleLayout(node: LayoutNode, series: string, catalog: QuoteCatalog |
     const children = node.children.map((child) => restyleLayout(child, series, catalog));
     return children.some((child) => child === null) ? null : { ...node, children: children as LayoutNode[] };
   }
+  if (node.shape) return node; // arches are made in one product whatever the collection
   if (!node.style || seriesOfStyle(node.style) === series) return node;
   const target = catalog?.layout?.series.find((item) => item.id === series);
   if (!target?.styles[node.op]) return null;
@@ -126,13 +128,13 @@ export function applyPackageToSpec(spec: QuoteLineInput, pkg: HousePackage, cata
         ...(restyled ? { layout: reglazeLayout(restyled, pkg.glazing) } : {}),
       };
       // A bay's trim is its own (head & seat, welded brickmould or jamb); a unit takes the house trim.
-      if (spec.type === "unit") next.accessories = windowTrim(raw.accessories, pkg.series, catalog);
+      if (spec.type === "unit") next.accessories = windowTrim(raw.accessories, frameSeries(layout, pkg.series), catalog);
       return { spec: next as unknown as QuoteLineInput };
     }
     case "window": {
-      const style = styleInSeries(String(raw.style || ""), pkg.series, catalog);
+      const style = raw.shape ? String(raw.style) : styleInSeries(String(raw.style || ""), pkg.series, catalog);
       if (!style) return { skipped: `${raw.style} has no ${SERIES_SHORT_LABELS[pkg.series] || pkg.series} equivalent` };
-      return { spec: { ...raw, style, glazing: packageGlazing(raw.glazing, pkg.glazing), accessories: windowTrim(raw.accessories, pkg.series, catalog) } as unknown as QuoteLineInput };
+      return { spec: { ...raw, style, glazing: packageGlazing(raw.glazing, pkg.glazing), accessories: windowTrim(raw.accessories, seriesOfStyle(style), catalog) } as unknown as QuoteLineInput };
     }
     case "combination": {
       const lites = (Array.isArray(raw.lites) ? raw.lites : []).map(rec);

@@ -472,6 +472,16 @@ def grille_bar_positions(squares: int, start: float, length: float, sashes: bool
     return [start + length * i / squares for i in range(1, squares) if not (sashes and i * 2 == squares)]
 
 
+def _section_outline(sec: dict[str, Any], w: float, h: float, inset: float, scale: float) -> list[tuple[float, float]] | None:
+    """An arched section's outline in a ``w`` x ``h`` point box, ``inset`` inside its frame; None for a rectangle."""
+    from services.windowcity import arches
+
+    shape = arches.of(sec)
+    if shape and shape.get("legs_in"):
+        shape = {**shape, "legs_in": max(float(shape["legs_in"]) * scale - inset, 0)}
+    return arches.outline(shape, w, h)
+
+
 def window_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, max_height: float, *, dimensions: bool = False):
     """An elevation of a window line, viewed from outside (reportlab points).
 
@@ -490,8 +500,10 @@ def window_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, m
         span(DIM_LEFT, DIM_LEFT + inner.width, _inch_label(float(geometry["width"])), True)
         span(DIM_BOTTOM, DIM_BOTTOM + inner.height, _inch_label(float(geometry["height"])), False)
         return out
-    from reportlab.graphics.shapes import Drawing, Line, PolyLine, Rect
+    from reportlab.graphics.shapes import Drawing, Line, Polygon, PolyLine, Rect
     from reportlab.lib import colors
+
+    from services.windowcity import arches
 
     W, H = float(geometry["width"]), float(geometry["height"])
     if W <= 0 or H <= 0:
@@ -502,8 +514,10 @@ def window_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, m
     glass = colors.HexColor("#e0f2fe")
     mark = colors.HexColor("#64748b")
     d = Drawing(W * scale, H * scale)
-    d.add(Rect(0, 0, W * scale, H * scale, fillColor=colors.HexColor(fill), strokeColor=frame, strokeWidth=0.5))
     inset = max(min(W, H) * scale * 0.035, 1.2)
+    arched = any(arches.of(sec) for sec in geometry["sections"])
+    if not arched:
+        d.add(Rect(0, 0, W * scale, H * scale, fillColor=colors.HexColor(fill), strokeColor=frame, strokeWidth=0.5))
 
     def pt(x: float, y: float) -> tuple[float, float]:
         return x * scale, (H - y) * scale  # drawings are top-down, reportlab bottom-up
@@ -512,13 +526,25 @@ def window_drawing_flowable(geometry: dict[str, Any] | None, max_width: float, m
         x0, y0 = pt(sec["x"], sec["y"] + sec["height"])
         w, h = sec["width"] * scale, sec["height"] * scale
         x, y, iw, ih = x0 + inset, y0 + inset, max(w - 2 * inset, 0), max(h - 2 * inset, 0)
-        d.add(Rect(x, y, iw, ih, fillColor=glass, strokeColor=colors.HexColor("#94a3b8"), strokeWidth=0.3))
+        # An arch or round (windowcity/arches.py; its points run down from the top) in place of its box.
+        curve = _section_outline(sec, iw, ih, inset, scale)
+        if arched:  # each section has its own frame, so nothing is drawn beside a curve
+            outer = _section_outline(sec, w, h, 0, scale)
+            framing = dict(fillColor=colors.HexColor(fill), strokeColor=frame, strokeWidth=0.5)
+            d.add(Polygon([v for px, py in outer for v in (x0 + px, y0 + h - py)], **framing) if outer else Rect(x0, y0, w, h, **framing))
+        pane = dict(fillColor=glass, strokeColor=colors.HexColor("#94a3b8"), strokeWidth=0.3)
+        d.add(Polygon([v for px, py in curve for v in (x + px, y + ih - py)], **pane) if curve else Rect(x, y, iw, ih, **pane))
         op, hinge = sec.get("op"), sec.get("hinge")
         bars = sec.get("grilles")
         if bars:
             across = grille_bar_positions(bars["across"], x, iw, op in ("single_slider", "double_slider"))
             down = grille_bar_positions(bars["down"], y, ih, op in ("single_hung", "double_hung"))
             runs = [(px, y, px, y + ih) for px in across] + [(x, py, x + iw, py) for py in down]
+            if curve:  # bars stop at the curve
+                ups = [(px, arches.span(curve, px - x, True)) for px in across]
+                levels = [(py, arches.span(curve, y + ih - py, False)) for py in down]
+                runs = [(px, y + ih - cut[1], px, y + ih - cut[0]) for px, cut in ups if cut]
+                runs += [(x + cut[0], py, x + cut[1], py) for py, cut in levels if cut]
             bar, bar_edge = grille_colours(bars.get("colour"), geometry.get("exterior_colour"))
             width = max(GRILLE_BAR_IN.get(bars.get("style"), 0.625) * scale, 0.8)
             # Every edge first, then every bar, so the bars run through where they cross.

@@ -215,7 +215,7 @@ function unitParts(spec: Record<string, unknown>): string[] {
   if (!resolved) return [`${label} window`, size(spec)];
   if (resolved.sections.length === 1) {
     const only = resolved.sections[0].node;
-    return [`${label} ${sectionLabel(only).toLocaleLowerCase()} window`, size(spec), sectionTempered(only, spec),
+    return [`${only.shape ? SERIES_LABELS.heritage : label} ${sectionLabel(only).toLocaleLowerCase()} window`, size(spec), sectionTempered(only, spec),
       only.vent_latches ? "Vent latches" : ""];
   }
   return [

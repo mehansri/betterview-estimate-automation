@@ -14,7 +14,8 @@ a tree so any arrangement can be expressed, not only an even grid:
 (horizontal joints). A size is inches (``24``, ``"23 1/2"``), a share of the
 parent (``"1/3"``, ``"25%"``) or ``"*"`` for an equal share of what is left.
 A leaf is ``{"op": ..., "hinge": ..., "style": optional code override,
-"glazing": optional per-section override}``.
+"glazing": optional per-section override}``. An arched or round section also has a
+``shape`` (arches.py), and the HC-151 style they are all made in.
 """
 from __future__ import annotations
 
@@ -22,7 +23,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import catalog
+from . import arches, catalog
 from .catalog import CatalogError
 
 EPS = 1e-6
@@ -322,6 +323,8 @@ LIFT_OUT_STYLES = ("WC-325", "WC-350")
 
 def section_label(section: Section) -> str:
     node = section.node
+    if shape := arches.of(node):
+        return arches.label(shape)
     if node["op"] == "single_slider" and node.get("end_vent"):
         return "End-vent slider (XOX)"
     op = OPERATIONS[node["op"]]["label"]
@@ -484,8 +487,13 @@ def drawing(spec: dict) -> dict | None:
     try:
         if kind == "unit":
             tree, w, h = spec.get("layout"), float(spec["width"]), float(spec["height"])
+            # On a one-section unit the line's own shape is the window's; on a mulled one it is the trim's.
+            if arches.of(spec) and isinstance(tree, dict) and "split" not in tree and not arches.of(tree):
+                tree = {**tree, "shape": spec["shape"]}
         elif kind == "window":
             tree, w, h = _style_leaf(spec.get("style")), float(spec["width"]), float(spec["height"])
+            if arches.of(spec):
+                tree["shape"] = spec["shape"]
         elif kind == "combination":
             cols, rows = int(spec["layout"]["cols"]), int(spec["layout"]["rows"])
             lites = spec.get("lites") or []
@@ -522,7 +530,8 @@ def drawing(spec: dict) -> dict | None:
         "sections": [
             {"index": s.index, "x": round(s.x, 4), "y": round(s.y, 4), "width": round(s.width, 4),
              "height": round(s.height, 4), "op": s.node["op"], "hinge": s.node.get("hinge"),
-             **({"grilles": bars} if bars else {})}
+             **({"grilles": bars} if bars else {}),
+             **({"shape": shape} if (shape := arches.of(s.node)) else {})}
             for s, bars in zip(resolved.sections, grilles)
         ],
     }

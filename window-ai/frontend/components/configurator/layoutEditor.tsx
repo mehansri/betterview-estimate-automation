@@ -3,7 +3,8 @@
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import type { NumericInputValue } from "@/lib/numericInput";
 import WindowUnitDrawing from "@/components/WindowUnitDrawing";
-import { ChipGroup, OptionCard, SectionTitle } from "@/components/configurator/parts";
+import { ChipGroup, InchInput, OptionCard, SectionTitle } from "@/components/configurator/parts";
+import { ARCHES, archLeaf, hasHighSide, hasLegs, heightForWidth, type SectionShape, shapeLabel } from "@/lib/arches";
 import { grillesSpec, TEMPERED_CHOICES, temperedChoices, temperedSides, type FinishOptions } from "@/lib/productOptions";
 import { fitTag, fitWords, type SectionFit } from "@/lib/windowFit";
 import {
@@ -56,7 +57,7 @@ function samePath(a: number[], b: number[]) {
 }
 
 function sameLeaf(node: LayoutLeaf, leaf: LayoutLeaf) {
-  return node.op === leaf.op && (node.hinge || null) === (leaf.hinge || null);
+  return !node.shape && node.op === leaf.op && (node.hinge || null) === (leaf.hinge || null);
 }
 
 export function useLayoutEditor<V extends LayoutValue>(value: V, onChange: (patch: Partial<V>) => void, options: { onSelect?: () => void } = {}) {
@@ -94,6 +95,17 @@ export function useLayoutEditor<V extends LayoutValue>(value: V, onChange: (patc
   function applyLeaf(leaf: LayoutLeaf) {
     let next = value.layout;
     for (const section of selectedSections) next = updateLeaf(next, section.path, { op: leaf.op, hinge: leaf.hinge as Hinge | undefined });
+    setLayout(next);
+  }
+
+  /** Changes to the selected sections' arch: another shape, its straight sides or its tall side. */
+  function setShape(patch: Partial<SectionShape>, key?: string) {
+    const leaf = key ? archLeaf(key) : null;
+    let next = value.layout;
+    for (const section of selectedSections) {
+      const shape = leaf?.shape || section.node.shape;
+      if (shape) next = updateLeaf(next, section.path, { ...(leaf ? { op: leaf.op, style: leaf.style, adders: undefined, end_vent: undefined, vent_latches: undefined } : {}), shape: { ...shape, ...patch } });
+    }
     setLayout(next);
   }
 
@@ -141,7 +153,7 @@ export function useLayoutEditor<V extends LayoutValue>(value: V, onChange: (patc
     }
   }
 
-  return { layout, resolved, error, selected, setSelected, selectedSections, primary, setLayout, select, applyLeaf, toggleFrost, setTempered, resize, onJointDrag, dragLabel };
+  return { layout, resolved, error, selected, setSelected, selectedSections, primary, setLayout, select, applyLeaf, setShape, toggleFrost, setTempered, resize, onJointDrag, dragLabel };
 }
 
 export type LayoutEditor = ReturnType<typeof useLayoutEditor>;
@@ -165,6 +177,43 @@ export function PresetGrid({ groups, activeId, colour, onPick }: { groups: Array
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Arched and round fixed windows for the selected section, with what the order needs to know about each. */
+export function ArchPalette({ editor, colour }: { editor: LayoutEditor; colour: string }) {
+  const { selectedSections, resolved } = editor;
+  const shape = selectedSections[0]?.node.shape || null;
+  const same = shape && selectedSections.every((section) => section.node.shape && shapeLabel(section.node.shape) === shapeLabel(shape)) ? shape : null;
+  const only = resolved?.sections.length === 1 ? resolved.sections[0] : null;
+  const height = same && only ? heightForWidth(same, only.width) : null;
+  return (
+    <div>
+      <SectionTitle note="fixed, made in the Heritage HC-151">Arched and round</SectionTitle>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+        {ARCHES.map((arch) => (
+          <OptionCard key={arch.key} active={Boolean(same && shapeLabel(same) === arch.label)} onClick={() => editor.setShape({}, arch.key)} className="flex w-full flex-col items-center p-2">
+            <span className="flex h-16 items-center"><WindowUnitDrawing layout={archLeaf(arch.key)!} width={arch.width} height={arch.height} colour={colour} size={56} showDimensions={false} /></span>
+            <span className="mt-1 text-center text-[11px] font-semibold leading-tight text-slate-700">{arch.label}</span>
+          </OptionCard>
+        ))}
+      </div>
+      {same && only && height && Math.abs(height - only.height) > 0.5 ? (
+        <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          At {fmtInches(only.width)}″ wide this shape is {fmtInches(height)}″ tall.
+          <button type="button" className="ml-2 font-semibold underline underline-offset-2" onClick={() => editor.resize("rows", height)}>Make it {fmtInches(only.width)} × {fmtInches(height)}</button>
+        </p>
+      ) : null}
+      {same && hasLegs(same) ? (
+        <div className="mt-3 max-w-xs">
+          <InchInput label="Straight sides, below the curve" value={same.legs_in ?? ""} onChange={(legs) => editor.setShape({ legs_in: Number(legs) > 0 ? Number(legs) : undefined })} />
+          <p className="mt-1 text-[11px] text-slate-500">{same.legs_in ? "Used on the drawing and the order. It doesn’t change the price." : "Not set, so the drawing is approximate. The order needs it; the price doesn’t."}</p>
+        </div>
+      ) : null}
+      {same && hasHighSide(same) ? (
+        <div className="mt-3"><ChipGroup label="Tall side, from outside" options={[{ id: "left", label: "Left" }, { id: "right", label: "Right" }]} value={same.high || "right"} onChange={(high) => editor.setShape({ high: high as "left" | "right" })} /></div>
+      ) : null}
     </div>
   );
 }

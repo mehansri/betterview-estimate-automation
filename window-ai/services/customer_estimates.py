@@ -234,6 +234,8 @@ def _restyle_layout(node: dict[str, Any], target: str) -> None:
             if isinstance(child, dict):
                 _restyle_layout(child, target)
         return
+    if node.get("shape"):  # arches are made in one product whatever the collection (windowcity/arches.py)
+        return
     styles = SERIES[target]["styles"]
     if node.get("style"):
         code = str(node["style"]).upper()
@@ -257,7 +259,7 @@ def _apply_collection(spec: dict[str, Any], target: str) -> dict[str, Any]:
         _restyle_layout(out["layout"], target)
         out["series"] = target
     # On a bay/bow, ``style`` is the shape ("bay" / "bow"), not a catalog code.
-    if out.get("style") and out.get("type", "window") == "window":
+    if out.get("style") and out.get("type", "window") == "window" and not out.get("shape"):
         out["style"] = _restyle(out["style"], target)
     if isinstance(out.get("defaults"), dict) and out["defaults"].get("style"):
         out["defaults"]["style"] = _restyle(out["defaults"]["style"], target)

@@ -222,6 +222,9 @@ def _mirror_layout(node: Any) -> Any:
             children.reverse()
             sizes.reverse()
         return {**node, "children": children, "sizes": sizes}
+    if isinstance(node.get("shape"), dict) and "quarter" in str(node["shape"].get("name")).lower():
+        # The tall side of a quarter round is on the right unless it says so (windowcity/arches.py).
+        node = {**node, "shape": {**node["shape"], "high": _flip_side(node["shape"].get("high") or "right")}}
     return {**node, "hinge": _flip_side(node["hinge"])} if "hinge" in node else node
 
 
