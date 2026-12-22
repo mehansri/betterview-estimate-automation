@@ -6,7 +6,7 @@ import type { NumericInputValue } from "@/lib/numericInput";
 import WindowUnitDrawing from "@/components/WindowUnitDrawing";
 import ConfiguratorShell, { ConfiguratorPrice } from "@/components/configurator/ConfiguratorShell";
 import FinishStep from "@/components/configurator/FinishStep";
-import { Glyph, InchInput, OptionCard, SectionTitle, Stepper, ToolButton } from "@/components/configurator/parts";
+import { ChipGroup, Glyph, InchInput, OptionCard, SectionTitle, Stepper, ToolButton } from "@/components/configurator/parts";
 import { ARCH_PRESETS, frameSeries } from "@/lib/arches";
 import { ArchPalette, DivisionEditor, layoutDrawing, PresetGrid, SectionPalette, useLayoutEditor } from "@/components/configurator/layoutEditor";
 import { blackInteriorStyles, brickmouldFor, FinishOptions, isTwoSashWindow, WINDOW_GASES, WINDOW_GLASS } from "@/lib/productOptions";
@@ -40,7 +40,13 @@ export type ConfiguratorValue = FinishOptions & {
   qty: NumericInputValue;
   layout: LayoutNode;
   preset: string;
+  unit_steel?: string;
 };
+
+const STEEL_CHOICES = [
+  { id: "", label: "Window City’s rule" }, { id: "none", label: "None" }, { id: "v", label: "Vertical joints" },
+  { id: "h", label: "Horizontal joints" }, { id: "hv", label: "All joints" },
+];
 
 type Props = {
   catalog: QuoteCatalog;
@@ -263,12 +269,18 @@ export default function WindowConfigurator({ catalog, value, onChange, colours, 
               </div>
             </div>
           )}
-          brickmould={{ title: "Brickmould", detail: `${brickmouldFor(catalog, value.unit_series) || "Exterior brickmould"}${leafCount(value.layout) > 1 ? " — wraps the whole unit" : ""}` }}
+          brickmould={{ title: "Brickmould", detail: `${value.brickmould_name || brickmouldFor(catalog, value.unit_series) || "Exterior brickmould"}${leafCount(value.layout) > 1 ? " — wraps the whole unit" : ""}` }}
           paint={{
             exterior: `${leafCount(value.layout) > 1 ? "Each section, priced" : "Priced"} by frame size`,
             interior: "Casements, awnings and fixed by size; sliders and hungs one flat price",
             brickmould: "One charge for the whole brickmould",
           }}
+          extraTrim={leafCount(value.layout) > 1 ? (
+            <div className="rounded-xl border border-slate-200 bg-white p-3">
+              <ChipGroup label="Steel between sections" options={STEEL_CHOICES} value={value.unit_steel || ""} onChange={(unit_steel) => onChange({ unit_steel })} />
+              <p className="mt-2 text-[11px] text-slate-500">{value.unit_steel ? "Set by hand: confirm it with Window City." : "Added where Window City usually puts it, by the length of the joint."}</p>
+            </div>
+          ) : null}
           grilles
           grilleNote={fittedGrilles ? (
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">

@@ -41,7 +41,17 @@ export type FinishOptions = {
   blinds?: boolean;
   /** Safety glass on the whole window: 0, 1 or 2 sides tempered. Windows and bays only; patio door glass already is. */
   tempered?: number;
+  /** Panes ordered thicker than the size calls for: 0 (standard), 4 or 6 mm. Windows and bays only. */
+  thickness_mm?: number;
   brickmould: boolean;
+  /** The brickmould's price book row; "" is the 1" profile that fits the frame. */
+  brickmould_name?: string;
+  /** What an imported brickmould records beside its row (a flush one's width). */
+  brickmould_extra?: Record<string, unknown>;
+  /** A vinyl jamb's price book row, in place of the wood jamb; "" for none. */
+  pvc_jamb?: string;
+  /** Trim beside the brickmould and the jamb, as the line's accessories: nailing flange, casing, drywall return. */
+  other_trim?: TrimItem[];
   wood_jamb: boolean;
   /** A catalog depth name ('5 1/2"'), the patio door's '4 1/2"', or "custom". */
   jamb_depth: string;
@@ -166,6 +176,43 @@ export function grilleFields(grilles: unknown): Pick<FinishOptions, "grille_styl
     grille_across: Number(value.across) || Number(value.squares) || 2,
     grille_down: Number(value.down) || 1,
   };
+}
+
+export type TrimItem = Record<string, unknown> & { kind: string; name: string };
+
+/** Glass thicknesses a window is ordered in; the standard one follows the size. */
+export const GLASS_THICKNESSES = [
+  { id: 0, label: "Standard for the size" },
+  { id: 4, label: "4 mm" },
+  { id: 6, label: "6 mm" },
+];
+
+export function thicknessOf(value: unknown): number {
+  const mm = Number(value);
+  return Number.isFinite(mm) && mm >= 4 ? mm : 0;
+}
+
+/** Vinyl jambs in stock depths: the price book's rows but the custom sizes, which carry no depth. */
+export function vinylJambRows(catalog?: QuoteCatalog | null): string[] {
+  return (catalog?.accessories.pvc_jamb || []).map((row) => row.name).filter((name) => !/custom/i.test(name));
+}
+
+/** Brickmoulds by width, beside the frame's own 1" profile; the sill-only and custom rows need Window City. */
+export function widerBrickmoulds(catalog?: QuoteCatalog | null): string[] {
+  return (catalog?.accessories.brickmould || []).map((row) => row.name)
+    .filter((name) => !/custom|sill only/i.test(name) && name !== CLASSIC_BRICKMOULD && name !== HERITAGE_BRICKMOULD);
+}
+
+/** Trim priced by the foot round the frame that a rep can switch on (rosettes come with an imported order). */
+export function otherTrimRows(catalog?: QuoteCatalog | null): TrimItem[] {
+  return (["misc", "pvc_casing"] as const).flatMap((kind) =>
+    (catalog?.accessories[kind] || []).filter((row) => !/\(each\)/i.test(row.name)).map((row) => ({ kind, name: row.name })));
+}
+
+/** Whether two trim items are the same row; an imported order may name it in short ("Nailing Flange"). */
+export function sameTrim(a: TrimItem, b: TrimItem): boolean {
+  const [x, y] = [a.name.toLowerCase(), b.name.toLowerCase()];
+  return a.kind === b.kind && /\(each\)|rosette/.test(x) === /\(each\)|rosette/.test(y) && (x.includes(y) || y.includes(x));
 }
 
 export const CLASSIC_BRICKMOULD = '1" brickmould (classic)';

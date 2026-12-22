@@ -281,6 +281,7 @@ const SPEC_PART = new RegExp([
   "^(exterior|interior) colour: |^loe \\d|^i89$|\\bpane( laminated)?$|^tri-pane|\\bgas$|^sections: |^frost / tint$",
   "^(frosted|tempered|grey tint|bronze tint|glue chip|sandblasted|delta|black painted)\\b.*|^laminated glass$",
   "^blinds between the glass$|^transom above\\b|^security bar$|^[\\w-]+ handle$|^prairie grilles\\b|^custom painted (exterior|interior)$",
+  "^\\d+ mm glass$|\\bpvc (jamb|casing)\\b|\\brosette pvc\\b|\\bnailing flange\\b|^(3/4\" )?drywall or wood return$|\\bsill expander$",
   "\\bwood jamb\\b|\\bbrickmould\\b|\\bgrilles \\d|^[\\d ./]+ x [\\d ./]+( in)?$",
   "^(fixed|casement|awning|single|double|end|half round|quarter round|eyebrow|elliptical|gothic|round|oval)\\b.* [|/] ",
 ].join("|"), "i");

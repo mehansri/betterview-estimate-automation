@@ -4,6 +4,7 @@ import { ReactNode, useState } from "react";
 import type { FitAnswer, QuoteCatalog } from "@/lib/api";
 import { FRAME_SWATCHES } from "@/components/WindowUnitDrawing";
 import { ChipGroup, InchInput, OptionCard, SectionTitle, Stepper } from "@/components/configurator/parts";
+import { BrickmouldWidth, DEFAULT_VINYL_JAMB, OtherTrim, ThicknessChoice, VinylJambDepth } from "@/components/configurator/TrimOptions";
 import {
   activeGlass,
   CUSTOM_JAMB,
@@ -268,6 +269,8 @@ export default function FinishStep({ catalog, value, onChange, colours, glass, u
             <p className="mt-2 text-[11px] text-slate-500">{tempered}</p>
           </div>
         ) : null}
+        {/* Door glass is priced by the panel, whatever its thickness. */}
+        {jambProduct === "window" ? <div className="mt-3 rounded-xl border border-slate-200 bg-white px-4 py-3"><ThicknessChoice value={value} set={set} /></div> : null}
         {glassNote}
       </div>
 
@@ -280,10 +283,16 @@ export default function FinishStep({ catalog, value, onChange, colours, glass, u
               <p className="text-[11px] text-slate-500">{brickmould.detail}</p>
             </OptionCard>
           ) : null}
-          <OptionCard active={value.wood_jamb} onClick={() => set({ wood_jamb: !value.wood_jamb })} className="p-3">
+          <OptionCard active={value.wood_jamb} onClick={() => set({ wood_jamb: !value.wood_jamb, pvc_jamb: "" })} className="p-3">
             <p className="pr-6 text-sm font-semibold text-slate-900">Wood jamb extension</p>
             <p className="text-[11px] text-slate-500">{value.wood_jamb ? jambLabel(value, catalog, jambProduct) : "Interior jamb extension"}</p>
           </OptionCard>
+          {jambProduct === "window" ? (
+            <OptionCard active={Boolean(value.pvc_jamb)} onClick={() => set(value.pvc_jamb ? { pvc_jamb: "" } : { pvc_jamb: DEFAULT_VINYL_JAMB, wood_jamb: false })} className="p-3">
+              <p className="pr-6 text-sm font-semibold text-slate-900">Vinyl jamb extension</p>
+              <p className="text-[11px] text-slate-500">In place of the wood jamb</p>
+            </OptionCard>
+          ) : null}
           {grilles ? (
             <OptionCard active={Boolean(value.grille_style)} onClick={() => set({ grille_style: value.grille_style ? "" : "colonial", grille_colour: value.grille_colour || "white", grille_across: value.grille_across || 2, grille_down: value.grille_down || 2 })} className="p-3">
               <p className="pr-6 text-sm font-semibold text-slate-900">Grilles</p>
@@ -340,7 +349,12 @@ export default function FinishStep({ catalog, value, onChange, colours, glass, u
             </div>
           </div>
         ) : null}
-        {extraTrim ? <div className="mt-3">{extraTrim}</div> : null}
+        <div className="mt-3 space-y-3">
+          {brickmould && jambProduct === "window" ? <BrickmouldWidth catalog={catalog} value={value} set={set} /> : null}
+          {jambProduct === "window" ? <VinylJambDepth catalog={catalog} value={value} set={set} /> : null}
+          <OtherTrim catalog={catalog} value={value} set={set} />
+          {extraTrim}
+        </div>
       </div>
 
       {paint ? <PaintChoices paint={paint} value={value} set={set} /> : null}

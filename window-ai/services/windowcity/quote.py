@@ -413,8 +413,11 @@ def price_window(line: dict, cfg: dict, warnings: list[str],
         squares = int(grilles.get("squares") or 0)
         if squares:
             comps.append(Component(f"Grilles: {label}, {squares} squares @ {rate:.2f}", rate * squares))
+            if line.get("shape"):
+                warnings += _shaped_grille_notes(line["shape"], style, rate * squares)
 
     comps += _accessory_components(line.get("accessories", []), w, h, bm_width, bool(pct), cfg)
+    warnings += _brickmould_notes(line.get("accessories"))
 
     if line.get("shape"):
         sh = catalog.shape_charge(line["shape"]["family"], line["shape"]["name"])
@@ -555,9 +558,10 @@ def _accessory_components(accessories: list[dict], w: float, h: float, bm_width:
             + cfg["engine"]["accessory_footage_allowance_in"]) / 12.0
         white_lf, colour_lf = row["price_white_lf"], row.get("price_colour_lf")
         if acc["kind"] == "brickmould":
-            # Cantor's installed BM is profile EP326, one rate whatever the width
+            # Cantor's installed 1" profile (EP326), flush or not. The wider ones
+            # were never read in Cantor and take the book's own rate (pdf p.32).
             ov = cfg["engine"].get("brickmould_override")
-            if ov:
+            if ov and row["name"].lower() in BRICKMOULD_WIDTHS:
                 white_lf, colour_lf = ov["rate_white_lf"], ov["rate_colour_lf"]
         label = _accessory_label(acc, row)
         if "(each)" in row["name"]:
@@ -576,6 +580,26 @@ def _accessory_components(accessories: list[dict], w: float, h: float, bm_width:
         rate = colour_lf if (coloured and colour_lf) else white_lf
         comps.append(Component(f"{label} {lf:.2f} lf @ {rate:.2f}", lf * rate))
     return comps
+
+
+def _brickmould_notes(accessories: list[dict]) -> list[Advisory]:
+    """A brickmould wider than the 1" profiles is the book's price, not one read in Cantor."""
+    return [Advisory(f"{acc['name']}: the price book's rate, not yet checked against a Window City order")
+            for acc in accessories or [] if acc.get("kind") == "brickmould"
+            and catalog.accessory_row(acc)["name"].lower() not in BRICKMOULD_WIDTHS]
+
+
+def _shaped_grille_notes(shape: dict, style: str, charged: float) -> list[Advisory]:
+    """The book prices grilles in a shaped window by pattern (pdf p.26), not by the square."""
+    bar = next((b for word, b in (("colonial", "Colonial Flat Bar"), ("georgian", "georgian Bar"),
+                                  ("pencil", "Pencil Bar"), ("sdl", "Simulated (SDL)")) if style.startswith(word)), None)
+    name = str(shape.get("name") or "").lower().replace("ext.", "extended")
+    prices = [p for row in catalog.load("options").get("grilles_shaped") or []
+              if row["shape_name"].lower().removeprefix("snoitpo ") == name  # a page heading read into the name
+              for p in row["bars"].get(bar) or [] if p]
+    book = f" Its patterns for this shape run ${min(prices):g} to ${max(prices):g} list." if prices else ""
+    return [Advisory(f"{arches.label(shape)}: grilles are charged ${charged:g} list by the square, but the price book "
+                     f"prices them by pattern in a shaped window.{book} Confirm with Window City")]
 
 
 def _accessory_label(acc: dict, row: dict) -> str:
@@ -984,6 +1008,7 @@ def price_unit(line: dict, cfg: dict, warnings: list[str]) -> list[Component]:
     comps += _mullion_components(steel, cross, heritage, cfg, warnings)
     comps += _mulled_assembly(resolved.width, resolved.height, cfg)
     comps += _assembly_accessories(line, "", resolved.width, resolved.height, cfg)
+    warnings += _brickmould_notes(line.get("accessories"))
     comps += _shaped_trim(line)
     comps += _painted_brickmould(line, f"Unit {resolved.width:g}x{resolved.height:g}", cfg, warnings)
     comps.insert(0, Component(

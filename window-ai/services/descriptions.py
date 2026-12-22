@@ -31,7 +31,8 @@ _SPEC_PART = re.compile(
     r"^(exterior|interior) colour: |^loe \d|^i89$|\bpane( laminated)?$|^tri-pane|\bgas$|^sections: |^frost / tint$"
     r"|^(frosted|tempered|grey tint|bronze tint|glue chip|sandblasted|delta|black painted)\b.*|^laminated glass$"
     r"|^blinds between the glass$|^transom above\b|^security bar$|^[\w-]+ handle$|^prairie grilles\b"
-    r"|^custom painted (exterior|interior)$"
+    r"|^custom painted (exterior|interior)$|^\d+ mm glass$|\bpvc (jamb|casing)\b|\brosette pvc\b|\bnailing flange\b"
+    r"|^(3/4\" )?drywall or wood return$|\bsill expander$"
     r"|\bwood jamb\b|\bbrickmould\b|\bgrilles \d|^[\d ./]+ x [\d ./]+( in)?$"
     r"|^(fixed|casement|awning|single|double|end|half round|quarter round|eyebrow|elliptical|gothic|round|oval)\b.* [|/] ", re.IGNORECASE)
 
@@ -91,6 +92,8 @@ def _window_options(spec: dict[str, Any]) -> list[str]:
         # Patio door glass is tempered as standard and never carries the option.
         if tempered and not str(spec.get("type") or "").startswith("patio_"):
             options.append(tempered)
+        if glazing.get("thickness_mm") and not str(spec.get("type") or "").startswith("patio_"):
+            options.append(f"{glazing['thickness_mm']:g} mm glass")
         gas = _pretty(glazing.get("gas"))
         if gas:
             options.append(f"{gas.title()} gas")

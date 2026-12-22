@@ -95,7 +95,8 @@ function windowTrim(accessories: unknown, series: string, catalog: QuoteCatalog 
   const fits = brickmouldFor(catalog, series);
   // A wider or custom brickmould someone picked stays; the 1" profiles follow the frame.
   const nextBrickmould = brickmould && !ONE_INCH.includes(String(brickmould.name)) ? brickmould : fits ? { kind: "brickmould", name: fits } : null;
-  const nextJamb = jamb ? { ...jamb, finish: jamb.finish === "unfinished" ? "unfinished" : "primed" } : jambAccessory({ wood_jamb: true, jamb_depth: defaultJamb(catalog, product), jamb_custom: "", jamb_primed: true }, catalog, product);
+  // A vinyl jamb takes the wood one's place.
+  const nextJamb = list.some((item) => item.kind === "pvc_jamb") ? null : jamb ? { ...jamb, finish: jamb.finish === "unfinished" ? "unfinished" : "primed" } : jambAccessory({ wood_jamb: true, jamb_depth: defaultJamb(catalog, product), jamb_custom: "", jamb_primed: true }, catalog, product);
   return [...(nextBrickmould ? [nextBrickmould] : []), ...others, ...(nextJamb ? [nextJamb] : [])];
 }
 
@@ -178,6 +179,9 @@ export type PackageDraftFields = {
   jamb_depth: string;
   jamb_primed: boolean;
   kick_lock: boolean;
+  brickmould_name?: string;
+  pvc_jamb?: string;
+  assembled?: boolean;
 };
 
 /** The draft under a package, or why the package can't be used on it. */
@@ -193,14 +197,16 @@ export function packageDraftPatch<T extends PackageDraftFields>(draft: T, pkg: H
     tri_pane_lami: false,
     coating: "",
     brickmould: true,
-    wood_jamb: true,
+    // A wider brickmould someone picked stays; the 1" profiles follow the frame.
+    ...(ONE_INCH.includes(String(draft.brickmould_name)) ? { brickmould_name: "" } : {}),
+    wood_jamb: !draft.pvc_jamb,
     jamb_primed: true,
     // A depth someone measured stays; a line with no jamb gets the standard one.
     jamb_depth: draft.wood_jamb ? draft.jamb_depth : defaultJamb(catalog, patio ? "patio" : "window"),
   };
   if (patio) {
     if (glass.triple) patch.blinds = false;
-    if (draft.type === "patio_sliding") patch.kick_lock = true;
+    if (draft.type === "patio_sliding") Object.assign(patch, { kick_lock: true, assembled: true });
   } else if (draft.type === "unit" || draft.type === "bay_bow") {
     const problem = seriesProblem(draft.layout, pkg.series, catalog);
     if (problem) return { problem: `${problem}; pick another layout or another package.` };
@@ -221,7 +227,7 @@ export function draftMatchesPackage(draft: PackageDraftFields, pkg: HousePackage
   return (patio || series === pkg.series)
     && draft.loe180 === glass.loe180 && draft.i89 === glass.i89 && draft.triple === glass.triple
     && (glass.triple ? true : draft.gas === glass.gas) && !draft.tri_pane_lami
-    && draft.brickmould && draft.wood_jamb;
+    && draft.brickmould && (draft.wood_jamb || Boolean(draft.pvc_jamb));
 }
 
 const STAR = { most_efficient: "Most Efficient", qualified: "Qualified" } as const;

@@ -112,6 +112,7 @@ function windowOptions(spec: Record<string, unknown>) {
   const tempered = temperedText(glazing.tempered);
   // Patio door glass is tempered as standard and never carries the option.
   if (tempered && !text(spec.type).startsWith("patio_")) options.push(tempered);
+  if (Number(glazing.thickness_mm) && !text(spec.type).startsWith("patio_")) options.push(`${Number(glazing.thickness_mm)} mm glass`);
   if (glazing.gas) options.push(`${pretty(glazing.gas)} gas`);
   const product: JambProduct = PATIO_TYPES.includes(text(spec.type)) ? "patio" : "window";
   for (const accessory of Array.isArray(spec.accessories) ? spec.accessories : []) {
